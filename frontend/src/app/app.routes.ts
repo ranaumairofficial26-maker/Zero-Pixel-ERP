@@ -66,6 +66,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/invoices/pages/invoice-list/invoice-list.component').then(m => m.InvoiceListComponent)
       },
       {
+        path: 'invoice-backup',
+        loadComponent: () => import('./features/invoices/pages/invoice-backup/invoice-backup.component').then(m => m.InvoiceBackupComponent)
+      },
+      {
         path: 'invoices/create',
         loadComponent: () => import('./features/invoices/pages/invoice-form/invoice-form.component').then(m => m.InvoiceFormComponent)
       },
@@ -165,6 +169,10 @@ export const routes: Routes = [
         path: 'procurement',
         redirectTo: 'procurement/suppliers-directory',
         pathMatch: 'full'
+      },
+      {
+        path: 'finance-department',
+        loadChildren: () => import('./features/finance-department/finance-department.routes').then(m => m.FINANCE_DEPARTMENT_ROUTES)
       },
       {
         path: 'settings',

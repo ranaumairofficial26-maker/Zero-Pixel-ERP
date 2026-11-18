@@ -1,0 +1,237 @@
+<div class="payment-form-page">
+  <div class="page-header">
+    <div>
+      <button type="button" class="back-link" (click)="cancel()">← Back to Payments</button>
+      <h1 class="page-title">Record Supplier Payment</h1>
+      <p class="page-subtitle">Settle verified purchase bill obligations using the shared Supplier Payment engine.</p>
+    </div>
+    <div class="voucher-badge">
+      Voucher Preview: <strong>{{ paymentNumberPreview() }}</strong>
+    </div>
+  </div>
+
+  <div *ngIf="error()" class="alert alert-error">
+    <span>{{ error() }}</span>
+    <button type="button" class="alert-close" (click)="error.set(null)">×</button>
+  </div>
+
+  <!-- SECTION A — SUPPLIER INFORMATION -->
+  <div class="section-card">
+    <div class="section-title">Section A — Supplier Information</div>
+    <div class="form-row">
+      <div class="form-field">
+        <label>Select Supplier *</label>
+        <select [(ngModel)]="selectedSupplierId" (ngModelChange)="onSupplierChange()" [disabled]="loadingSuppliers()">
+          <option [ngValue]="null">— Select a Supplier —</option>
+          <option *ngFor="let s of suppliers()" [ngValue]="s.id">
+            {{ s.supplierName }} (ID #{{ s.id }}) — Payable: {{ formatCurrency(s.outstandingPayable) }}
+          </option>
+        </select>
+      </div>
+
+      <div class="supplier-info-box" *ngIf="supplierContext() as ctx">
+        <div><strong>Supplier:</strong> {{ ctx.supplierName }} (ID #{{ ctx.supplierId }})</div>
+        <div *ngIf="ctx.contactPerson"><strong>Contact:</strong> {{ ctx.contactPerson }} · {{ ctx.phoneNumber || '—' }}</div>
+        <div><strong>Status:</strong> {{ ctx.supplierStatus }}</div>
+        <div class="payable-highlight">
+          <strong>Total Current Supplier Payable:</strong> {{ formatCurrency(ctx.totalOutstandingPayable) }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION B — OUTSTANDING PURCHASE BILLS -->
+  <div class="section-card" *ngIf="selectedSupplierId">
+    <div class="section-title">Section B — Outstanding Purchase Bills</div>
+    <div *ngIf="loadingBills()" class="loading-box">Loading eligible outstanding purchase bills...</div>
+
+    <div *ngIf="!loadingBills() && supplierContext() as ctx">
+      <div *ngIf="ctx.outstandingBills.length === 0" class="empty-box">
+        This supplier has no eligible outstanding purchase bills.
+      </div>
+
+      <div class="table-responsive" *ngIf="ctx.outstandingBills.length > 0">
+        <table class="finance-table">
+          <thead>
+            <tr>
+              <th>Select</th>
+              <th>Bill Number</th>
+              <th>Supplier Inv #</th>
+              <th>Bill Date</th>
+              <th>Due Date</th>
+              <th class="text-right">Original Amount</th>
+              <th class="text-right">Valid Paid</th>
+              <th class="text-right">Outstanding Balance</th>
+              <th>Payment Status</th>
+              <th>Overdue Status</th>
+              <th class="text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let b of ctx.outstandingBills"
+              [class.row-selected]="selectedBill()?.billId === b.billId"
+              (click)="selectBill(b)">
+              <td>
+                <input
+                  type="radio"
+                  name="selectedBill"
+                  [checked]="selectedBill()?.billId === b.billId"
+                  (change)="selectBill(b)" />
+              </td>
+              <td class="mono fw-600">
+                <a
+                  [routerLink]="['/admin/finance-department/purchases/bills', b.billId]"
+                  (click)="$event.stopPropagation()"
+                  class="link-primary">
+                  {{ b.internalBillNumber }}
+                </a>
+              </td>
+              <td class="mono">{{ b.supplierInvoiceNumber }}</td>
+              <td>{{ b.billDate | date:'dd MMM yyyy' }}</td>
+              <td>{{ b.dueDate | date:'dd MMM yyyy' }}</td>
+              <td class="text-right tabular">{{ formatCurrency(b.originalBillAmount) }}</td>
+              <td class="text-right tabular text-success">{{ formatCurrency(b.validPaidAmount) }}</td>
+              <td class="text-right tabular fw-600 text-danger">{{ formatCurrency(b.outstandingBalance) }}</td>
+              <td><span class="badge badge-warning">{{ b.paymentStatus }}</span></td>
+              <td>
+                <span class="badge badge-danger" *ngIf="b.isOverdue">Overdue ({{ b.daysOverdue }}d)</span>
+                <span class="badge badge-info" *ngIf="!b.isOverdue">Current</span>
+              </td>
+              <td class="text-right" (click)="$event.stopPropagation()">
+                <button type="button" class="btn-link" (click)="payFullBalance(b)">Pay Full</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION C & D — PAYMENT INFORMATION & ALLOCATION -->
+  <div class="section-card" *ngIf="selectedBill() as bill">
+    <div class="section-title">Section C & D — Payment Information & Allocation</div>
+
+    <div class="grid-3">
+      <div class="form-field">
+        <label>Payment Date *</label>
+        <input type="date" [(ngModel)]="paymentDate" />
+      </div>
+
+      <div class="form-field">
+        <label>Payment Method *</label>
+        <select [(ngModel)]="paymentMethod">
+          <option value="Bank Transfer">Bank Transfer</option>
+          <option value="Cash">Cash</option>
+          <option value="Cheque">Cheque</option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label>
+          {{ paymentMethod === 'Cash' ? 'Company Cash Account Reference' : 'Company Paying Bank Account Reference' }}
+        </label>
+        <input
+          type="text"
+          [(ngModel)]="paymentAccountReference"
+          maxlength="150"
+          placeholder="e.g. Main Cash Counter / HBL Corporate •••• 4821" />
+        <small class="field-hint">Official Chart of Accounts mapping: Accounting Integration Pending</small>
+      </div>
+    </div>
+
+    <!-- Method-specific fields -->
+    <div class="grid-3 mt-12" *ngIf="paymentMethod === 'Bank Transfer'">
+      <div class="form-field">
+        <label>Bank Transaction Reference</label>
+        <input type="text" [(ngModel)]="transactionReference" maxlength="150" placeholder="IBFT / RTGS / Reference #" />
+      </div>
+      <div class="supplier-bank-box" *ngIf="supplierContext() as ctx">
+        <div class="box-label">Supplier Receiving Bank Account (Separate Entity)</div>
+        <div><strong>Bank:</strong> {{ ctx.receivingBankName || 'Not on file' }}</div>
+        <div><strong>Title:</strong> {{ ctx.receivingAccountTitle || '—' }} · <strong>Acc:</strong> {{ ctx.maskedReceivingAccountNumber || '—' }}</div>
+      </div>
+    </div>
+
+    <div class="grid-3 mt-12" *ngIf="paymentMethod === 'Cheque'">
+      <div class="form-field">
+        <label>Cheque Number</label>
+        <input type="text" [(ngModel)]="chequeNumber" maxlength="80" placeholder="Cheque #" />
+      </div>
+      <div class="form-field">
+        <label>Cheque Date</label>
+        <input type="date" [(ngModel)]="chequeDate" />
+      </div>
+    </div>
+
+    <div class="grid-3 mt-12" *ngIf="paymentMethod === 'Cash'">
+      <div class="form-field">
+        <label>Cash Payment Reference</label>
+        <input type="text" [(ngModel)]="transactionReference" maxlength="150" placeholder="Cash voucher / slip reference" />
+      </div>
+    </div>
+
+    <!-- Allocation Amount -->
+    <div class="allocation-box mt-14">
+      <div class="form-field">
+        <label>Allocated Payment Amount (PKR) * — Max Allowable: {{ formatCurrency(bill.outstandingBalance) }}</label>
+        <div class="amount-input-row">
+          <input
+            type="number"
+            step="0.01"
+            min="0.01"
+            [max]="bill.outstandingBalance"
+            [(ngModel)]="amount"
+            placeholder="0.00" />
+          <button type="button" class="btn btn-outline" (click)="payFullBalance()">
+            Pay Full Remaining ({{ formatCurrency(bill.outstandingBalance) }})
+          </button>
+        </div>
+        <small class="field-hint">
+          Single-bill settlement workflow active. Overpayments above the verified bill balance are not permitted.
+        </small>
+      </div>
+
+      <div class="form-field mt-10">
+        <label>Remarks / Notes</label>
+        <textarea rows="2" [(ngModel)]="notes" maxlength="1000" placeholder="Optional settlement remarks..."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION E — SUPPORTING DOCUMENTS -->
+  <div class="section-card" *ngIf="selectedBill()">
+    <div class="section-title">Section E — Payment Supporting Documents</div>
+    <p class="pending-note">
+      <strong>Status:</strong> Attachments Integration Pending — Persistent document storage for bank transfer slips, cheque copies, and cash receipts is not yet enabled in the database schema.
+    </p>
+  </div>
+
+  <!-- SECTION F — PAYMENT SUMMARY (PREVIEW) -->
+  <div class="section-card preview-card" *ngIf="selectedBill() as bill">
+    <div class="section-title">Section F — Payment Summary (Preview — Unconfirmed Until Saved)</div>
+    <div class="summary-preview-grid" *ngIf="supplierContext() as ctx">
+      <div><span>Supplier:</span> <strong>{{ ctx.supplierName }}</strong></div>
+      <div><span>Selected Bill:</span> <strong class="mono">{{ bill.internalBillNumber }}</strong> ({{ bill.supplierInvoiceNumber }})</div>
+      <div><span>Payment Method:</span> <strong>{{ paymentMethod }}</strong></div>
+      <div><span>Paying Account:</span> <strong>{{ paymentAccountReference || 'Not Specified' }}</strong></div>
+      <div><span>Payment Date:</span> <strong>{{ paymentDate }}</strong></div>
+      <div><span>Original Bill Amount:</span> <strong>{{ formatCurrency(bill.originalBillAmount) }}</strong></div>
+      <div><span>Previous Valid Payments:</span> <strong class="text-success">{{ formatCurrency(bill.validPaidAmount) }}</strong></div>
+      <div><span>Current Bill Outstanding:</span> <strong>{{ formatCurrency(bill.outstandingBalance) }}</strong></div>
+      <div><span>New Payment Allocation:</span> <strong class="text-primary">{{ formatCurrency(amount) }}</strong></div>
+      <div><span>New Remaining Bill Balance:</span> <strong>{{ formatCurrency(remainingBillBalancePreview()) }}</strong></div>
+      <div><span>Previous Supplier Payable:</span> <strong>{{ formatCurrency(ctx.totalOutstandingPayable) }}</strong></div>
+      <div><span>New Supplier Payable (Projected):</span> <strong>{{ formatCurrency(newSupplierPayablePreview()) }}</strong></div>
+      <div><span>Resulting Bill Status:</span> <strong>{{ resultingBillStatusPreview() }}</strong></div>
+    </div>
+  </div>
+
+  <!-- SECTION G — SAVE PAYMENT -->
+  <div class="form-actions" *ngIf="selectedBill()">
+    <button type="button" class="btn btn-outline" [disabled]="submitting()" (click)="cancel()">Cancel</button>
+    <button type="button" class="btn btn-primary" [disabled]="submitting()" (click)="savePayment()">
+      {{ submitting() ? 'Recording Payment...' : 'Save & Record Payment' }}
+    </button>
+  </div>
+</div>

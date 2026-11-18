@@ -48,7 +48,7 @@ public class AuthService : IAuthService
             return null;
         }
 
-        var expiresAt = DateTime.UtcNow.AddHours(12);
+        var expiresAt = DateTime.UtcNow.AddMinutes(GetJwtExpiryMinutes());
         var token = GenerateJwtToken(admin, expiresAt);
 
         _logger.LogInformation("Admin user {Email} logged in successfully", admin.Email);
@@ -65,14 +65,43 @@ public class AuthService : IAuthService
 
     public async Task SeedAdminUserAsync()
     {
+        var configuredEmail = _configuration["AdminSeed:Email"]?.Trim().ToLowerInvariant();
+        var configuredPassword = _configuration["AdminSeed:Password"];
+        var configuredFullName = _configuration["AdminSeed:FullName"]?.Trim();
+
+        if (!string.IsNullOrWhiteSpace(configuredEmail) && !string.IsNullOrWhiteSpace(configuredPassword))
+        {
+            var existingConfiguredAdmin = await _unitOfWork.AdminUsers.GetByEmailAsync(configuredEmail);
+            if (existingConfiguredAdmin == null)
+            {
+                var seededAdmin = new AdminUser
+                {
+                    Email = configuredEmail,
+                    FullName = string.IsNullOrWhiteSpace(configuredFullName) ? "Naveed Ahmad" : configuredFullName,
+                    PasswordHash = BCrypt.Net.BCrypt.HashPassword(configuredPassword),
+                    Role = "Admin",
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                };
+
+                await _unitOfWork.AdminUsers.AddAsync(seededAdmin);
+                await _unitOfWork.CompleteAsync();
+
+                _logger.LogInformation("Seeded configured Admin user: {Email}", configuredEmail);
+            }
+            return;
+        }
+
         var anyAdmin = await _unitOfWork.AdminUsers.AnyAsync();
         if (!anyAdmin)
         {
+            var defaultEmail = string.IsNullOrWhiteSpace(configuredEmail) ? "admin@zeropixel.com" : configuredEmail;
+            var defaultPassword = string.IsNullOrWhiteSpace(configuredPassword) ? "Admin@123456" : configuredPassword;
             var defaultAdmin = new AdminUser
             {
-                Email = "admin@zeropixel.com",
-                FullName = "Naveed Ahmad",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin@123456"),
+                Email = defaultEmail,
+                FullName = string.IsNullOrWhiteSpace(configuredFullName) ? "Naveed Ahmad" : configuredFullName,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(defaultPassword),
                 Role = "Admin",
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
@@ -81,7 +110,7 @@ public class AuthService : IAuthService
             await _unitOfWork.AdminUsers.AddAsync(defaultAdmin);
             await _unitOfWork.CompleteAsync();
 
-            _logger.LogInformation("Seeded default Admin user: admin@zeropixel.com");
+            _logger.LogInformation("Seeded default Admin user: {Email}", defaultEmail);
         }
     }
 
@@ -159,7 +188,7 @@ public class AuthService : IAuthService
         _unitOfWork.AdminUsers.Update(admin);
         await _unitOfWork.CompleteAsync();
 
-        var expiresAt = DateTime.UtcNow.AddHours(12);
+        var expiresAt = DateTime.UtcNow.AddMinutes(GetJwtExpiryMinutes());
         var refreshedToken = GenerateJwtToken(admin, expiresAt);
 
         _logger.LogInformation("Admin user ID {AdminId} updated profile information", admin.Id);
@@ -247,7 +276,7 @@ public class AuthService : IAuthService
         _unitOfWork.AdminUsers.Update(admin);
         await _unitOfWork.CompleteAsync();
 
-        var expiresAt = DateTime.UtcNow.AddHours(12);
+        var expiresAt = DateTime.UtcNow.AddMinutes(GetJwtExpiryMinutes());
         var newToken = GenerateJwtToken(admin, expiresAt);
 
         _logger.LogInformation("Admin user ID {AdminId} changed password successfully", admin.Id);
@@ -335,6 +364,13 @@ public class AuthService : IAuthService
 
         errorMessage = string.Empty;
         return true;
+    }
+
+    private int GetJwtExpiryMinutes()
+    {
+        return int.TryParse(_configuration["Jwt:ExpiryMinutes"], out var minutes) && minutes > 0
+            ? minutes
+            : 720;
     }
 
     private string GenerateJwtToken(AdminUser user, DateTime expiresAt)

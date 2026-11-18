@@ -152,12 +152,13 @@ import { Customer } from '../../../customers/models/customer.model';
               <div class="prod-type-info">
                 <span class="prod-icon">🏭</span>
                 <div>
-                  <label class="prod-label">Production Type <span class="required">*</span></label>
-                  <p class="prod-desc">Select whether this {{ isDigitalMarketing ? 'digital marketing' : 'printing' }} quotation will be produced In-House or Outsourced to a vendor.</p>
+                  <label class="prod-label">Production Type</label>
+                  <p class="prod-desc">Optional: Select whether this {{ isDigitalMarketing ? 'digital marketing' : 'printing' }} quotation will be produced In-House or Outsourced to a vendor.</p>
                 </div>
               </div>
               <div class="prod-type-dropdown-wrapper">
                 <select formControlName="productionType" class="prod-type-select-main" (change)="onQuotationProductionTypeChange()">
+                  <option value="NONE">— Select Production Type (Optional) —</option>
                   <option value="IN_HOUSE">🏢 In-House Production</option>
                   <option value="OUTSOURCED">🚚 Outsourced Production</option>
                 </select>
@@ -204,18 +205,21 @@ import { Customer } from '../../../customers/models/customer.model';
                         </div>
                       }
 
-                      <div [class]="isDigitalMarketing ? 'field-item' : 'field-item span-2'">
+                      <div [class]="isDigitalMarketing ? (hasProductionTypeSelected ? 'field-item' : 'field-item span-2') : (hasProductionTypeSelected ? 'field-item span-2' : 'field-item span-3')">
                         <label class="field-label">{{ isDigitalMarketing ? 'Service Title' : 'Product Name' }} <span class="required">*</span></label>
                         <input type="text" formControlName="productName" class="form-input" [placeholder]="isDigitalMarketing ? 'e.g. Website Development, Marketing Campaign' : 'e.g. Brochure, Business Cards, Flyers'" />
                       </div>
 
-                      <div class="field-item">
-                        <label class="field-label">Production Route</label>
-                        <select formControlName="productionType" class="form-select">
-                          <option value="IN_HOUSE">🏢 In-House</option>
-                          <option value="OUTSOURCED">🚚 Outsourced</option>
-                        </select>
-                      </div>
+                      @if (hasProductionTypeSelected) {
+                        <div class="field-item">
+                          <label class="field-label">Production Route</label>
+                          <select formControlName="productionType" class="form-select">
+                            <option value="NONE">— None —</option>
+                            <option value="IN_HOUSE">🏢 In-House</option>
+                            <option value="OUTSOURCED">🚚 Outsourced</option>
+                          </select>
+                        </div>
+                      }
 
                       <div class="field-item">
                         <label class="field-label">Unit</label>
@@ -739,6 +743,9 @@ import { Customer } from '../../../customers/models/customer.model';
     .span-2 {
       grid-column: span 2;
     }
+    .span-3 {
+      grid-column: span 3;
+    }
     .field-item {
       display: flex;
       flex-direction: column;
@@ -1015,6 +1022,11 @@ export class QuotationCreateComponent implements OnInit {
     return this.form?.get('quotationType')?.value === 'Digital Marketing';
   }
 
+  get hasProductionTypeSelected(): boolean {
+    const val = this.form?.get('productionType')?.value;
+    return val === 'IN_HOUSE' || val === 'OUTSOURCED';
+  }
+
   ngOnInit() {
     const today = new Date().toISOString().split('T')[0];
     const expiry = new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0];
@@ -1033,7 +1045,7 @@ export class QuotationCreateComponent implements OnInit {
       customerEmail: [''],
       customerAddress: [''],
       quotationType: [initialType, [Validators.required]],
-      productionType: ['IN_HOUSE', [Validators.required]],
+      productionType: ['NONE'],
       currency: ['PKR'],
       quotationDate: [today, [Validators.required]],
       validUntil: [expiry, [Validators.required]],
@@ -1071,7 +1083,7 @@ export class QuotationCreateComponent implements OnInit {
       sortOrder: [this.itemsArray ? this.itemsArray.length + 1 : 1],
       productName: [isDm ? 'Digital Marketing Campaign' : '', [Validators.required]],
       itemType: [isDm ? 'Service' : 'Printing'],
-      productionType: [this.form?.get('productionType')?.value || 'IN_HOUSE'],
+      productionType: [this.form?.get('productionType')?.value || 'NONE'],
       serviceCategory: [isDm ? 'Marketing' : ''],
       description: [''],
       sizeDimensions: [''],
@@ -1095,7 +1107,7 @@ export class QuotationCreateComponent implements OnInit {
   }
 
   onQuotationProductionTypeChange() {
-    const selectedType = this.form.get('productionType')?.value || 'IN_HOUSE';
+    const selectedType = this.form.get('productionType')?.value || 'NONE';
     for (let i = 0; i < this.itemsArray.length; i++) {
       this.itemsArray.at(i).patchValue({ productionType: selectedType });
     }
@@ -1259,7 +1271,7 @@ export class QuotationCreateComponent implements OnInit {
       return {
         sortOrder: idx + 1,
         itemType: isDm ? 'Service' : (item.itemType || 'Printing'),
-        productionType: item.productionType || formRaw.productionType || 'IN_HOUSE',
+        productionType: this.hasProductionTypeSelected ? (item.productionType || formRaw.productionType || 'NONE') : 'NONE',
         productName: item.productName,
         description: item.description,
         sizeDimensions: isDm ? null : item.sizeDimensions,
@@ -1284,7 +1296,7 @@ export class QuotationCreateComponent implements OnInit {
       customerEmail: formRaw.customerEmail,
       customerAddress: formRaw.customerAddress,
       quotationType: formRaw.quotationType,
-      productionType: formRaw.productionType || 'IN_HOUSE',
+      productionType: formRaw.productionType || 'NONE',
       currency: formRaw.currency,
       quotationDate: formRaw.quotationDate,
       validUntil: formRaw.validUntil,

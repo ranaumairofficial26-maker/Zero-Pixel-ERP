@@ -1,0 +1,175 @@
+<div class="fc-page">
+  <header class="fc-header">
+    <nav class="fc-breadcrumb" aria-label="Breadcrumb">
+      <span>Finance Department</span>
+      <span class="sep">/</span>
+      <span>Sales</span>
+      <span class="sep">/</span>
+      <span class="current">Customers</span>
+    </nav>
+    <h1 class="page-title">Customers</h1>
+    <p class="page-sub">Manage customer accounts, balances and financial history.</p>
+  </header>
+
+  @if (loading() && !summary() && !listResponse()) {
+    <div class="fc-state" role="status" aria-live="polite">
+      <span class="spinner"></span>
+      <span>Loading customer financial information...</span>
+    </div>
+  } @else if (error() && !listResponse()) {
+    <div class="fc-state fc-error" role="alert">
+      <span>Unable to load customer financial information.</span>
+      <button type="button" class="btn-retry" (click)="loadAll()">Retry</button>
+    </div>
+  } @else {
+    @if (summary(); as s) {
+      <section class="fc-summary-strip" aria-label="Customer Financial Summary">
+        <div class="summary-item">
+          <span class="summary-label">Total Customers</span>
+          <span class="summary-value">{{ s.totalCustomers }}</span>
+        </div>
+
+        <div class="summary-item">
+          <span class="summary-label">Total Outstanding Receivables</span>
+          @if (s.totalOutstandingReceivables.status === 'Available' && s.totalOutstandingReceivables.value !== null) {
+            <span class="summary-value">{{ formatAmount(s.totalOutstandingReceivables.value) }}</span>
+          } @else {
+            <span class="summary-na">Not Available</span>
+          }
+        </div>
+
+        <div class="summary-item">
+          <span class="summary-label">Customers with Outstanding Balance</span>
+          <span class="summary-value">{{ s.customersWithOutstandingBalance }}</span>
+        </div>
+
+        <div class="summary-item">
+          <span class="summary-label">Total Overdue Amount</span>
+          @if (s.totalOverdueAmount.status === 'Available' && s.totalOverdueAmount.value !== null) {
+            <span class="summary-value negative">{{ formatAmount(s.totalOverdueAmount.value) }}</span>
+          } @else {
+            <span class="summary-na">Not Available</span>
+            <span class="summary-note">Due dates not tracked on invoices</span>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Search & Filters -->
+    <section class="fc-filters" aria-label="Search and Filters">
+      <div class="filter-group search-group">
+        <label for="fcSearch" class="filter-label">Search</label>
+        <input
+          id="fcSearch"
+          type="text"
+          [(ngModel)]="search"
+          (keyup.enter)="applyFilters()"
+          placeholder="Company, contact person, phone or email..."
+          class="fc-input"
+        />
+      </div>
+
+      <div class="filter-group">
+        <label for="fcCustomerStatus" class="filter-label">Customer Status</label>
+        <select id="fcCustomerStatus" [(ngModel)]="customerStatus" (change)="applyFilters()" class="fc-select">
+          <option value="all">All Customers</option>
+          <option value="active">Active Customers</option>
+          <option value="inactive">Inactive Customers</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="fcFinancialStatus" class="filter-label">Financial Status</label>
+        <select id="fcFinancialStatus" [(ngModel)]="financialStatus" (change)="applyFilters()" class="fc-select">
+          <option value="all">All</option>
+          <option value="outstanding">Outstanding Balance</option>
+          <option value="no_outstanding">No Outstanding Balance</option>
+          <option value="overdue" disabled title="Overdue filter requires invoice due dates">Overdue Balance (Not Available)</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button type="button" class="btn-primary" (click)="applyFilters()">Search</button>
+        <button type="button" class="btn-secondary" (click)="resetFilters()">Reset</button>
+      </div>
+    </section>
+
+    @if (error()) {
+      <div class="fc-state fc-error" role="alert">
+        <span>Unable to load customer financial information.</span>
+        <button type="button" class="btn-retry" (click)="loadListOnly()">Retry</button>
+      </div>
+    } @else if (loading()) {
+      <div class="fc-state" role="status">
+        <span class="spinner"></span>
+        <span>Updating list...</span>
+      </div>
+    } @else if (listResponse(); as res) {
+      @if (res.items.length === 0) {
+        <div class="fc-empty">No Customers Found</div>
+      } @else {
+        <div class="table-wrap">
+          <table class="fc-table">
+            <thead>
+              <tr>
+                <th>Customer / Company Name</th>
+                <th>Contact Details</th>
+                <th class="num">Total Invoices</th>
+                <th class="num">Total Invoiced</th>
+                <th class="num">Total Received</th>
+                <th class="num">Outstanding Balance</th>
+                <th>Financial Status</th>
+                <th class="actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of res.items; track c.customerId) {
+                <tr>
+                  <td>
+                    <div class="cust-name">{{ c.companyName }}</div>
+                    <span class="cust-badge" [class.inactive]="!c.isActive">{{ c.isActive ? 'Active' : 'Inactive' }}</span>
+                  </td>
+                  <td>
+                    @if (c.contactPerson) { <div class="contact-main">{{ c.contactPerson }}</div> }
+                    <div class="contact-sub">{{ c.phone }}</div>
+                    @if (c.email) { <div class="contact-sub">{{ c.email }}</div> }
+                  </td>
+                  <td class="num">{{ c.totalInvoices }}</td>
+                  <td class="num">{{ formatAmount(c.totalInvoiced) }}</td>
+                  <td class="num">{{ formatAmount(c.totalReceived) }}</td>
+                  <td class="num strong" [class.negative]="c.outstandingBalance > 0" [class.positive]="c.outstandingBalance < 0">
+                    {{ formatAmount(c.outstandingBalance) }}
+                  </td>
+                  <td>
+                    <span class="chip" [ngClass]="statusClass(c.financialStatus)">{{ c.financialStatus }}</span>
+                  </td>
+                  <td class="actions-col">
+                    <div class="row-actions">
+                      <button type="button" class="btn-link" (click)="openProfile(c, 'overview')">Financial Profile</button>
+                      <button type="button" class="btn-link" (click)="openProfile(c, 'ledger')">Ledger</button>
+                      <a [routerLink]="['/admin/customers', c.customerId]" class="btn-link muted" title="Open in Customer Master">Master</a>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (res.receivedNote) {
+          <div class="coverage-note">{{ res.receivedNote }}</div>
+        }
+
+        <footer class="fc-pagination">
+          <span class="page-info">
+            Page {{ res.page }} of {{ res.totalPages || 1 }} ({{ res.totalCount }} customers)
+          </span>
+          <div class="page-buttons">
+            <button type="button" class="btn-page" [disabled]="res.page <= 1" (click)="goToPage(res.page - 1)">Previous</button>
+            <button type="button" class="btn-page" [disabled]="res.page >= res.totalPages" (click)="goToPage(res.page + 1)">Next</button>
+          </div>
+        </footer>
+      }
+    }
+  }
+</div>

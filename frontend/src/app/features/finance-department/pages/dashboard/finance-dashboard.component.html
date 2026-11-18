@@ -1,0 +1,246 @@
+<div class="fd-page">
+  <header class="fd-header">
+    <h1 class="page-title">Dashboard</h1>
+    <p class="page-sub">Financial overview of your business.</p>
+  </header>
+
+  @if (loading()) {
+    <div class="fd-state" role="status" aria-live="polite">
+      <span class="spinner"></span>
+      <span>Loading...</span>
+    </div>
+  } @else if (error() || !data()) {
+    <div class="fd-state fd-error" role="alert">
+      <span>Unable to load financial data.</span>
+      <button type="button" class="btn-retry" (click)="load()">Retry</button>
+    </div>
+  } @else {
+    @let d = data()!;
+
+    <!-- Section 1: Cash Balance and Bank Balance -->
+    <section class="fd-section fd-row fd-row-2">
+      <div class="fd-metric">
+        <div class="metric-label">Cash Balance</div>
+        @if (isAvailable(d.cashBalance)) {
+          <div class="metric-value">{{ formatAmount(d.cashBalance.value) }}</div>
+        } @else {
+          <div class="metric-na">Not Available</div>
+        }
+        @if (d.cashBalance.message) { <div class="metric-note">{{ d.cashBalance.message }}</div> }
+      </div>
+
+      <div class="fd-metric">
+        <div class="metric-label">Bank Balance</div>
+        @if (isAvailable(d.bankBalance)) {
+          <div class="metric-value">{{ formatAmount(d.bankBalance.value) }}</div>
+        } @else {
+          <div class="metric-na">Not Available</div>
+        }
+        @if (d.bankBalance.message) { <div class="metric-note">{{ d.bankBalance.message }}</div> }
+      </div>
+    </section>
+
+    <!-- Section 2: AR, AP, Inventory Valuation -->
+    <section class="fd-section fd-row fd-row-3">
+      <div class="fd-metric">
+        <div class="metric-label">Accounts Receivable</div>
+        <div class="metric-sub">Amount to Receive</div>
+        @if (isAvailable(d.accountsReceivable)) {
+          <div class="metric-value">{{ formatAmount(d.accountsReceivable.value) }}</div>
+        } @else if (d.accountsReceivable.status === 'Error') {
+          <div class="metric-error">Unable to load financial data.</div>
+        } @else {
+          <div class="metric-na">Not Available</div>
+        }
+        @if (d.accountsReceivable.message && d.accountsReceivable.status !== 'Error') {
+          <div class="metric-note">{{ d.accountsReceivable.message }}</div>
+        }
+      </div>
+
+      <div class="fd-metric">
+        <div class="metric-label">Accounts Payable</div>
+        <div class="metric-sub">Amount to Pay</div>
+        @if (isAvailable(d.accountsPayable)) {
+          <div class="metric-value">{{ formatAmount(d.accountsPayable.value) }}</div>
+        } @else if (d.accountsPayable.status === 'Error') {
+          <div class="metric-error">Unable to load financial data.</div>
+        } @else {
+          <div class="metric-na">Not Available</div>
+        }
+        @if (d.accountsPayable.message && d.accountsPayable.status !== 'Error') {
+          <div class="metric-note">{{ d.accountsPayable.message }}</div>
+        }
+      </div>
+
+      <div class="fd-metric">
+        <div class="metric-label">Inventory Valuation</div>
+        @if (isAvailable(d.inventoryValuation)) {
+          <div class="metric-value">{{ formatAmount(d.inventoryValuation.value) }}</div>
+        } @else {
+          <div class="metric-na">Not Available</div>
+        }
+        @if (d.inventoryValuation.message) { <div class="metric-note">{{ d.inventoryValuation.message }}</div> }
+      </div>
+    </section>
+
+    <!-- Section 3: Current Month Profit & Loss -->
+    <section class="fd-section">
+      <div class="section-head">
+        <h2 class="section-title">Current Month Profit &amp; Loss</h2>
+        <span class="section-period">{{ d.monthlyProfitLoss.periodLabel }}</span>
+      </div>
+
+      @if (d.monthlyProfitLoss.status === 'Available'
+           && d.monthlyProfitLoss.monthlyIncome !== null
+           && d.monthlyProfitLoss.monthlyExpenses !== null
+           && d.monthlyProfitLoss.monthlyNetProfitLoss !== null) {
+        @let pl = d.monthlyProfitLoss;
+        <div class="fd-row fd-row-3 pl-row">
+          <div class="fd-metric">
+            <div class="metric-label">Total Income</div>
+            <div class="metric-value">{{ formatAmount(pl.monthlyIncome) }}</div>
+          </div>
+          <div class="fd-metric">
+            <div class="metric-label">Total Expenses</div>
+            <div class="metric-value">{{ formatAmount(pl.monthlyExpenses) }}</div>
+          </div>
+          <div class="fd-metric">
+            <div class="metric-label">
+              @if ((pl.monthlyNetProfitLoss ?? 0) > 0) { Net Profit }
+              @else if ((pl.monthlyNetProfitLoss ?? 0) < 0) { Net Loss }
+              @else { Net Profit / Loss }
+            </div>
+            <div class="metric-value"
+                 [class.positive]="(pl.monthlyNetProfitLoss ?? 0) > 0"
+                 [class.negative]="(pl.monthlyNetProfitLoss ?? 0) < 0">
+              {{ formatAmount(pl.monthlyNetProfitLoss) }}
+            </div>
+            @if (pl.monthlyNetProfitLoss === 0) { <div class="metric-note">Break-Even</div> }
+          </div>
+        </div>
+
+        <div class="pl-bars" aria-hidden="true">
+          <div class="bar-line">
+            <span class="bar-label">Income</span>
+            <span class="bar-track"><span class="bar-fill income" [style.width.%]="barWidth(pl.monthlyIncome, pl.monthlyExpenses)"></span></span>
+          </div>
+          <div class="bar-line">
+            <span class="bar-label">Expenses</span>
+            <span class="bar-track"><span class="bar-fill expense" [style.width.%]="barWidth(pl.monthlyExpenses, pl.monthlyIncome)"></span></span>
+          </div>
+        </div>
+      } @else {
+        <div class="fd-row fd-row-3 pl-row">
+          <div class="fd-metric">
+            <div class="metric-label">Total Income</div>
+            <div class="metric-na">Not Available</div>
+          </div>
+          <div class="fd-metric">
+            <div class="metric-label">Total Expenses</div>
+            <div class="metric-na">Not Available</div>
+          </div>
+          <div class="fd-metric">
+            <div class="metric-label">Net Profit / Loss</div>
+            <div class="metric-na">Not Available</div>
+          </div>
+        </div>
+        @if (d.monthlyProfitLoss.message) { <div class="metric-note pl-note">{{ d.monthlyProfitLoss.message }}</div> }
+      }
+    </section>
+
+    <!-- Section 4: Low Stock Alerts -->
+    <section class="fd-section">
+      <div class="section-head">
+        <h2 class="section-title">Low Stock Alerts</h2>
+      </div>
+
+      @if (d.lowStockAlerts.status === 'Available') {
+        @if (d.lowStockAlerts.items.length === 0) {
+          <div class="fd-empty">No Low Stock Alerts</div>
+        } @else {
+          <div class="table-wrap">
+            <table class="fd-table">
+              <thead>
+                <tr>
+                  <th>Item / Material Name</th>
+                  <th class="num">Available Stock</th>
+                  <th class="num">Reorder Level</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of d.lowStockAlerts.items; track item.itemName) {
+                  <tr>
+                    <td>{{ item.itemName }}</td>
+                    <td class="num">{{ item.availableStock | number:'1.0-3' }} {{ item.unit }}</td>
+                    <td class="num">{{ item.reorderLevel | number:'1.0-3' }} {{ item.unit }}</td>
+                    <td>
+                      <span class="chip" [class.st-bad]="item.status === 'Out of Stock'" [class.st-warn]="item.status === 'Low Stock'">{{ item.status }}</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      } @else {
+        <div class="fd-empty">{{ d.lowStockAlerts.message || 'Inventory integration pending.' }}</div>
+      }
+    </section>
+
+    <!-- Section 5: Recent Transactions -->
+    <section class="fd-section">
+      <div class="section-head">
+        <h2 class="section-title">Recent Transactions</h2>
+      </div>
+
+      @if (d.recentTransactions.status === 'Available') {
+        @if (d.recentTransactions.items.length === 0) {
+          <div class="fd-empty">No Financial Transactions Found</div>
+        } @else {
+          <div class="table-wrap">
+            <table class="fd-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Reference Number</th>
+                  <th>Transaction Type</th>
+                  <th>Customer / Supplier</th>
+                  <th class="num">Amount</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (tx of d.recentTransactions.items; track trackTransaction($index, tx)) {
+                  <tr>
+                    <td>{{ tx.date | date:'dd MMM yyyy' }}</td>
+                    <td class="ref">{{ tx.referenceNumber }}</td>
+                    <td>
+                      {{ tx.transactionType }}
+                      @if (tx.cashDirection === 'Outgoing') { <span class="dir out">Cash out</span> }
+                      @if (tx.cashDirection === 'Incoming') { <span class="dir in">Cash in</span> }
+                    </td>
+                    <td>{{ tx.party || '—' }}</td>
+                    <td class="num"
+                        [class.negative]="tx.cashDirection === 'Outgoing'"
+                        [class.positive]="tx.cashDirection === 'Incoming'">
+                      @if (tx.cashDirection === 'Outgoing') { − }
+                      @if (tx.cashDirection === 'Incoming') { + }
+                      {{ formatAmount(tx.amount) }}
+                    </td>
+                    <td><span class="chip" [ngClass]="statusClass(tx.status)">{{ tx.status }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (d.recentTransactions.message) { <div class="metric-note tx-note">{{ d.recentTransactions.message }}</div> }
+        }
+      } @else if (d.recentTransactions.status === 'Error') {
+        <div class="fd-empty fd-error-text">Unable to load financial data.</div>
+      } @else {
+        <div class="fd-empty">Financial transaction integration pending.</div>
+      }
+    </section>
+  }
+</div>

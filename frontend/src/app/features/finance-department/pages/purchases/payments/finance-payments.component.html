@@ -1,0 +1,257 @@
+<div class="payments-page">
+  <!-- Header -->
+  <div class="page-header no-print">
+    <div>
+      <h1 class="page-title">Payments</h1>
+      <p class="page-subtitle">Manage supplier payments, settlements and outstanding financial obligations.</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-outline" (click)="printReport()">
+        Print Payment Report
+      </button>
+      <button type="button" class="btn btn-outline" [disabled]="exporting()" (click)="exportPaymentsPdf()">
+        {{ exporting() ? 'Exporting PDF...' : 'Export Payments (PDF)' }}
+      </button>
+      <button type="button" class="btn btn-primary" (click)="recordPayment()">
+        + Record Payment
+      </button>
+    </div>
+  </div>
+
+  <!-- Alerts -->
+  <div *ngIf="error()" class="alert alert-error no-print">
+    <span>{{ error() }}</span>
+    <button type="button" class="alert-close" (click)="error.set(null)">×</button>
+  </div>
+  <div *ngIf="actionMessage()" class="alert alert-success no-print">
+    <span>{{ actionMessage() }}</span>
+    <button type="button" class="alert-close" (click)="actionMessage.set(null)">×</button>
+  </div>
+
+  <!-- Financial Summary (9 Verified Metrics) -->
+  <div class="summary-section" *ngIf="summary() as sum">
+    <div class="summary-grid">
+      <div class="summary-card">
+        <span class="summary-label">Total Supplier Payments</span>
+        <strong class="summary-value text-success">{{ formatCurrency(sum.totalSupplierPayments.value) }}</strong>
+        <span class="summary-meta">{{ sum.totalPaymentTransactions }} valid posted transactions</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Paid This Month</span>
+        <strong class="summary-value">{{ formatCurrency(sum.paidThisMonth.value) }}</strong>
+        <span class="summary-meta" *ngIf="sum.reversedThisMonth === 0">Current PKT month net settled</span>
+        <span class="summary-meta" *ngIf="sum.reversedThisMonth > 0">
+          Gross: {{ formatCurrency(sum.grossPaidThisMonth) }} · Reversed: {{ formatCurrency(sum.reversedThisMonth) }}
+        </span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Outstanding Payables</span>
+        <strong class="summary-value text-primary">{{ formatCurrency(sum.outstandingPayables.value) }}</strong>
+        <span class="summary-meta">Current as-of-date payable balance</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Overdue Payables</span>
+        <strong class="summary-value text-danger">{{ formatCurrency(sum.overduePayables.value) }}</strong>
+        <span class="summary-meta">Unsettled past bill due date</span>
+      </div>
+    </div>
+
+    <div class="method-strip">
+      <div class="strip-item">
+        <span class="strip-label">Total Valid Txns:</span>
+        <span class="strip-val">{{ sum.totalPaymentTransactions }}</span>
+      </div>
+      <div class="strip-item">
+        <span class="strip-label">Cash:</span>
+        <span class="strip-val">{{ formatCurrency(sum.cashPayments.value) }} ({{ sum.cashPaymentCount }})</span>
+      </div>
+      <div class="strip-item">
+        <span class="strip-label">Bank Transfer:</span>
+        <span class="strip-val">{{ formatCurrency(sum.bankTransferPayments.value) }} ({{ sum.bankTransferPaymentCount }})</span>
+      </div>
+      <div class="strip-item">
+        <span class="strip-label">Cheque:</span>
+        <span class="strip-val">{{ formatCurrency(sum.chequePayments.value) }} ({{ sum.chequePaymentCount }})</span>
+      </div>
+      <div class="strip-item">
+        <span class="strip-label">Reversed Txns:</span>
+        <span class="strip-val text-danger">{{ sum.reversedPaymentTransactions }} ({{ formatCurrency(sum.reversedPaymentsAmount) }})</span>
+      </div>
+      <div class="strip-note" *ngIf="sum.scopeNote">{{ sum.scopeNote }}</div>
+    </div>
+  </div>
+
+  <!-- Search & Filters -->
+  <div class="filters-card no-print">
+    <div class="filters-grid">
+      <div class="filter-field filter-search">
+        <label>Search</label>
+        <input
+          type="text"
+          [(ngModel)]="search"
+          (ngModelChange)="onSearchChange()"
+          placeholder="Payment #, Supplier, Bill #, PO #, Bank Ref, Cheque #" />
+      </div>
+
+      <div class="filter-field">
+        <label>Supplier</label>
+        <select [(ngModel)]="supplierId" (ngModelChange)="onFilterChange()">
+          <option [ngValue]="null">All Suppliers</option>
+          <option *ngFor="let s of suppliers()" [ngValue]="s.id">{{ s.supplierName }}</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label>From Date</label>
+        <input type="date" [(ngModel)]="fromDate" (ngModelChange)="onFilterChange()" />
+      </div>
+
+      <div class="filter-field">
+        <label>To Date</label>
+        <input type="date" [(ngModel)]="toDate" (ngModelChange)="onFilterChange()" />
+      </div>
+
+      <div class="filter-field">
+        <label>Payment Method</label>
+        <select [(ngModel)]="paymentMethod" (ngModelChange)="onFilterChange()">
+          <option value="all">All Methods</option>
+          <option value="Cash">Cash</option>
+          <option value="Bank Transfer">Bank Transfer</option>
+          <option value="Cheque">Cheque</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label>Payment Status</label>
+        <select [(ngModel)]="status" (ngModelChange)="onFilterChange()">
+          <option value="all">All Statuses</option>
+          <option value="Posted">Recorded / Posted</option>
+          <option value="Reversed">Reversed</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label>Paying Account</label>
+        <select [(ngModel)]="payingAccount" (ngModelChange)="onFilterChange()">
+          <option value="all">All Accounts</option>
+          <option *ngFor="let acc of payingAccounts()" [value]="acc">{{ acc }}</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button type="button" class="btn btn-ghost" (click)="resetFilters()">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payments Table -->
+  <div class="table-card">
+    <div *ngIf="loading()" class="table-loading">Loading supplier payments...</div>
+
+    <div class="table-responsive" *ngIf="!loading()">
+      <table class="finance-table">
+        <thead>
+          <tr>
+            <th class="sortable" (click)="toggleSort('paymentNumber')">Payment #</th>
+            <th class="sortable" (click)="toggleSort('paymentDate')">Payment Date</th>
+            <th class="sortable" (click)="toggleSort('supplierName')">Supplier Details</th>
+            <th>Related Bill Reference</th>
+            <th class="sortable" (click)="toggleSort('paymentMethod')">Payment Method</th>
+            <th>Company Paying Account</th>
+            <th>Transaction Reference</th>
+            <th class="text-right sortable" (click)="toggleSort('amount')">Payment Amount</th>
+            <th>Payment Status</th>
+            <th class="text-right no-print">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="(listResponse()?.items?.length ?? 0) === 0">
+            <td colspan="10" class="empty-state">No supplier payments found.</td>
+          </tr>
+          <tr *ngFor="let p of listResponse()?.items" [class.row-reversed]="p.status === 'Reversed'">
+            <td class="mono fw-600">
+              <a [routerLink]="['/admin/finance-department/purchases/payments', p.id]" class="link-primary">
+                {{ p.paymentNumber }}
+              </a>
+            </td>
+            <td>{{ p.paymentDate | date:'dd MMM yyyy' }}</td>
+            <td>
+              <a [routerLink]="['/admin/finance-department/purchases/suppliers', p.supplierId]" class="link-dark fw-600">
+                {{ p.supplierName }}
+              </a>
+              <span class="sub-badge" *ngIf="p.supplierStatus !== 'Active'">{{ p.supplierStatus }}</span>
+            </td>
+            <td>
+              <a [routerLink]="['/admin/finance-department/purchases/bills', p.supplierBillId]" class="link-primary mono">
+                {{ p.internalBillNumber }}
+              </a>
+              <div class="sub-text">Inv: {{ p.supplierInvoiceNumber }}</div>
+            </td>
+            <td><span class="method-pill">{{ p.paymentMethod }}</span></td>
+            <td class="mono">{{ p.paymentAccountReference || '—' }}</td>
+            <td class="mono">{{ p.transactionReference || '—' }}</td>
+            <td class="text-right tabular fw-600" [class.text-strike]="p.status === 'Reversed'">
+              {{ formatCurrency(p.amount) }}
+            </td>
+            <td>
+              <span [class]="statusClass(p.status)">{{ p.status }}</span>
+            </td>
+            <td class="text-right actions-cell no-print">
+              <button type="button" class="btn-link" (click)="viewPayment(p.id)">View</button>
+              <button type="button" class="btn-link" (click)="viewBill(p.supplierBillId)">Bill</button>
+              <button type="button" class="btn-link" (click)="viewSupplier(p.supplierId)">Supplier</button>
+              <button type="button" class="btn-link" (click)="downloadVoucher(p)">PDF</button>
+              <button
+                type="button"
+                class="btn-link text-danger"
+                *ngIf="p.status !== 'Reversed'"
+                (click)="openReverseModal(p)">
+                Reverse
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination-bar no-print" *ngIf="listResponse() as res">
+      <span class="pagination-info">
+        Showing page {{ res.page }} of {{ res.totalPages || 1 }} ({{ res.totalCount }} total payments)
+      </span>
+      <div class="pagination-controls">
+        <button type="button" class="btn btn-outline btn-sm" [disabled]="res.page <= 1" (click)="goToPage(res.page - 1)">
+          Previous
+        </button>
+        <button type="button" class="btn btn-outline btn-sm" [disabled]="res.page >= res.totalPages" (click)="goToPage(res.page + 1)">
+          Next
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reversal Modal -->
+  <div class="modal-backdrop" *ngIf="reverseTarget() as target">
+    <div class="modal-card">
+      <h3 class="modal-title">Reverse Supplier Payment</h3>
+      <p class="modal-desc">
+        Reversing <strong>{{ target.paymentNumber }}</strong> ({{ formatCurrency(target.amount) }}) will restore the outstanding payable on bill
+        <strong>{{ target.internalBillNumber }}</strong> while preserving the original payment record in audit history.
+      </p>
+      <div class="form-group">
+        <label>Reversal Reason *</label>
+        <textarea
+          rows="3"
+          [(ngModel)]="reversalReason"
+          maxlength="500"
+          placeholder="Explain why this payment is being reversed (e.g. wrong bill selected, cheque returned, duplicate entry)..."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" [disabled]="reversing()" (click)="closeReverseModal()">Cancel</button>
+        <button type="button" class="btn btn-danger" [disabled]="reversing() || !reversalReason.trim()" (click)="confirmReverse()">
+          {{ reversing() ? 'Reversing...' : 'Confirm Reversal' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

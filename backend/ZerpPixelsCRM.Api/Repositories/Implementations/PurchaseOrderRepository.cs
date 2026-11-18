@@ -78,23 +78,23 @@ public class PurchaseOrderRepository : IPurchaseOrderRepository
         var now = DateTime.UtcNow;
         var prefix = $"PO-{now:yyyyMM}-";
 
-        var latest = await _context.PurchaseOrders
+        var existingNumbers = await _context.PurchaseOrders
+            .AsNoTracking()
             .Where(p => p.PoNumber.StartsWith(prefix))
-            .OrderByDescending(p => p.PoNumber)
             .Select(p => p.PoNumber)
-            .FirstOrDefaultAsync();
+            .ToListAsync();
 
-        int nextSeq = 1;
-        if (!string.IsNullOrWhiteSpace(latest))
+        int maxSeq = 0;
+        foreach (var num in existingNumbers)
         {
-            var suffix = latest.Substring(prefix.Length);
-            if (int.TryParse(suffix, out int parsedSeq))
+            var suffix = num.Substring(prefix.Length);
+            if (int.TryParse(suffix, out int parsedSeq) && parsedSeq > maxSeq)
             {
-                nextSeq = parsedSeq + 1;
+                maxSeq = parsedSeq;
             }
         }
 
-        return $"{prefix}{nextSeq:D4}";
+        return $"{prefix}{(maxSeq + 1):D4}";
     }
 
     public async Task<bool> PoNumberExistsAsync(string poNumber, long? excludeId = null)

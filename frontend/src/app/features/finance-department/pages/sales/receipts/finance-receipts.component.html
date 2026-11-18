@@ -1,0 +1,203 @@
+<div class="fr-page">
+  <header class="fr-header">
+    <div>
+      <nav class="fc-breadcrumb" aria-label="Breadcrumb">
+        <span>Finance Department</span>
+        <span class="sep">/</span>
+        <span>Sales</span>
+        <span class="sep">/</span>
+        <span class="current">Receipts</span>
+      </nav>
+      <h1 class="page-title">Receipts</h1>
+      <p class="page-sub">Manage customer payments and invoice settlements.</p>
+    </div>
+
+    <a routerLink="/admin/finance-department/sales/receipts/create" class="btn-primary">Record Receipt</a>
+  </header>
+
+  @if (loading() && !summary() && !listResponse()) {
+  <div class="fr-state" role="status" aria-live="polite">
+    <span class="spinner"></span>
+    <span>Loading customer receipts...</span>
+  </div>
+  } @else if (error() && !listResponse()) {
+  <div class="fr-state fr-error" role="alert">
+    <span>{{ error() }}</span>
+    <button type="button" class="btn-secondary" (click)="loadData()">Retry</button>
+  </div>
+  } @else {
+  @if (summary(); as s) {
+  <section class="fr-summary-strip" aria-label="Receipt Financial Summary">
+    <div class="summary-item">
+      <span class="summary-label">Total Receipts ({{ s.periodLabel }})</span>
+      @if (s.totalReceiptsThisMonth.status === 'Available' && s.totalReceiptsThisMonth.value !== null) {
+      <span class="summary-value positive">{{ formatAmount(s.totalReceiptsThisMonth.value) }}</span>
+      } @else {
+      <span class="summary-na">Not Available</span>
+      }
+    </div>
+
+    <div class="summary-item">
+      <span class="summary-label">Cash Receipts</span>
+      @if (s.cashReceiptsThisMonth.status === 'Available' && s.cashReceiptsThisMonth.value !== null) {
+      <span class="summary-value">{{ formatAmount(s.cashReceiptsThisMonth.value) }}</span>
+      } @else {
+      <span class="summary-na">Not Available</span>
+      }
+    </div>
+
+    <div class="summary-item">
+      <span class="summary-label">Bank Receipts</span>
+      @if (s.bankReceiptsThisMonth.status === 'Available' && s.bankReceiptsThisMonth.value !== null) {
+      <span class="summary-value">{{ formatAmount(s.bankReceiptsThisMonth.value) }}</span>
+      } @else {
+      <span class="summary-na">Not Available</span>
+      }
+    </div>
+
+    <div class="summary-item">
+      <span class="summary-label">Receipts This Month</span>
+      <span class="summary-value">{{ s.receiptsCountThisMonth }}</span>
+    </div>
+
+    <div class="summary-item">
+      <span class="summary-label">Total Outstanding Receivables</span>
+      @if (s.totalOutstandingReceivables.status === 'Available' && s.totalOutstandingReceivables.value !== null) {
+      <span class="summary-value negative">{{ formatAmount(s.totalOutstandingReceivables.value) }}</span>
+      } @else {
+      <span class="summary-na">Not Available</span>
+      }
+    </div>
+  </section>
+  }
+
+  <!-- Search & Filters -->
+  <section class="fr-filters" aria-label="Search and Filters">
+    <div class="filter-group search-group">
+      <label for="frSearch">Search</label>
+      <input id="frSearch" type="text" [(ngModel)]="search" (keyup.enter)="applyFilters()"
+        placeholder="Receipt #, customer, invoice # or reference..." class="fr-input" />
+    </div>
+
+    <div class="filter-group">
+      <label for="frCustomer">Customer</label>
+      <select id="frCustomer" [(ngModel)]="customerId" (change)="applyFilters()" class="fr-select">
+        <option [ngValue]="null">All Customers</option>
+        @for (c of customers(); track c.customerId) {
+        <option [ngValue]="c.customerId">{{ c.companyName }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-group">
+      <label for="frFrom">From Date</label>
+      <input id="frFrom" type="date" [(ngModel)]="fromDate" class="fr-input" />
+    </div>
+
+    <div class="filter-group">
+      <label for="frTo">To Date</label>
+      <input id="frTo" type="date" [(ngModel)]="toDate" class="fr-input" />
+    </div>
+
+    <div class="filter-group">
+      <label for="frMethod">Payment Method</label>
+      <select id="frMethod" [(ngModel)]="paymentMethod" (change)="applyFilters()" class="fr-select">
+        <option value="all">All Methods</option>
+        <option value="Cash">Cash</option>
+        <option value="Bank Transfer">Bank Transfer</option>
+      </select>
+    </div>
+
+    <div class="filter-group">
+      <label for="frStatus">Receipt Status</label>
+      <select id="frStatus" [(ngModel)]="status" (change)="applyFilters()" class="fr-select">
+        <option value="all">All</option>
+        <option value="Recorded">Recorded</option>
+        <option value="Reversed">Reversed</option>
+      </select>
+    </div>
+
+    <div class="filter-actions">
+      <button type="button" class="btn-primary" (click)="applyFilters()">Apply</button>
+      <button type="button" class="btn-secondary" (click)="resetFilters()">Reset</button>
+    </div>
+  </section>
+
+  @if (error()) {
+  <div class="fr-state fr-error" role="alert">
+    <span>{{ error() }}</span>
+    <button type="button" class="btn-secondary" (click)="loadData()">Retry</button>
+  </div>
+  } @else if (loading()) {
+  <div class="fr-state" role="status"><span class="spinner"></span><span>Updating receipts...</span></div>
+  } @else if (listResponse(); as res) {
+  @if (res.items.length === 0) {
+  <div class="fr-empty">No Customer Receipts Found</div>
+  } @else {
+  <div class="table-wrap">
+    <table class="fr-table">
+      <thead>
+        <tr>
+          <th>Receipt Number</th>
+          <th>Receipt Date</th>
+          <th>Customer</th>
+          <th>Related Invoice(s)</th>
+          <th>Payment Method</th>
+          <th>Receiving Account</th>
+          <th>Payment Reference</th>
+          <th class="num">Received Amount</th>
+          <th>Status</th>
+          <th class="actions-col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of res.items; track r.id) {
+        <tr>
+          <td class="strong">
+            <a [routerLink]="['/admin/finance-department/sales/receipts', r.id]" class="rec-link">{{ r.receiptNumber
+              }}</a>
+          </td>
+          <td>{{ r.receiptDate | date:'dd MMM yyyy' }}</td>
+          <td>
+            <a [routerLink]="['/admin/finance-department/sales/customers', r.customerId]" class="cust-link">{{
+              r.customerName }}</a>
+          </td>
+          <td>
+            @if (r.relatedInvoiceNumber) { {{ r.relatedInvoiceNumber }} }
+            @else { {{ r.invoiceCount }} Invoices }
+          </td>
+          <td>{{ r.paymentMethod }}</td>
+          <td class="muted">{{ r.receivingAccountLabel }}</td>
+          <td>{{ r.paymentReference || '—' }}</td>
+          <td class="num strong positive">{{ formatAmount(r.amount) }}</td>
+          <td>
+            <span class="chip" [class.st-ok]="r.status === 'Recorded'" [class.st-bad]="r.status === 'Reversed'">{{
+              r.status }}</span>
+          </td>
+          <td class="actions-col">
+            <div class="row-actions">
+              <button type="button" class="btn-link" (click)="viewReceipt(r)">View</button>
+              <button type="button" class="btn-link" (click)="printReceipt(r)">Print</button>
+              <button type="button" class="btn-link" (click)="downloadPdf(r)">PDF</button>
+                <button *ngIf="r.status === 'Reversed'" type="button" class="btn-link btn-link-danger" (click)="deleteReceipt(r)">Delete</button>
+            </div>
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <footer class="fr-pagination">
+    <span class="page-info">Page {{ res.page }} of {{ res.totalPages || 1 }} ({{ res.totalCount }} receipts)</span>
+    <div class="page-buttons">
+      <button type="button" class="btn-secondary" [disabled]="res.page <= 1"
+        (click)="goToPage(res.page - 1)">Previous</button>
+      <button type="button" class="btn-secondary" [disabled]="res.page >= res.totalPages"
+        (click)="goToPage(res.page + 1)">Next</button>
+    </div>
+  </footer>
+  }
+  }
+  }
+</div>

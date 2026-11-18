@@ -86,23 +86,23 @@ public class SupplierPaymentRepository : ISupplierPaymentRepository
         var currentYearMonth = DateTime.UtcNow.ToString("yyyyMM");
         var prefix = $"PAY-{currentYearMonth}-";
 
-        var latest = await _context.SupplierPayments
+        var existingNumbers = await _context.SupplierPayments
+            .AsNoTracking()
             .Where(p => p.PaymentNumber.StartsWith(prefix))
-            .OrderByDescending(p => p.PaymentNumber)
             .Select(p => p.PaymentNumber)
-            .FirstOrDefaultAsync();
+            .ToListAsync();
 
-        var nextSequence = 1;
-        if (!string.IsNullOrEmpty(latest) && latest.Length >= prefix.Length + 4)
+        int maxSeq = 0;
+        foreach (var num in existingNumbers)
         {
-            var seqStr = latest.Substring(prefix.Length);
-            if (int.TryParse(seqStr, out var seq))
+            var seqStr = num.Substring(prefix.Length);
+            if (int.TryParse(seqStr, out var seq) && seq > maxSeq)
             {
-                nextSequence = seq + 1;
+                maxSeq = seq;
             }
         }
 
-        return $"{prefix}{nextSequence:D4}";
+        return $"{prefix}{(maxSeq + 1):D4}";
     }
 
     public async Task<decimal> GetValidPaidThisMonthAsync()

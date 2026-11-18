@@ -285,25 +285,23 @@ public class QuotationRepository : Repository<Quotation>, IQuotationRepository
         var today = DateTime.UtcNow;
         var prefix = $"QT-{today:yyyyMMdd}-";
 
-        // Query highest sequence generated today
-        var maxQuoteNumber = await _context.Quotations
+        var existingNumbers = await _context.Quotations
             .AsNoTracking()
             .Where(q => q.QuotationNumber.StartsWith(prefix))
-            .OrderByDescending(q => q.QuotationNumber)
             .Select(q => q.QuotationNumber)
-            .FirstOrDefaultAsync();
+            .ToListAsync();
 
-        int nextSeq = 1;
-        if (!string.IsNullOrEmpty(maxQuoteNumber))
+        int maxSeq = 0;
+        foreach (var num in existingNumbers)
         {
-            var parts = maxQuoteNumber.Split('-');
-            if (parts.Length == 3 && int.TryParse(parts[2], out int currentSeq))
+            var suffix = num.Substring(prefix.Length);
+            if (int.TryParse(suffix, out int currentSeq) && currentSeq > maxSeq)
             {
-                nextSeq = currentSeq + 1;
+                maxSeq = currentSeq;
             }
         }
 
-        return $"{prefix}{nextSeq:D4}";
+        return $"{prefix}{(maxSeq + 1):D4}";
     }
 
     public async Task AddRevisionAsync(QuotationRevision revision)

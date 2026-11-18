@@ -238,10 +238,15 @@ public class InvoicePdfService
                 {
                     notesCol.Item().Text("Payment Terms & Notes:").Bold().FontSize(8.5f);
                     var defaultBankNotes = "Bank Details: Title Name: ZEROPIXEL Bank: Bank Islami IBAN:PK16BKIP0201515856490001 Account # 201515856490001";
-                    if (!string.IsNullOrWhiteSpace(invoice.Notes) && !invoice.Notes.StartsWith("Test commercial") && invoice.Notes.Trim() != defaultBankNotes)
-                    {
-                        notesCol.Item().PaddingTop(4).Text(invoice.Notes).FontSize(8f).FontColor(TextMuted);
-                    }
+                    const string defaultPaymentTerms =
+                        "1. Please make the payment through cash/cheque in favor of ZEROPIXEL\n" +
+                        "2. Any discrepancy in quantity or quality must be reported within 48 hours of delivery.";
+                    var hasCustomNotes = !string.IsNullOrWhiteSpace(invoice.Notes)
+                        && !invoice.Notes.StartsWith("Test commercial")
+                        && invoice.Notes.Trim() != defaultBankNotes;
+                    notesCol.Item().PaddingTop(4)
+                        .Text(hasCustomNotes ? invoice.Notes : defaultPaymentTerms)
+                        .FontSize(8f).FontColor(TextMuted);
                 });
 
                 row.Spacing(20);

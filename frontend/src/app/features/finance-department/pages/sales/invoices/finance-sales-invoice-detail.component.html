@@ -1,0 +1,137 @@
+<div class="fsid-page">
+  <div class="fsid-top-bar">
+    <nav class="fc-breadcrumb" aria-label="Breadcrumb">
+      <span>Finance Department</span>
+      <span class="sep">/</span>
+      <span>Sales</span>
+      <span class="sep">/</span>
+      <a routerLink="/admin/finance-department/sales/invoices">Sales Invoices</a>
+      @if (invoice(); as inv) {
+        <span class="sep">/</span>
+        <span class="current">{{ inv.invoiceNumber }}</span>
+      }
+    </nav>
+    <a routerLink="/admin/finance-department/sales/invoices" class="btn-back">← Back to Sales Invoices</a>
+  </div>
+
+  @if (loading()) {
+    <div class="fsid-state" role="status"><span class="spinner"></span><span>Loading invoice details...</span></div>
+  } @else if (notFound()) {
+    <div class="fsid-state" role="alert">
+      <span>Sales Invoice was not found.</span>
+      <a routerLink="/admin/finance-department/sales/invoices" class="btn-secondary">Return to Sales Invoices</a>
+    </div>
+  } @else if (error() || !invoice()) {
+    <div class="fsid-state fsid-error" role="alert">
+      <span>Unable to load invoice financial details.</span>
+      <button type="button" class="btn-secondary" (click)="loadDetail()">Retry</button>
+    </div>
+  } @else {
+    @let inv = invoice()!;
+
+    <header class="detail-header">
+      <div>
+        <div class="title-row">
+          <h1 class="page-title">{{ inv.invoiceNumber }}</h1>
+          <span class="chip st-neutral">{{ inv.documentStatus }}</span>
+          <span class="chip" [class.st-ok]="inv.paymentStatus === 'Paid'" [class.st-warn]="inv.paymentStatus === 'Partially Paid'">
+            {{ inv.paymentStatus }}
+          </span>
+        </div>
+        <div class="meta-row">
+          <span>Invoice Date: <strong>{{ inv.invoiceDate | date:'dd MMM yyyy' }}</strong></span>
+          <span>Due Date: <strong>{{ inv.dueDate ? (inv.dueDate | date:'dd MMM yyyy') : 'Not Available' }}</strong></span>
+          @if (inv.clientPoNumber) { <span>Client PO: <strong>{{ inv.clientPoNumber }}</strong></span> }
+          @if (inv.ntnNumber) { <span>NTN: <strong>{{ inv.ntnNumber }}</strong></span> }
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="btn-secondary" [disabled]="pdfLoading()" (click)="printPdf()">Print Invoice</button>
+        <button type="button" class="btn-primary" [disabled]="pdfLoading()" (click)="downloadPdf()">
+          {{ pdfLoading() ? 'Generating...' : 'Download PDF' }}
+        </button>
+        <a [routerLink]="['/admin/invoices/view', inv.id]" class="btn-secondary">Open ERP Invoice</a>
+        <button type="button" class="btn-secondary" disabled [title]="inv.voidControlStatus">Request Void (Pending)</button>
+      </div>
+    </header>
+
+    <div class="detail-grid">
+      <div class="info-card">
+        <h2>Customer Details</h2>
+        <dl class="detail-list">
+          <div>
+            <dt>Customer</dt>
+            <dd><a [routerLink]="['/admin/finance-department/sales/customers', inv.customerId]" class="cust-link">{{ inv.customerName }}</a></dd>
+          </div>
+          @if (inv.companyName) { <div><dt>Company</dt><dd>{{ inv.companyName }}</dd></div> }
+          <div><dt>Phone</dt><dd>{{ inv.contactNumber || '—' }}</dd></div>
+          <div><dt>Email</dt><dd>{{ inv.email || '—' }}</dd></div>
+          <div><dt>Billing Address</dt><dd>{{ inv.billingAddress || '—' }}</dd></div>
+        </dl>
+      </div>
+
+      <div class="info-card">
+        <h2>Financial Summary</h2>
+        <dl class="detail-list">
+          <div><dt>Subtotal</dt><dd>{{ formatAmount(inv.subtotal) }}</dd></div>
+          <div><dt>{{ adjustmentLabel(inv) }}</dt><dd>{{ formatAmount(inv.adjustmentAmount) }}</dd></div>
+          <div><dt>Current Invoice Amount</dt><dd class="strong">{{ formatAmount(inv.invoiceAmount) }}</dd></div>
+          <div><dt>Received Amount (Invoice Advance)</dt><dd class="positive">{{ formatAmount(inv.receivedAmount) }}</dd></div>
+          <div><dt>Outstanding Balance</dt><dd class="strong" [class.negative]="inv.outstandingBalance > 0">{{ formatAmount(inv.outstandingBalance) }}</dd></div>
+          @if (inv.previousBalance && inv.previousBalance > 0) {
+            <div><dt>Previous Balance (Carried Forward Info)</dt><dd class="muted">{{ formatAmount(inv.previousBalance) }}</dd></div>
+          }
+        </dl>
+      </div>
+    </div>
+
+    <!-- Invoice Items -->
+    <section class="items-section" aria-label="Invoice Items">
+      <h2>Invoice Items</h2>
+      <div class="table-wrap">
+        <table class="fsid-table">
+          <thead>
+            <tr>
+              <th>Sr. No.</th>
+              <th>GR No.</th>
+              <th>Description</th>
+              <th class="num">Quantity</th>
+              <th class="num">Rate</th>
+              <th class="num">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of inv.items; track item.serialNumber) {
+              <tr>
+                <td>{{ item.serialNumber }}</td>
+                <td>{{ item.grNumber || '—' }}</td>
+                <td>{{ item.description }}</td>
+                <td class="num">{{ item.quantity | number:'1.0-3' }}</td>
+                <td class="num">{{ formatAmount(item.rate) }}</td>
+                <td class="num strong">{{ formatAmount(item.amount) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Supporting & Integration Status -->
+    <section class="integrations-section" aria-label="Supporting Information">
+      <h2>Supporting &amp; Integration Status</h2>
+      <div class="integration-grid">
+        <div class="int-item"><span>Created At</span><strong>{{ inv.createdAt | date:'dd MMM yyyy HH:mm' }}</strong></div>
+        <div class="int-item"><span>Attachments</span><strong>{{ inv.attachmentsStatus }}</strong></div>
+        <div class="int-item"><span>Accounting Journal</span><strong>{{ inv.accountingStatus }}</strong></div>
+        <div class="int-item"><span>Inventory</span><strong>{{ inv.inventoryStatus }}</strong></div>
+      </div>
+      @if (inv.notes) {
+        <div class="notes-box">
+          <strong>Notes:</strong>
+          <p>{{ inv.notes }}</p>
+        </div>
+      }
+    </section>
+  }
+</div>

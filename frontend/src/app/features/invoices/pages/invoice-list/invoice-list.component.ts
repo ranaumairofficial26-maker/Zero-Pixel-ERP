@@ -211,7 +211,7 @@ export class InvoiceListComponent implements OnInit {
       next: () => {
         this.isDeleting = false;
         this.invoiceToDelete = null;
-        this.toastService.success(`Invoice ${target.invoiceNumber} has been deleted.`, 'Invoice Deleted');
+        this.toastService.success(`Invoice ${target.invoiceNumber} deleted. A copy is kept in Invoice Backup.`, 'Invoice Deleted');
         this.cdr.markForCheck();
         this.cdr.detectChanges();
         this.loadInvoices();

@@ -1,0 +1,140 @@
+<div class="frd-page">
+  <div class="frd-top-bar">
+    <nav class="fc-breadcrumb" aria-label="Breadcrumb">
+      <span>Finance Department</span>
+      <span class="sep">/</span>
+      <span>Sales</span>
+      <span class="sep">/</span>
+      <a routerLink="/admin/finance-department/sales/receipts">Receipts</a>
+      @if (receipt(); as r) {
+        <span class="sep">/</span>
+        <span class="current">{{ r.receiptNumber }}</span>
+      }
+    </nav>
+    <a routerLink="/admin/finance-department/sales/receipts" class="btn-back">← Back to Receipts</a>
+  </div>
+
+  @if (loading()) {
+    <div class="frd-state" role="status"><span class="spinner"></span><span>Loading receipt details...</span></div>
+  } @else if (notFound()) {
+    <div class="frd-state" role="alert">
+      <span>Customer Receipt was not found.</span>
+      <a routerLink="/admin/finance-department/sales/receipts" class="btn-secondary">Return to Receipts</a>
+    </div>
+  } @else if (error() || !receipt()) {
+    <div class="frd-state frd-error" role="alert">
+      <span>Unable to load receipt details.</span>
+      <button type="button" class="btn-secondary" (click)="loadDetail()">Retry</button>
+    </div>
+  } @else {
+    @let r = receipt()!;
+
+    <header class="detail-header">
+      <div>
+        <div class="title-row">
+          <h1 class="page-title">{{ r.receiptNumber }}</h1>
+          <span class="chip" [class.st-ok]="r.status === 'Recorded'" [class.st-bad]="r.status === 'Reversed'">{{ r.status }}</span>
+        </div>
+        <div class="meta-row">
+          <span>Receipt Date: <strong>{{ r.receiptDate | date:'dd MMM yyyy' }}</strong></span>
+          <span>Customer: <a [routerLink]="['/admin/finance-department/sales/customers', r.customerId]" class="cust-link">{{ r.customerName }}</a></span>
+          <span>Recorded By: <strong>{{ r.createdBy || 'Admin' }}</strong></span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="btn-secondary" [disabled]="pdfLoading()" (click)="printPdf()">Print Receipt</button>
+        <button type="button" class="btn-primary" [disabled]="pdfLoading()" (click)="downloadPdf()">
+          {{ pdfLoading() ? 'Generating...' : 'Download PDF' }}
+        </button>
+        @if (r.status === 'Recorded') {
+          <button type="button" class="btn-danger" (click)="openReverseModal()">Reverse Receipt</button>
+        }
+      </div>
+    </header>
+
+    @if (r.status === 'Reversed') {
+      <div class="reversal-banner" role="alert">
+        <strong>Reversed ({{ r.reversalReference }}):</strong> {{ r.reversalReason }}
+        <span>— Reversed by {{ r.reversedBy || 'Admin' }} on {{ r.reversalDate | date:'dd MMM yyyy HH:mm' }}</span>
+      </div>
+    }
+
+    <div class="detail-grid">
+      <div class="info-card">
+        <h2>Receipt Information</h2>
+        <dl class="detail-list">
+          <div><dt>Receipt Number</dt><dd class="strong">{{ r.receiptNumber }}</dd></div>
+          <div><dt>Receipt Date</dt><dd>{{ r.receiptDate | date:'dd MMM yyyy' }}</dd></div>
+          <div><dt>Receipt Amount</dt><dd class="strong positive">{{ formatAmount(r.amount) }}</dd></div>
+          <div><dt>Payment Method</dt><dd>{{ r.paymentMethod }}</dd></div>
+          <div><dt>Receiving Account</dt><dd class="muted">{{ r.receivingAccountLabel }}</dd></div>
+          <div><dt>Transaction Reference</dt><dd>{{ r.paymentReference || '—' }}</dd></div>
+          <div><dt>Remarks</dt><dd>{{ r.remarks || '—' }}</dd></div>
+          <div><dt>Created Date</dt><dd>{{ r.createdAt | date:'dd MMM yyyy HH:mm' }}</dd></div>
+        </dl>
+      </div>
+
+      <div class="info-card">
+        <h2>Accounting Information</h2>
+        <dl class="detail-list">
+          <div><dt>Accounting Integration</dt><dd class="muted">{{ r.accountingIntegrationStatus }}</dd></div>
+          <div><dt>Journal Reference</dt><dd class="muted">{{ r.journalReference || 'Not Available (Journal pending)' }}</dd></div>
+          <div><dt>Reversal Reference</dt><dd>{{ r.reversalReference || '—' }}</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <section class="alloc-section">
+      <h2>Allocation Details</h2>
+      <div class="table-wrap">
+        <table class="frd-table">
+          <thead>
+            <tr>
+              <th>Invoice Number</th>
+              <th class="num">Invoice Amount</th>
+              <th class="num">Outstanding Before</th>
+              <th class="num">Allocated Amount</th>
+              <th class="num">Outstanding After</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of r.allocations; track a.invoiceId) {
+              <tr>
+                <td class="strong">
+                  <a [routerLink]="['/admin/finance-department/sales/invoices', a.invoiceId]" class="cust-link">{{ a.invoiceNumber }}</a>
+                </td>
+                <td class="num">{{ formatAmount(a.invoiceAmount) }}</td>
+                <td class="num">{{ formatAmount(a.outstandingBefore) }}</td>
+                <td class="num strong positive">{{ formatAmount(a.allocatedAmount) }}</td>
+                <td class="num strong">{{ formatAmount(a.outstandingAfter) }}</td>
+                <td><span class="chip st-neutral">{{ a.currentInvoiceStatus }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>
+
+@if (showReverseModal()) {
+  <div class="modal-backdrop" (click)="showReverseModal.set(false)">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <h3>Reverse Customer Receipt</h3>
+      <p class="modal-desc">Reversing this receipt will preserve the original record and restore the allocated invoice balances.</p>
+      @if (reverseError()) {
+        <div class="modal-err">{{ reverseError() }}</div>
+      }
+      <label for="revReason" class="modal-label">Reversal Reason *</label>
+      <textarea id="revReason" rows="3" [(ngModel)]="reversalReason" placeholder="Explain why this receipt is being reversed..." class="modal-textarea"></textarea>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" [disabled]="reversing()" (click)="showReverseModal.set(false)">Cancel</button>
+        <button type="button" class="btn-danger" [disabled]="reversing()" (click)="confirmReverse()">
+          {{ reversing() ? 'Reversing...' : 'Confirm Reversal' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

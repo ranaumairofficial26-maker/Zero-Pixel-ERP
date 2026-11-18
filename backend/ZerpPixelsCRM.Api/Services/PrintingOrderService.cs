@@ -43,10 +43,35 @@ public class PrintingOrderService : IPrintingOrderService
         }
 
         var quotation = revision.Quotation;
-        var proposedProdType = string.IsNullOrWhiteSpace(revision.ProductionType) ? "IN_HOUSE" : revision.ProductionType.Trim();
+        var proposedProdType = string.IsNullOrWhiteSpace(revision.ProductionType) ? "NONE" : revision.ProductionType.Trim();
         var now = DateTime.UtcNow;
 
+        bool hasProductionSelected =
+            proposedProdType.Equals("IN_HOUSE", StringComparison.OrdinalIgnoreCase) ||
+            proposedProdType.Equals("OUTSOURCED", StringComparison.OrdinalIgnoreCase) ||
+            revision.Items.Any(i =>
+                !string.IsNullOrWhiteSpace(i.ProductionType) &&
+                (i.ProductionType.Trim().Equals("IN_HOUSE", StringComparison.OrdinalIgnoreCase) ||
+                 i.ProductionType.Trim().Equals("OUTSOURCED", StringComparison.OrdinalIgnoreCase)));
+
         var existingOrder = await _unitOfWork.PrintingOrders.GetOrderByRevisionIdAsync(revisionId);
+        if (!hasProductionSelected)
+        {
+            if (existingOrder != null)
+            {
+                existingOrder.Status = "Cancelled";
+                existingOrder.ProductionType = "NONE";
+                existingOrder.UpdatedAt = now;
+                foreach (var job in existingOrder.ProductionJobs)
+                {
+                    job.Status = "Cancelled";
+                    job.UpdatedAt = now;
+                }
+                await _unitOfWork.CompleteAsync();
+            }
+            return null;
+        }
+
         if (existingOrder != null)
         {
             existingOrder.ProductionType = proposedProdType;
@@ -121,12 +146,24 @@ public class PrintingOrderService : IPrintingOrderService
 
         var orderNumber = await _unitOfWork.PrintingOrders.GenerateNextOrderNumberAsync();
 
+        long? validClientId = null;
+        if (quotation.ClientId.HasValue)
+        {
+            var clientExists = await _unitOfWork.Context.Clients
+                .AsNoTracking()
+                .AnyAsync(c => c.ClientId == quotation.ClientId.Value);
+            if (clientExists)
+            {
+                validClientId = quotation.ClientId.Value;
+            }
+        }
+
         var order = new PrintingOrder
         {
             OrderNumber = orderNumber,
             QuotationId = quotation.QuotationId,
             RevisionId = revision.RevisionId,
-            ClientId = quotation.ClientId,
+            ClientId = validClientId,
             CustomerName = quotation.CustomerName,
             ContactPerson = quotation.ContactPerson,
             CustomerPhone = quotation.CustomerPhone,

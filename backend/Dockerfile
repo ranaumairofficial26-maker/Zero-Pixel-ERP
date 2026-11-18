@@ -31,8 +31,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy published application
 COPY --from=build /app/publish .
 
-# Environment & Ports
-ENV ASPNETCORE_URLS=http://+:5282
+# Environment & Ports (PORT is provided dynamically by Render, with 5282 fallback in Program.cs)
 ENV ASPNETCORE_ENVIRONMENT=Production
 EXPOSE 5282
 

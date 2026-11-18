@@ -35,6 +35,7 @@ public class AppDbContext : DbContext
     public DbSet<EstimateResult> EstimateResults => Set<EstimateResult>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceItem> InvoiceItems => Set<InvoiceItem>();
+    public DbSet<DeletedInvoice> DeletedInvoices => Set<DeletedInvoice>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<SupplierServiceItem> SupplierServices => Set<SupplierServiceItem>();
     public DbSet<SupplierQuote> SupplierQuotes => Set<SupplierQuote>();
@@ -44,6 +45,9 @@ public class AppDbContext : DbContext
     public DbSet<SupplierBill> SupplierBills => Set<SupplierBill>();
     public DbSet<SupplierBillItem> SupplierBillItems => Set<SupplierBillItem>();
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
+    public DbSet<CustomerReceipt> CustomerReceipts => Set<CustomerReceipt>();
+    public DbSet<CustomerReceiptAllocation> CustomerReceiptAllocations => Set<CustomerReceiptAllocation>();
+    public DbSet<CustomerReceiptReversal> CustomerReceiptReversals => Set<CustomerReceiptReversal>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -875,7 +879,7 @@ public class AppDbContext : DbContext
             entity.HasMany(e => e.Services)
                   .WithOne(s => s.Supplier)
                   .HasForeignKey(s => s.SupplierId)
-                  .OnDelete(DeleteBehavior.Restrict);
+                  .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(e => e.SupplierName, "IX_suppliers_supplier_name");
             entity.HasIndex(e => e.Status, "IX_suppliers_status");
@@ -917,7 +921,7 @@ public class AppDbContext : DbContext
             entity.HasMany(e => e.Items)
                   .WithOne(i => i.SupplierQuote)
                   .HasForeignKey(i => i.SupplierQuoteId)
-                  .OnDelete(DeleteBehavior.Restrict);
+                  .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(e => e.QuoteNumber).IsUnique();
             entity.HasIndex(e => e.SupplierId);
@@ -976,7 +980,7 @@ public class AppDbContext : DbContext
             entity.HasMany(e => e.Items)
                   .WithOne(i => i.PurchaseOrder)
                   .HasForeignKey(i => i.PurchaseOrderId)
-                  .OnDelete(DeleteBehavior.Restrict);
+                  .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(e => e.PoNumber).IsUnique();
             entity.HasIndex(e => e.SupplierId);
@@ -1033,7 +1037,7 @@ public class AppDbContext : DbContext
             entity.HasMany(e => e.Items)
                   .WithOne(i => i.SupplierBill)
                   .HasForeignKey(i => i.SupplierBillId)
-                  .OnDelete(DeleteBehavior.Restrict);
+                  .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(e => e.InternalBillNumber).IsUnique();
             entity.HasIndex(e => e.SupplierId);
@@ -1098,6 +1102,84 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => e.PaymentDate);
             entity.HasIndex(e => e.Status);
             entity.HasIndex(e => e.IdempotencyKey).IsUnique();
+        });
+
+        modelBuilder.Entity<CustomerReceipt>(entity =>
+        {
+            entity.ToTable("customer_receipts");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            entity.Property(e => e.ReceiptNumber).HasColumnName("receipt_number").HasMaxLength(50).IsRequired();
+            entity.Property(e => e.CustomerId).HasColumnName("customer_id").IsRequired();
+            entity.Property(e => e.ReceiptDate).HasColumnName("receipt_date").HasColumnType("timestamptz").IsRequired();
+            entity.Property(e => e.PaymentMethod).HasColumnName("payment_method").HasMaxLength(30).IsRequired();
+            entity.Property(e => e.ReceivingAccountId).HasColumnName("receiving_account_id");
+            entity.Property(e => e.PaymentReference).HasColumnName("payment_reference").HasMaxLength(150);
+            entity.Property(e => e.Amount).HasColumnName("amount").HasColumnType("numeric(18,2)").IsRequired();
+            entity.Property(e => e.Remarks).HasColumnName("remarks").HasMaxLength(1000);
+            entity.Property(e => e.Status).HasColumnName("status").HasMaxLength(30).HasDefaultValue("Recorded").IsRequired();
+            entity.Property(e => e.AccountingIntegrationStatus).HasColumnName("accounting_integration_status").HasMaxLength(40).HasDefaultValue("Pending").IsRequired();
+            entity.Property(e => e.IdempotencyKey).HasColumnName("idempotency_key").HasMaxLength(100);
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by").HasMaxLength(150);
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz");
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamptz");
+
+            entity.HasOne(e => e.Customer)
+                  .WithMany()
+                  .HasForeignKey(e => e.CustomerId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => e.ReceiptNumber).IsUnique();
+            entity.HasIndex(e => e.CustomerId);
+            entity.HasIndex(e => e.ReceiptDate);
+            entity.HasIndex(e => e.Status);
+            entity.HasIndex(e => e.IdempotencyKey).IsUnique();
+        });
+
+        modelBuilder.Entity<CustomerReceiptAllocation>(entity =>
+        {
+            entity.ToTable("customer_receipt_allocations");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            entity.Property(e => e.ReceiptId).HasColumnName("receipt_id").IsRequired();
+            entity.Property(e => e.InvoiceId).HasColumnName("invoice_id").IsRequired();
+            entity.Property(e => e.AllocatedAmount).HasColumnName("allocated_amount").HasColumnType("numeric(18,2)").IsRequired();
+            entity.Property(e => e.OutstandingBefore).HasColumnName("outstanding_before").HasColumnType("numeric(18,2)").IsRequired();
+            entity.Property(e => e.OutstandingAfter).HasColumnName("outstanding_after").HasColumnType("numeric(18,2)").IsRequired();
+
+            entity.HasOne(e => e.Receipt)
+                  .WithMany(r => r.Allocations)
+                  .HasForeignKey(e => e.ReceiptId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Invoice)
+                  .WithMany()
+                  .HasForeignKey(e => e.InvoiceId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => new { e.ReceiptId, e.InvoiceId }).IsUnique();
+            entity.HasIndex(e => e.InvoiceId);
+        });
+
+        modelBuilder.Entity<CustomerReceiptReversal>(entity =>
+        {
+            entity.ToTable("customer_receipt_reversals");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            entity.Property(e => e.OriginalReceiptId).HasColumnName("original_receipt_id").IsRequired();
+            entity.Property(e => e.ReversalReference).HasColumnName("reversal_reference").HasMaxLength(50).IsRequired();
+            entity.Property(e => e.ReversalDate).HasColumnName("reversal_date").HasColumnType("timestamptz").IsRequired();
+            entity.Property(e => e.ReversalReason).HasColumnName("reversal_reason").HasMaxLength(500).IsRequired();
+            entity.Property(e => e.ReversedBy).HasColumnName("reversed_by").HasMaxLength(150);
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz");
+
+            entity.HasOne(e => e.OriginalReceipt)
+                  .WithOne(r => r.Reversal)
+                  .HasForeignKey<CustomerReceiptReversal>(e => e.OriginalReceiptId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => e.OriginalReceiptId).IsUnique();
+            entity.HasIndex(e => e.ReversalReference).IsUnique();
         });
     }
 }

@@ -1,0 +1,203 @@
+<div class="fsi-page">
+  <header class="fsi-header">
+    <div>
+      <nav class="fc-breadcrumb" aria-label="Breadcrumb">
+        <span>Finance Department</span>
+        <span class="sep">/</span>
+        <span>Sales</span>
+        <span class="sep">/</span>
+        <span class="current">Sales Invoices</span>
+      </nav>
+      <h1 class="page-title">Sales Invoices</h1>
+      <p class="page-sub">Manage sales invoices, customer receivables and payment status.</p>
+    </div>
+
+    <a routerLink="/admin/invoices/create" class="btn-primary">Create Invoice</a>
+  </header>
+
+  @if (loading() && !summary() && !listResponse()) {
+    <div class="fsi-state" role="status" aria-live="polite">
+      <span class="spinner"></span>
+      <span>Loading sales invoices...</span>
+    </div>
+  } @else if (error() && !listResponse()) {
+    <div class="fsi-state fsi-error" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn-secondary" (click)="loadData()">Retry</button>
+    </div>
+  } @else {
+    @if (summary(); as s) {
+      <section class="fsi-summary-strip" aria-label="Sales Invoice Summary">
+        <div class="summary-item">
+          <span class="summary-label">Total Invoiced Amount</span>
+          @if (s.totalInvoicedAmount.status === 'Available' && s.totalInvoicedAmount.value !== null) {
+            <span class="summary-value">{{ formatAmount(s.totalInvoicedAmount.value) }}</span>
+          } @else {
+            <span class="summary-na">Not Available</span>
+          }
+        </div>
+
+        <div class="summary-item">
+          <span class="summary-label">Total Received Amount</span>
+          @if (s.totalReceivedAmount.value !== null) {
+            <span class="summary-value positive">{{ formatAmount(s.totalReceivedAmount.value) }}</span>
+            <span class="summary-note">Invoice advances only</span>
+          } @else {
+            <span class="summary-na">Not Available</span>
+          }
+        </div>
+
+        <div class="summary-item">
+          <span class="summary-label">Total Outstanding Balance</span>
+          @if (s.totalOutstandingBalance.status === 'Available' && s.totalOutstandingBalance.value !== null) {
+            <span class="summary-value negative">{{ formatAmount(s.totalOutstandingBalance.value) }}</span>
+          } @else {
+            <span class="summary-na">Not Available</span>
+          }
+        </div>
+
+        <div class="summary-item">
+          <span class="summary-label">Total Overdue Amount</span>
+          @if (s.totalOverdueAmount.status === 'Available' && s.totalOverdueAmount.value !== null) {
+            <span class="summary-value negative">{{ formatAmount(s.totalOverdueAmount.value) }}</span>
+          } @else {
+            <span class="summary-na">Not Available</span>
+            <span class="summary-note">Due dates not tracked</span>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Search & Filters -->
+    <section class="fsi-filters" aria-label="Search and Filters">
+      <div class="filter-group search-group">
+        <label for="fsiSearch">Search</label>
+        <input
+          id="fsiSearch"
+          type="text"
+          [(ngModel)]="search"
+          (keyup.enter)="applyFilters()"
+          placeholder="Invoice #, customer, company or GR #..."
+          class="fsi-input"
+        />
+      </div>
+
+      <div class="filter-group">
+        <label for="fsiCustomer">Customer</label>
+        <select id="fsiCustomer" [(ngModel)]="customerId" (change)="applyFilters()" class="fsi-select">
+          <option [ngValue]="null">All Customers</option>
+          @for (c of customers(); track c.customerId) {
+            <option [ngValue]="c.customerId">{{ c.companyName }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="fsiFrom">From Date</label>
+        <input id="fsiFrom" type="date" [(ngModel)]="fromDate" class="fsi-input" />
+      </div>
+
+      <div class="filter-group">
+        <label for="fsiTo">To Date</label>
+        <input id="fsiTo" type="date" [(ngModel)]="toDate" class="fsi-input" />
+      </div>
+
+      <div class="filter-group">
+        <label for="fsiDocStatus">Document Status</label>
+        <select id="fsiDocStatus" [(ngModel)]="documentStatus" class="fsi-select">
+          <option value="all">All (Operational)</option>
+          <option value="draft" disabled title="Draft/Posted lifecycle requires schema approval">Draft (Schema Pending)</option>
+          <option value="posted" disabled title="Draft/Posted lifecycle requires schema approval">Posted (Schema Pending)</option>
+          <option value="void" disabled title="Void lifecycle requires schema & Approvals module">Void / Cancelled (Pending)</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="fsiPayStatus">Payment Status</label>
+        <select id="fsiPayStatus" [(ngModel)]="paymentStatus" (change)="applyFilters()" class="fsi-select">
+          <option value="all">All</option>
+          <option value="unpaid">Unpaid</option>
+          <option value="partially_paid">Partially Paid</option>
+          <option value="paid">Paid</option>
+          <option value="overdue" disabled title="Overdue requires invoice due dates">Overdue (Not Available)</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button type="button" class="btn-primary" (click)="applyFilters()">Apply</button>
+        <button type="button" class="btn-secondary" (click)="resetFilters()">Reset</button>
+      </div>
+    </section>
+
+    @if (error()) {
+      <div class="fsi-state fsi-error" role="alert">
+        <span>{{ error() }}</span>
+        <button type="button" class="btn-secondary" (click)="loadData()">Retry</button>
+      </div>
+    } @else if (loading()) {
+      <div class="fsi-state" role="status">
+        <span class="spinner"></span>
+        <span>Updating invoices...</span>
+      </div>
+    } @else if (listResponse(); as res) {
+      @if (res.items.length === 0) {
+        <div class="fsi-empty">No Sales Invoices Found</div>
+      } @else {
+        <div class="table-wrap">
+          <table class="fsi-table">
+            <thead>
+              <tr>
+                <th>Invoice Number</th>
+                <th>Invoice Date</th>
+                <th>Customer Name</th>
+                <th>Due Date</th>
+                <th class="num">Invoice Amount</th>
+                <th class="num">Received Amount</th>
+                <th class="num">Outstanding Balance</th>
+                <th>Document Status</th>
+                <th>Payment Status</th>
+                <th class="actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (inv of res.items; track inv.id) {
+                <tr>
+                  <td class="strong">
+                    <a [routerLink]="['/admin/finance-department/sales/invoices', inv.id]" class="inv-link">{{ inv.invoiceNumber }}</a>
+                  </td>
+                  <td>{{ inv.invoiceDate | date:'dd MMM yyyy' }}</td>
+                  <td>
+                    <a [routerLink]="['/admin/finance-department/sales/customers', inv.customerId]" class="cust-link">{{ inv.customerName }}</a>
+                  </td>
+                  <td>{{ inv.dueDate ? (inv.dueDate | date:'dd MMM yyyy') : '—' }}</td>
+                  <td class="num">{{ formatAmount(inv.invoiceAmount) }}</td>
+                  <td class="num positive">{{ formatAmount(inv.receivedAmount) }}</td>
+                  <td class="num strong" [class.negative]="inv.outstandingBalance > 0">{{ formatAmount(inv.outstandingBalance) }}</td>
+                  <td><span class="chip st-neutral">{{ inv.documentStatus }}</span></td>
+                  <td><span class="chip" [ngClass]="paymentStatusClass(inv.paymentStatus)">{{ inv.paymentStatus }}</span></td>
+                  <td class="actions-col">
+                    <div class="row-actions">
+                      <button type="button" class="btn-link" (click)="viewInvoice(inv)">View</button>
+                      <button type="button" class="btn-link" (click)="printInvoice(inv)">Print</button>
+                      <button type="button" class="btn-link" (click)="downloadPdf(inv)">PDF</button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="lifecycle-note">{{ res.lifecycleNote }}</div>
+
+        <footer class="fsi-pagination">
+          <span class="page-info">Page {{ res.page }} of {{ res.totalPages || 1 }} ({{ res.totalCount }} invoices)</span>
+          <div class="page-buttons">
+            <button type="button" class="btn-secondary" [disabled]="res.page <= 1" (click)="goToPage(res.page - 1)">Previous</button>
+            <button type="button" class="btn-secondary" [disabled]="res.page >= res.totalPages" (click)="goToPage(res.page + 1)">Next</button>
+          </div>
+        </footer>
+      }
+    }
+  }
+</div>

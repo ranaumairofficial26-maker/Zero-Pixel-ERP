@@ -57,23 +57,23 @@ public class SupplierQuoteRepository : ISupplierQuoteRepository
         var now = DateTime.UtcNow;
         var prefix = $"SQ-{now:yyyyMM}-";
 
-        var latest = await _context.SupplierQuotes
+        var existingNumbers = await _context.SupplierQuotes
+            .AsNoTracking()
             .Where(q => q.QuoteNumber.StartsWith(prefix))
-            .OrderByDescending(q => q.QuoteNumber)
             .Select(q => q.QuoteNumber)
-            .FirstOrDefaultAsync();
+            .ToListAsync();
 
-        int nextSeq = 1;
-        if (!string.IsNullOrWhiteSpace(latest))
+        int maxSeq = 0;
+        foreach (var num in existingNumbers)
         {
-            var suffix = latest.Substring(prefix.Length);
-            if (int.TryParse(suffix, out int parsedSeq))
+            var suffix = num.Substring(prefix.Length);
+            if (int.TryParse(suffix, out int parsedSeq) && parsedSeq > maxSeq)
             {
-                nextSeq = parsedSeq + 1;
+                maxSeq = parsedSeq;
             }
         }
 
-        return $"{prefix}{nextSeq:D4}";
+        return $"{prefix}{(maxSeq + 1):D4}";
     }
 
     public async Task<bool> QuoteNumberExistsAsync(string quoteNumber, long? excludeId = null)

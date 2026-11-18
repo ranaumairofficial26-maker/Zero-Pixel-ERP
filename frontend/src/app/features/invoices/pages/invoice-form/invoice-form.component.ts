@@ -56,7 +56,7 @@ export class InvoiceFormComponent implements OnInit {
       adjustmentType: ['tax_amount'],
       advance: [0, [Validators.required, Validators.min(0)]],
       previousBalance: [null, [Validators.min(0)]],
-      notes: ['1. Please clear the remaining balance within 15 days of invoice date.\n2. Any discrepancy in quantity or quality must be reported within 48 hours of delivery.'],
+      notes: ['1. Please make the payment through cash/cheque in favor of ZEROPIXEL\n2. Any discrepancy in quantity or quality must be reported within 48 hours of delivery.'],
       items: this.fb.array([])
     });
 
@@ -509,7 +509,7 @@ export class InvoiceFormComponent implements OnInit {
         ntnNumber: '',
         clientPoNumber: '',
         advance: 0,
-        notes: '1. Please clear the remaining balance within 15 days of invoice date.\n2. Any discrepancy in quantity or quality must be reported within 48 hours of delivery.'
+        notes: '1. Please make the payment through cash/cheque in favor of ZEROPIXEL\n2. Any discrepancy in quantity or quality must be reported within 48 hours of delivery.'
       });
       while (this.items.length !== 0) {
         this.items.removeAt(0);

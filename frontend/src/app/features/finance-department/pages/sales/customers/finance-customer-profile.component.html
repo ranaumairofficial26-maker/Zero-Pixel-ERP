@@ -1,0 +1,298 @@
+<div class="fcp-page">
+  <div class="fcp-top-bar">
+    <nav class="fc-breadcrumb" aria-label="Breadcrumb">
+      <span>Finance Department</span>
+      <span class="sep">/</span>
+      <span>Sales</span>
+      <span class="sep">/</span>
+      <a routerLink="/admin/finance-department/sales/customers">Customers</a>
+      @if (profile(); as p) {
+        <span class="sep">/</span>
+        <span class="current">{{ p.companyName }}</span>
+      }
+    </nav>
+    <a routerLink="/admin/finance-department/sales/customers" class="btn-back">← Back to Customers</a>
+  </div>
+
+  @if (loading()) {
+    <div class="fcp-state" role="status" aria-live="polite">
+      <span class="spinner"></span>
+      <span>Loading customer financial profile...</span>
+    </div>
+  } @else if (notFound()) {
+    <div class="fcp-state" role="alert">
+      <span>Customer was not found.</span>
+      <a routerLink="/admin/finance-department/sales/customers" class="btn-secondary">Return to Customers</a>
+    </div>
+  } @else if (error() || !profile()) {
+    <div class="fcp-state fcp-error" role="alert">
+      <span>Unable to load customer financial information.</span>
+      <button type="button" class="btn-retry" (click)="loadProfile()">Retry</button>
+    </div>
+  } @else {
+    @let p = profile()!;
+
+    <!-- Profile Header -->
+    <header class="profile-header">
+      <div class="profile-identity">
+        <div class="title-row">
+          <h1 class="page-title">{{ p.companyName }}</h1>
+          <span class="status-pill" [class.inactive]="!p.isActive">{{ p.isActive ? 'Active' : 'Inactive' }}</span>
+        </div>
+        <div class="meta-row">
+          @if (p.contactPerson) { <span>Contact: <strong>{{ p.contactPerson }}</strong></span> }
+          <span>Phone: <strong>{{ p.phone }}</strong></span>
+          @if (p.email) { <span>Email: <strong>{{ p.email }}</strong></span> }
+          @if (p.address) { <span>Address: {{ p.address }}</span> }
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a [routerLink]="['/admin/customers', p.customerId]" class="btn-secondary">Open Customer Master</a>
+      </div>
+    </header>
+
+    <!-- Customer Financial Summary -->
+    <section class="summary-strip" aria-label="Customer Financial Summary">
+      <div class="summary-cell">
+        <span class="label">Total Invoices</span>
+        <span class="val">{{ p.totalInvoices }}</span>
+      </div>
+      <div class="summary-cell">
+        <span class="label">Total Invoiced</span>
+        <span class="val">{{ formatAmount(p.totalInvoiced.value) }}</span>
+      </div>
+      <div class="summary-cell">
+        <span class="label">Total Received</span>
+        <span class="val positive">{{ formatAmount(p.totalReceived.value) }}</span>
+      </div>
+      <div class="summary-cell">
+        <span class="label">Outstanding Balance</span>
+        <span class="val" [class.negative]="(p.outstandingBalance.value ?? 0) > 0">
+          {{ formatAmount(p.outstandingBalance.value) }}
+        </span>
+      </div>
+      <div class="summary-cell">
+        <span class="label">Overdue Balance</span>
+        <span class="na">{{ p.overdueBalance.status === 'Available' ? formatAmount(p.overdueBalance.value) : 'Not Available' }}</span>
+      </div>
+      <div class="summary-cell">
+        <span class="label">Last Payment Date</span>
+        <span class="na">Not Available</span>
+      </div>
+    </section>
+
+    <!-- 4 Profile Tabs -->
+    <nav class="tabs-bar" role="tablist" aria-label="Customer Financial Sections">
+      <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'overview'" [class.active]="activeTab() === 'overview'" (click)="switchTab('overview')">Overview</button>
+      <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'ledger'" [class.active]="activeTab() === 'ledger'" (click)="switchTab('ledger')">Ledger</button>
+      <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'invoices'" [class.active]="activeTab() === 'invoices'" (click)="switchTab('invoices')">Invoices</button>
+      <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'receipts'" [class.active]="activeTab() === 'receipts'" (click)="switchTab('receipts')">Receipts</button>
+    </nav>
+
+    <!-- TAB 1: OVERVIEW -->
+    @if (activeTab() === 'overview') {
+      <section class="tab-panel" aria-label="Overview">
+        <div class="overview-grid">
+          <div class="info-block">
+            <h2>Customer Master Details</h2>
+            <dl class="detail-list">
+              <div><dt>Company / Customer Name</dt><dd>{{ p.companyName }}</dd></div>
+              <div><dt>Contact Person</dt><dd>{{ p.contactPerson || '—' }}</dd></div>
+              <div><dt>Phone Number</dt><dd>{{ p.phone || '—' }}</dd></div>
+              <div><dt>Email Address</dt><dd>{{ p.email || '—' }}</dd></div>
+              <div><dt>Business Address</dt><dd>{{ p.address || '—' }}</dd></div>
+              <div><dt>Customer Status</dt><dd>{{ p.isActive ? 'Active' : 'Inactive' }}</dd></div>
+            </dl>
+          </div>
+
+          <div class="info-block">
+            <h2>Financial Account Summary</h2>
+            <dl class="detail-list">
+              <div><dt>Number of Invoices</dt><dd>{{ p.totalInvoices }}</dd></div>
+              <div><dt>Total Invoiced</dt><dd>{{ formatAmount(p.totalInvoiced.value) }}</dd></div>
+              <div><dt>Total Received (Invoice Advances)</dt><dd>{{ formatAmount(p.totalReceived.value) }}</dd></div>
+              <div><dt>Outstanding Balance</dt><dd class="strong">{{ formatAmount(p.outstandingBalance.value) }}</dd></div>
+              <div><dt>Overdue Balance</dt><dd class="muted">Not Available (due dates not tracked)</dd></div>
+              <div><dt>Last Payment Date</dt><dd class="muted">Not Available (Receipts integration pending)</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+    }
+
+    <!-- TAB 2: LEDGER -->
+    @if (activeTab() === 'ledger') {
+      <section class="tab-panel" aria-label="Customer Ledger">
+        <div class="ledger-toolbar">
+          <div class="date-filters">
+            <div class="field">
+              <label for="ledgerFrom">From Date</label>
+              <input id="ledgerFrom" type="date" [(ngModel)]="fromDate" class="fcp-input" />
+            </div>
+            <div class="field">
+              <label for="ledgerTo">To Date</label>
+              <input id="ledgerTo" type="date" [(ngModel)]="toDate" class="fcp-input" />
+            </div>
+            <button type="button" class="btn-primary" (click)="applyLedgerFilter()">Apply Filter</button>
+            <button type="button" class="btn-secondary" (click)="resetLedgerFilter()">Reset Filter</button>
+          </div>
+
+          <div class="pdf-actions">
+            <button type="button" class="btn-secondary" [disabled]="pdfLoading()" (click)="printStatementPdf()">Print Statement</button>
+            <button type="button" class="btn-primary" [disabled]="pdfLoading()" (click)="downloadStatementPdf()">
+              {{ pdfLoading() ? 'Generating...' : 'Export PDF' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="quick-filters">
+          <span>Quick Range:</span>
+          <button type="button" class="chip-btn" (click)="setQuickRange('thisMonth')">This Month</button>
+          <button type="button" class="chip-btn" (click)="setQuickRange('lastMonth')">Last Month</button>
+          <button type="button" class="chip-btn" (click)="setQuickRange('thisYear')">This Year</button>
+          <button type="button" class="chip-btn" (click)="setQuickRange('allTime')">All Time</button>
+        </div>
+
+        @if (ledgerError()) {
+          <div class="fcp-state fcp-error" role="alert">{{ ledgerError() }}</div>
+        } @else if (ledgerLoading()) {
+          <div class="fcp-state" role="status"><span class="spinner"></span><span>Loading ledger statement...</span></div>
+        } @else if (ledger(); as l) {
+          <div class="period-summary">
+            <div class="ps-item"><span>Opening Balance</span><strong>{{ formatAmount(l.openingBalance) }}</strong></div>
+            <div class="ps-item"><span>Total Debit</span><strong>{{ formatAmount(l.totalDebit) }}</strong></div>
+            <div class="ps-item"><span>Total Credit</span><strong class="positive">{{ formatAmount(l.totalCredit) }}</strong></div>
+            <div class="ps-item"><span>Closing Balance</span><strong>{{ formatAmount(l.closingBalance) }}</strong></div>
+          </div>
+
+          @if (l.items.length === 0) {
+            <div class="fcp-empty">No Transactions Found</div>
+          } @else {
+            <div class="table-wrap">
+              <table class="fcp-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Reference Number</th>
+                    <th>Transaction Type</th>
+                    <th>Description</th>
+                    <th class="num">Debit</th>
+                    <th class="num">Credit</th>
+                    <th class="num">Running Balance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of l.items; track row.referenceNumber + row.transactionType + $index) {
+                    <tr>
+                      <td>{{ row.date | date:'dd MMM yyyy' }}</td>
+                      <td class="strong">{{ row.referenceNumber }}</td>
+                      <td>{{ row.transactionType }}</td>
+                      <td>{{ row.description }}</td>
+                      <td class="num">{{ row.debit > 0 ? formatAmount(row.debit) : '—' }}</td>
+                      <td class="num positive">{{ row.credit > 0 ? formatAmount(row.credit) : '—' }}</td>
+                      <td class="num strong">{{ formatAmount(row.runningBalance) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <footer class="fcp-pagination">
+              <span class="page-info">Page {{ l.page }} of {{ l.totalPages || 1 }} ({{ l.totalCount }} entries)</span>
+              <div class="page-buttons">
+                <button type="button" class="btn-secondary" [disabled]="l.page <= 1" (click)="goToLedgerPage(l.page - 1)">Previous</button>
+                <button type="button" class="btn-secondary" [disabled]="l.page >= l.totalPages" (click)="goToLedgerPage(l.page + 1)">Next</button>
+              </div>
+            </footer>
+          }
+
+          <div class="limitation-box">{{ l.coverageNote }}</div>
+        }
+      </section>
+    }
+
+    <!-- TAB 3: INVOICES -->
+    @if (activeTab() === 'invoices') {
+      <section class="tab-panel" aria-label="Customer Invoices">
+        @if (invoicesLoading()) {
+          <div class="fcp-state" role="status"><span class="spinner"></span><span>Loading invoices...</span></div>
+        } @else if (invoicesError()) {
+          <div class="fcp-state fcp-error" role="alert">
+            <span>Unable to load customer invoices.</span>
+            <button type="button" class="btn-retry" (click)="loadInvoices()">Retry</button>
+          </div>
+        } @else if (invoices(); as invRes) {
+          @if (invRes.items.length === 0) {
+            <div class="fcp-empty">No Invoices Found</div>
+          } @else {
+            <div class="table-wrap">
+              <table class="fcp-table">
+                <thead>
+                  <tr>
+                    <th>Invoice Number</th>
+                    <th>Invoice Date</th>
+                    <th>Due Date</th>
+                    <th class="num">Invoice Amount</th>
+                    <th class="num">Received Amount</th>
+                    <th class="num">Outstanding Balance</th>
+                    <th>Status</th>
+                    <th class="actions-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (inv of invRes.items; track inv.invoiceId) {
+                    <tr>
+                      <td class="strong">{{ inv.invoiceNumber }}</td>
+                      <td>{{ inv.invoiceDate | date:'dd MMM yyyy' }}</td>
+                      <td>{{ inv.dueDate ? (inv.dueDate | date:'dd MMM yyyy') : '—' }}</td>
+                      <td class="num">{{ formatAmount(inv.invoiceAmount) }}</td>
+                      <td class="num positive">{{ formatAmount(inv.receivedAmount) }}</td>
+                      <td class="num strong" [class.negative]="inv.outstandingBalance > 0">{{ formatAmount(inv.outstandingBalance) }}</td>
+                      <td><span class="chip" [ngClass]="invoiceStatusClass(inv.status)">{{ inv.status }}</span></td>
+                      <td class="actions-col">
+                        <div class="row-actions">
+                          <a [routerLink]="['/admin/invoices/view', inv.invoiceId]" class="btn-link">View</a>
+                          <button type="button" class="btn-link" (click)="openInvoicePdf(inv.invoiceId, inv.invoiceNumber)">PDF</button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <footer class="fcp-pagination">
+              <span class="page-info">Page {{ invRes.page }} of {{ invRes.totalPages || 1 }} ({{ invRes.totalCount }} invoices)</span>
+              <div class="page-buttons">
+                <button type="button" class="btn-secondary" [disabled]="invRes.page <= 1" (click)="goToInvoicesPage(invRes.page - 1)">Previous</button>
+                <button type="button" class="btn-secondary" [disabled]="invRes.page >= invRes.totalPages" (click)="goToInvoicesPage(invRes.page + 1)">Next</button>
+              </div>
+            </footer>
+          }
+        }
+      </section>
+    }
+
+    <!-- TAB 4: RECEIPTS -->
+    @if (activeTab() === 'receipts') {
+      <section class="tab-panel" aria-label="Customer Receipts">
+        @if (receiptsLoading()) {
+          <div class="fcp-state" role="status"><span class="spinner"></span><span>Loading receipts...</span></div>
+        } @else if (receiptsError()) {
+          <div class="fcp-state fcp-error" role="alert">
+            <span>Unable to load customer receipts.</span>
+            <button type="button" class="btn-retry" (click)="loadReceipts()">Retry</button>
+          </div>
+        } @else if (receipts(); as rec) {
+          <div class="receipts-pending-box">
+            <strong>{{ rec.message }}</strong>
+            @if (rec.advanceNote) {
+              <p>{{ rec.advanceNote }}</p>
+            }
+          </div>
+        }
+      </section>
+    }
+  }
+</div>

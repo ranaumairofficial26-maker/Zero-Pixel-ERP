@@ -96,12 +96,14 @@ public class QuotationService : IQuotationService
         var pricing = PricingCalculationEngine.CalculateTotals(
             itemTuples, request.DiscountType, request.DiscountValue, request.TaxRate);
 
+        var normalizedProdType = string.IsNullOrWhiteSpace(request.ProductionType) ? "NONE" : request.ProductionType.Trim();
+
         var revision = new QuotationRevision
         {
             Quotation = quotation,
             RevisionNumber = 1,
             Status = "Draft",
-            ProductionType = string.IsNullOrWhiteSpace(request.ProductionType) ? "IN_HOUSE" : request.ProductionType.Trim(),
+            ProductionType = normalizedProdType,
             QuotationDate = request.QuotationDate.HasValue ? ToUtcDateTime(request.QuotationDate.Value) : now,
             ValidUntil = request.ValidUntil.HasValue ? ToUtcDateTime(request.ValidUntil.Value) : now.AddDays(15),
             Subtotal = pricing.Subtotal,
@@ -126,7 +128,7 @@ public class QuotationService : IQuotationService
                 Revision = revision,
                 SortOrder = itemReq.SortOrder > 0 ? itemReq.SortOrder : sort++,
                 ItemType = itemReq.ItemType ?? "Printing",
-                ProductionType = string.IsNullOrWhiteSpace(itemReq.ProductionType) ? (string.IsNullOrWhiteSpace(request.ProductionType) ? "IN_HOUSE" : request.ProductionType.Trim()) : itemReq.ProductionType.Trim(),
+                ProductionType = string.IsNullOrWhiteSpace(itemReq.ProductionType) ? normalizedProdType : itemReq.ProductionType.Trim(),
                 ProductName = itemReq.ProductName.Trim(),
                 Description = itemReq.Description?.Trim(),
                 SizeDimensions = itemReq.SizeDimensions?.Trim(),
@@ -211,7 +213,7 @@ public class QuotationService : IQuotationService
         {
             activeRevision.ValidUntil = ToUtcDateTime(request.ValidUntil.Value);
         }
-        activeRevision.ProductionType = string.IsNullOrWhiteSpace(request.ProductionType) ? activeRevision.ProductionType : request.ProductionType.Trim();
+        activeRevision.ProductionType = string.IsNullOrWhiteSpace(request.ProductionType) ? "NONE" : request.ProductionType.Trim();
         activeRevision.Subtotal = pricing.Subtotal;
         activeRevision.DiscountType = request.DiscountType ?? "None";
         activeRevision.DiscountValue = request.DiscountValue;
@@ -235,6 +237,7 @@ public class QuotationService : IQuotationService
                 RevisionId = activeRevision.RevisionId,
                 SortOrder = itemReq.SortOrder > 0 ? itemReq.SortOrder : sort++,
                 ItemType = itemReq.ItemType ?? "Printing",
+                ProductionType = string.IsNullOrWhiteSpace(itemReq.ProductionType) ? activeRevision.ProductionType : itemReq.ProductionType.Trim(),
                 ProductName = itemReq.ProductName.Trim(),
                 Description = itemReq.Description?.Trim(),
                 SizeDimensions = itemReq.SizeDimensions?.Trim(),
@@ -523,7 +526,7 @@ public class QuotationService : IQuotationService
             QuotationId = revision.QuotationId,
             RevisionNumber = revision.RevisionNumber,
             Status = revision.Status,
-            ProductionType = revision.ProductionType ?? "IN_HOUSE",
+            ProductionType = string.IsNullOrWhiteSpace(revision.ProductionType) ? "NONE" : revision.ProductionType,
             QuotationDate = revision.QuotationDate,
             ValidUntil = revision.ValidUntil,
             Subtotal = revision.Subtotal,
@@ -545,7 +548,7 @@ public class QuotationService : IQuotationService
                 RevisionId = i.RevisionId,
                 SortOrder = i.SortOrder,
                 ItemType = i.ItemType,
-                ProductionType = i.ProductionType ?? "IN_HOUSE",
+                ProductionType = string.IsNullOrWhiteSpace(i.ProductionType) ? (string.IsNullOrWhiteSpace(revision.ProductionType) ? "NONE" : revision.ProductionType) : i.ProductionType,
                 ProductName = i.ProductName,
                 Description = i.Description,
                 SizeDimensions = i.SizeDimensions,

@@ -1,0 +1,131 @@
+.aging-page {
+  padding: 20px 24px;
+  background: #f8fafc;
+  min-height: 100%;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.back-link {
+  background: none;
+  border: none;
+  color: #0284c7;
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 0;
+  cursor: pointer;
+  margin-bottom: 6px;
+  &:hover { text-decoration: underline; }
+}
+
+.page-title { font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0 0 4px; }
+.page-subtitle { font-size: 0.875rem; color: #64748b; margin: 0; }
+
+.btn {
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-outline {
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  &:hover { background: #f1f5f9; }
+}
+
+.alert-error {
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  margin-bottom: 14px;
+}
+
+.loading-box { padding: 32px; text-align: center; color: #64748b; }
+
+.buckets-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 1200px) {
+  .buckets-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.bucket-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bucket-total {
+  border-color: #bae6fd;
+  background: #f0f9ff;
+}
+
+.bucket-label { font-size: 0.75rem; font-weight: 600; color: #64748b; }
+.bucket-value { font-size: 1.05rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+
+.table-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+.finance-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 600;
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+  }
+  td {
+    padding: 9px 12px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+}
+
+.empty-row { text-align: center; color: #64748b; padding: 24px !important; }
+.text-right { text-align: right !important; }
+.tabular { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.fw-600 { font-weight: 600; }
+.text-primary { color: #0284c7; }
+.text-success { color: #15803d; }
+.text-warning { color: #b45309; }
+.text-danger { color: #b91c1c; }
+
+.link-primary { color: #0284c7; text-decoration: none; &:hover { text-decoration: underline; } }
+.link-dark { color: #0f172a; text-decoration: none; &:hover { color: #0284c7; text-decoration: underline; } }
+
+.bucket-badge {
+  background: #f1f5f9;
+  color: #334155;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+}

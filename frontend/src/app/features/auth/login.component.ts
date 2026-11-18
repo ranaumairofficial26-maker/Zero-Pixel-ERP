@@ -20,8 +20,8 @@ export class LoginComponent {
   private toastService = inject(ToastService);
 
   loginForm: FormGroup = this.fb.group({
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]]
+    email: ['admin@zeropixel.com', [Validators.required, Validators.email]],
+    password: ['Admin@123456', [Validators.required, Validators.minLength(6)]]
   });
 
   isLoading = signal<boolean>(false);

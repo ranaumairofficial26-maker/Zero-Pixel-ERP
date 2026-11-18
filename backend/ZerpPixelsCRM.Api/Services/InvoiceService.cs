@@ -279,9 +279,9 @@ public class InvoiceService : IInvoiceService
         return MapToDto(updated);
     }
 
-    public async Task<bool> DeleteInvoiceAsync(long id)
+    public async Task<bool> DeleteInvoiceAsync(long id, string? deletedBy = null)
     {
-        return await _invoiceRepository.DeleteAsync(id);
+        return await _invoiceRepository.DeleteAsync(id, deletedBy);
     }
 
     private static (string Type, decimal Amount, decimal? Rate, decimal Balance) CalculateAdjustmentAndBalance(

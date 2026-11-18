@@ -11,6 +11,6 @@ public interface IInvoiceRepository
     Task<string> GetNextInvoiceNumberAsync();
     Task<Invoice> AddAsync(Invoice invoice);
     Task<Invoice> UpdateAsync(Invoice invoice);
-    Task<bool> DeleteAsync(long id);
+    Task<bool> DeleteAsync(long id, string? deletedBy = null);
 }
 

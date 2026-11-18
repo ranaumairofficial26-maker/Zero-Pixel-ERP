@@ -1,0 +1,211 @@
+<div class="fs-page">
+  <header class="fs-header">
+    <div>
+      <nav class="fc-breadcrumb" aria-label="Breadcrumb">
+        <span>Finance Department</span>
+        <span class="sep">/</span>
+        <span>Purchases</span>
+        <span class="sep">/</span>
+        <span class="current">Suppliers</span>
+      </nav>
+      <h1 class="page-title">Suppliers</h1>
+      <p class="page-sub">Manage supplier financial accounts, purchase history and outstanding payables.</p>
+    </div>
+
+    <a routerLink="/admin/procurement/suppliers-directory/create" class="btn-primary">Add Supplier</a>
+  </header>
+
+  @if (exportError()) {
+    <div class="fs-alert" role="alert">{{ exportError() }}</div>
+  }
+
+  @if (loading() && !summary() && !listResponse()) {
+    <div class="fs-state" role="status" aria-live="polite">
+      <span class="spinner"></span>
+      <span>Loading supplier financial information...</span>
+    </div>
+  } @else if (error() && !listResponse()) {
+    <div class="fs-state fs-error" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn-secondary" (click)="loadData()">Retry</button>
+    </div>
+  } @else {
+    @if (summary(); as s) {
+      <section class="fs-summary-strip" aria-label="Supplier Financial Summary">
+        <div class="summary-item">
+          <span class="summary-label">Total Suppliers</span>
+          <span class="summary-value">{{ s.totalSuppliers }}</span>
+          <span class="summary-note">{{ s.activeSuppliers }} Active</span>
+        </div>
+
+        <div class="summary-item">
+          <span class="summary-label">Total Purchase Bills</span>
+          <span class="summary-value">{{ formatAmount(s.totalPurchaseBillsAmount.value) }}</span>
+        </div>
+
+        <div class="summary-item">
+          <span class="summary-label">Total Payments</span>
+          <span class="summary-value positive">{{ formatAmount(s.totalPaymentsAmount.value) }}</span>
+        </div>
+
+        <div class="summary-item">
+          <span class="summary-label">Outstanding Payables</span>
+          <span class="summary-value negative">{{ formatAmount(s.outstandingPayables.value) }}</span>
+        </div>
+
+        <div class="summary-item">
+          <span class="summary-label">Overdue Payables</span>
+          <span class="summary-value negative">{{ formatAmount(s.overduePayables.value) }}</span>
+        </div>
+      </section>
+      <div class="scope-note">{{ s.scopeNote }}</div>
+    }
+
+    <!-- Search & Filters -->
+    <section class="fs-filters" aria-label="Search and Filters">
+      <div class="filter-group search-group">
+        <label for="fsSearch">Search</label>
+        <input
+          id="fsSearch"
+          type="text"
+          [(ngModel)]="search"
+          (input)="onSearchInput()"
+          placeholder="Supplier name, contact, phone or email..."
+          class="fs-input"
+        />
+      </div>
+
+      <div class="filter-group">
+        <label for="fsStatus">Supplier Status</label>
+        <select id="fsStatus" [(ngModel)]="supplierStatus" (change)="applyFilters()" class="fs-select">
+          <option value="all">All Suppliers</option>
+          <option value="Active">Active Suppliers</option>
+          <option value="Inactive">Inactive Suppliers</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="fsFinStatus">Financial Status</label>
+        <select id="fsFinStatus" [(ngModel)]="financialStatus" (change)="applyFilters()" class="fs-select">
+          <option value="all">All</option>
+          <option value="outstanding">Outstanding Payable</option>
+          <option value="settled">Fully Settled</option>
+          <option value="overdue">Overdue Payable</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="fsService">Service Category</label>
+        <select id="fsService" [(ngModel)]="serviceCategory" (change)="applyFilters()" class="fs-select">
+          <option value="all">All Services</option>
+          @for (svc of servicesList(); track svc) {
+            <option [value]="svc">{{ svc }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="fsFrom">From Date</label>
+        <input id="fsFrom" type="date" [(ngModel)]="fromDate" class="fs-input" />
+      </div>
+
+      <div class="filter-group">
+        <label for="fsTo">To Date</label>
+        <input id="fsTo" type="date" [(ngModel)]="toDate" class="fs-input" />
+      </div>
+
+      <div class="filter-group">
+        <label for="fsSort">Sort By</label>
+        <select id="fsSort" [(ngModel)]="sortBy" (change)="applyFilters()" class="fs-select">
+          <option value="name">Supplier Name</option>
+          <option value="outstanding">Outstanding Balance</option>
+          <option value="purchases">Total Purchases</option>
+          <option value="payments">Total Payments</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="fsDir">Order</label>
+        <select id="fsDir" [(ngModel)]="isAscending" (change)="applyFilters()" class="fs-select">
+          <option [ngValue]="true">Ascending</option>
+          <option [ngValue]="false">Descending</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button type="button" class="btn-primary" (click)="applyFilters()">Apply</button>
+        <button type="button" class="btn-secondary" (click)="resetFilters()">Reset</button>
+      </div>
+    </section>
+
+    @if (error()) {
+      <div class="fs-state fs-error" role="alert">
+        <span>{{ error() }}</span>
+        <button type="button" class="btn-secondary" (click)="loadData()">Retry</button>
+      </div>
+    } @else if (loading()) {
+      <div class="fs-state" role="status"><span class="spinner"></span><span>Updating suppliers...</span></div>
+    } @else if (listResponse(); as res) {
+      @if (res.items.length === 0) {
+        <div class="fs-empty">No suppliers found.</div>
+      } @else {
+        <div class="table-wrap">
+          <table class="fs-table">
+            <thead>
+              <tr>
+                <th>Supplier Details</th>
+                <th>Contact Person</th>
+                <th>Phone Number</th>
+                <th class="num">Total Purchase Bills</th>
+                <th class="num">Total Paid Amount</th>
+                <th class="num">Outstanding Payable</th>
+                <th class="num">Overdue Amount</th>
+                <th>Status</th>
+                <th class="actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of res.items; track s.supplierId) {
+                <tr>
+                  <td>
+                    <div class="sup-name">{{ s.supplierName }}</div>
+                    @if (s.services.length > 0) {
+                      <div class="sup-services">{{ s.services.join(', ') }}</div>
+                    }
+                  </td>
+                  <td>{{ s.contactPerson || '—' }}</td>
+                  <td>{{ s.phoneNumber || '—' }}</td>
+                  <td class="num">{{ formatAmount(s.totalPurchaseBills) }}</td>
+                  <td class="num positive">{{ formatAmount(s.totalPaidAmount) }}</td>
+                  <td class="num strong" [class.negative]="s.outstandingPayable > 0">{{ formatAmount(s.outstandingPayable) }}</td>
+                  <td class="num" [class.negative]="s.overdueAmount > 0">{{ formatAmount(s.overdueAmount) }}</td>
+                  <td>
+                    <span class="chip" [class.st-ok]="s.supplierStatus === 'Active'" [class.st-neutral]="s.supplierStatus !== 'Active'">
+                      {{ s.supplierStatus }}
+                    </span>
+                  </td>
+                  <td class="actions-col">
+                    <div class="row-actions">
+                      <button type="button" class="btn-link" (click)="openProfile(s, 'overview')">Profile</button>
+                      <button type="button" class="btn-link" (click)="openProfile(s, 'ledger')">Ledger</button>
+                      <a [routerLink]="['/admin/procurement/suppliers-directory/edit', s.supplierId]" class="btn-link muted">Edit</a>
+                      <button type="button" class="btn-link" (click)="downloadStatementPdf(s)">PDF</button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <footer class="fs-pagination">
+          <span class="page-info">Page {{ res.page }} of {{ res.totalPages || 1 }} ({{ res.totalCount }} suppliers)</span>
+          <div class="page-buttons">
+            <button type="button" class="btn-secondary" [disabled]="res.page <= 1" (click)="goToPage(res.page - 1)">Previous</button>
+            <button type="button" class="btn-secondary" [disabled]="res.page >= res.totalPages" (click)="goToPage(res.page + 1)">Next</button>
+          </div>
+        </footer>
+      }
+    }
+  }
+</div>

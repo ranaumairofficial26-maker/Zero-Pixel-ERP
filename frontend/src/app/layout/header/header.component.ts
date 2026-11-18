@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, HostListener, Output, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -15,6 +15,8 @@ export class HeaderComponent {
   private router = inject(Router);
 
   @Output() menuToggle = new EventEmitter<void>();
+
+  showLogoutModal = signal<boolean>(false);
 
   get currentModule(): string {
     const url = this.router.url;
@@ -61,8 +63,22 @@ export class HeaderComponent {
   }
 
   onLogout(): void {
-    if (confirm('Are you sure you want to sign out of the Admin Panel?')) {
-      this.authService.logout();
+    this.showLogoutModal.set(true);
+  }
+
+  closeLogoutModal(): void {
+    this.showLogoutModal.set(false);
+  }
+
+  confirmLogout(): void {
+    this.showLogoutModal.set(false);
+    this.authService.logout();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.showLogoutModal()) {
+      this.closeLogoutModal();
     }
   }
 }

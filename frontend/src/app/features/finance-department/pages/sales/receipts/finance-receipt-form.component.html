@@ -1,0 +1,213 @@
+<div class="frf-page">
+  <div class="frf-top-bar">
+    <nav class="fc-breadcrumb" aria-label="Breadcrumb">
+      <span>Finance Department</span>
+      <span class="sep">/</span>
+      <span>Sales</span>
+      <span class="sep">/</span>
+      <a routerLink="/admin/finance-department/sales/receipts">Receipts</a>
+      <span class="sep">/</span>
+      <span class="current">Record Receipt</span>
+    </nav>
+    <a routerLink="/admin/finance-department/sales/receipts" class="btn-back">← Back to Receipts</a>
+  </div>
+
+  <header class="frf-header">
+    <h1 class="page-title">Record Customer Receipt</h1>
+    <p class="page-sub">Record a customer payment and allocate it against outstanding sales invoices.</p>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="frf-alert" role="alert">{{ errorMessage() }}</div>
+  }
+
+  <!-- Section A: Customer Information -->
+  <section class="frf-section">
+    <h2>Section A — Customer Information</h2>
+    <div class="grid-2">
+      <div class="field">
+        <label for="custSearch">Filter Customers</label>
+        <input id="custSearch" type="text" [(ngModel)]="customerSearch" placeholder="Type name, contact or phone..." class="frf-input" />
+      </div>
+      <div class="field">
+        <label for="custSelect">Select Customer <span class="req">*</span></label>
+        <select
+          id="custSelect"
+          [ngModel]="selectedCustomerId"
+          (ngModelChange)="onCustomerChange($event)"
+          [disabled]="customersLoading()"
+          class="frf-select"
+        >
+          <option [ngValue]="null">-- Select Customer --</option>
+          @for (c of filteredCustomers; track c.customerId) {
+            <option [ngValue]="c.customerId">{{ c.companyName }} ({{ c.phone }})</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    @if (selectedCustomer) {
+      <div class="customer-strip">
+        <div><span>Company</span><strong>{{ selectedCustomer.companyName }}</strong></div>
+        <div><span>Contact</span><strong>{{ selectedCustomer.contactPerson || '—' }}</strong></div>
+        <div><span>Phone</span><strong>{{ selectedCustomer.phone }}</strong></div>
+        <div><span>Total Eligible Outstanding</span><strong class="negative">{{ formatAmount(customerTotalOutstanding) }}</strong></div>
+      </div>
+    }
+  </section>
+
+  <!-- Section B: Payment Details -->
+  <section class="frf-section">
+    <h2>Section B — Payment Details</h2>
+    <div class="grid-3">
+      <div class="field">
+        <label>Receipt Number</label>
+        <input type="text" value="Auto-generated (REC-######)" disabled class="frf-input disabled" />
+      </div>
+
+      <div class="field">
+        <label for="recDate">Receipt Date <span class="req">*</span></label>
+        <input id="recDate" type="date" [(ngModel)]="receiptDate" class="frf-input" />
+      </div>
+
+      <div class="field">
+        <label for="recMethod">Payment Method <span class="req">*</span></label>
+        <select id="recMethod" [(ngModel)]="paymentMethod" class="frf-select">
+          <option value="Cash">Cash</option>
+          <option value="Bank Transfer">Bank Transfer</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Receiving Account</label>
+        <input type="text" value="Accounting Integration Pending" disabled class="frf-input disabled" />
+      </div>
+
+      <div class="field">
+        <label for="recRef">Payment Reference</label>
+        <input
+          id="recRef"
+          type="text"
+          [(ngModel)]="paymentReference"
+          [placeholder]="paymentMethod === 'Bank Transfer' ? 'Bank transaction / transfer ref' : 'Cash voucher / slip ref (optional)'"
+          class="frf-input"
+        />
+      </div>
+
+      <div class="field">
+        <label for="recAmount">Received Amount (PKR) <span class="req">*</span></label>
+        <input id="recAmount" type="number" min="0.01" step="0.01" [(ngModel)]="receiptAmount" class="frf-input num" />
+      </div>
+
+      <div class="field span-3">
+        <label for="recRemarks">Remarks</label>
+        <textarea id="recRemarks" rows="2" maxlength="1000" [(ngModel)]="remarks" placeholder="Optional notes..." class="frf-textarea"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section C: Invoice Allocation -->
+  <section class="frf-section">
+    <h2>Section C — Outstanding Invoices</h2>
+    @if (!selectedCustomerId) {
+      <div class="frf-empty">Select a customer above to load eligible outstanding invoices.</div>
+    } @else if (invoicesLoading()) {
+      <div class="frf-state"><span class="spinner"></span><span>Loading outstanding invoices...</span></div>
+    } @else if (allocations.length === 0) {
+      <div class="frf-empty">No eligible outstanding invoices found for this customer.</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="frf-table">
+          <thead>
+            <tr>
+              <th>Select</th>
+              <th>Invoice Number</th>
+              <th>Invoice Date</th>
+              <th>Due Date</th>
+              <th class="num">Invoice Amount</th>
+              <th class="num">Previously Received</th>
+              <th class="num">Outstanding Balance</th>
+              <th class="num">Allocate Amount</th>
+              <th class="num">Remaining Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of allocations; track row.invoiceId) {
+              <tr>
+                <td>
+                  <input type="checkbox" [(ngModel)]="row.selected" (change)="toggleRow(row)" />
+                </td>
+                <td class="strong">{{ row.invoiceNumber }}</td>
+                <td>{{ row.invoiceDate | date:'dd MMM yyyy' }}</td>
+                <td>{{ row.dueDate ? (row.dueDate | date:'dd MMM yyyy') : '—' }}</td>
+                <td class="num">{{ formatAmount(row.invoiceAmount) }}</td>
+                <td class="num positive">{{ formatAmount(row.previouslyReceived) }}</td>
+                <td class="num strong">{{ formatAmount(row.outstandingBalance) }}</td>
+                <td class="num">
+                  <input
+                    type="number"
+                    min="0"
+                    [max]="row.outstandingBalance"
+                    step="0.01"
+                    [(ngModel)]="row.allocateAmount"
+                    (input)="onAllocateInput(row)"
+                    class="alloc-input"
+                  />
+                </td>
+                <td class="num strong" [class.positive]="(row.outstandingBalance - (row.allocateAmount || 0)) === 0">
+                  {{ formatAmount(row.outstandingBalance - (row.allocateAmount || 0)) }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <!-- Section D: Live Receipt Summary -->
+  <section class="frf-section">
+    <h2>Section D — Receipt Summary</h2>
+    <div class="summary-strip">
+      <div><span>Outstanding Before</span><strong>{{ formatAmount(customerTotalOutstanding) }}</strong></div>
+      <div><span>Receipt Amount</span><strong>{{ formatAmount(receiptAmount || 0) }}</strong></div>
+      <div><span>Total Allocated</span><strong class="positive">{{ formatAmount(totalAllocated) }}</strong></div>
+      <div>
+        <span>Unallocated Amount</span>
+        <strong [class.negative]="unallocatedAmount !== 0">{{ formatAmount(unallocatedAmount) }}</strong>
+      </div>
+      <div><span>Outstanding After</span><strong>{{ formatAmount(customerOutstandingAfter) }}</strong></div>
+    </div>
+  </section>
+
+  <!-- Section E: Save Action -->
+  <footer class="frf-actions">
+    <a routerLink="/admin/finance-department/sales/receipts" class="btn-secondary">Cancel</a>
+    <button type="button" class="btn-primary" [disabled]="saving()" (click)="openConfirmModal()">
+      {{ saving() ? 'Recording...' : 'Save Receipt' }}
+    </button>
+  </footer>
+</div>
+
+@if (showConfirmModal()) {
+  <div class="modal-backdrop" (click)="showConfirmModal.set(false)">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <h3>Confirm Customer Receipt</h3>
+      <dl class="confirm-list">
+        <div><dt>Customer</dt><dd>{{ selectedCustomer?.companyName }}</dd></div>
+        <div><dt>Receipt Date</dt><dd>{{ receiptDate }}</dd></div>
+        <div><dt>Payment Method</dt><dd>{{ paymentMethod }}</dd></div>
+        <div><dt>Receiving Account</dt><dd>Accounting Integration Pending</dd></div>
+        <div><dt>Amount Received</dt><dd>{{ formatAmount(receiptAmount) }}</dd></div>
+        <div><dt>Invoices Allocated</dt><dd>{{ selectedInvoicesCount }}</dd></div>
+        <div><dt>Total Allocated</dt><dd>{{ formatAmount(totalAllocated) }}</dd></div>
+      </dl>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" [disabled]="saving()" (click)="showConfirmModal.set(false)">Cancel</button>
+        <button type="button" class="btn-primary" [disabled]="saving()" (click)="confirmSave()">
+          {{ saving() ? 'Saving...' : 'Confirm & Record' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

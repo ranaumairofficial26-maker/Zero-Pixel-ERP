@@ -183,7 +183,10 @@ public class InvoicesController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteInvoice(long id)
     {
-        var deleted = await _invoiceService.DeleteInvoiceAsync(id);
+        var deletedBy = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value
+            ?? User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
+            ?? "Admin";
+        var deleted = await _invoiceService.DeleteInvoiceAsync(id, deletedBy);
         if (!deleted)
         {
             return NotFound(new ProblemDetails

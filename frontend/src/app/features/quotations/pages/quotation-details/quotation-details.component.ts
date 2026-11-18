@@ -41,14 +41,16 @@ import { QuotationApprovalDialogComponent } from '../../components/quotation-app
               <span class="approval-pill" [class.approved]="latestApproval === 'Approved'" [class.rejected]="latestApproval === 'Rejected'" [class.revision]="latestApproval === 'Revision Requested'" [class.pending]="latestApproval === 'Pending'">
                 {{ latestApproval }}
               </span>
-              <span class="prod-type-pill" [class.in-house]="quotation.activeRevision.productionType === 'IN_HOUSE'" [class.outsourced]="quotation.activeRevision.productionType === 'OUTSOURCED'">
-                {{ quotation.activeRevision.productionType === 'OUTSOURCED' ? '🚚 Outsourced Production' : '🏢 In-House Production' }}
-              </span>
+              @if (quotation.activeRevision.productionType === 'IN_HOUSE' || quotation.activeRevision.productionType === 'OUTSOURCED') {
+                <span class="prod-type-pill" [class.in-house]="quotation.activeRevision.productionType === 'IN_HOUSE'" [class.outsourced]="quotation.activeRevision.productionType === 'OUTSOURCED'">
+                  {{ quotation.activeRevision.productionType === 'OUTSOURCED' ? '🚚 Outsourced Production' : '🏢 In-House Production' }}
+                </span>
+              }
             </div>
           </div>
 
           <div class="header-actions">
-            @if (quotation.activeRevision.linkedOrderId) {
+            @if (quotation.activeRevision.linkedOrderId && (quotation.activeRevision.productionType === 'IN_HOUSE' || quotation.activeRevision.productionType === 'OUTSOURCED')) {
               @if (quotation.activeRevision.productionType === 'OUTSOURCED') {
                 <a routerLink="/admin/production/outsourced" class="btn-action order-btn">
                   🚚 View Outsourced Job
@@ -150,10 +152,12 @@ import { QuotationApprovalDialogComponent } from '../../components/quotation-app
                     <span class="label">Type:</span>
                     <span class="val badge">{{ quotation.quotationType }}</span>
                   </div>
-                  <div class="info-row">
-                    <span class="label">Production:</span>
-                    <span class="val">{{ quotation.activeRevision.productionType === 'OUTSOURCED' ? 'Outsourced Production' : 'In-House Production' }}</span>
-                  </div>
+                  @if (quotation.activeRevision.productionType === 'IN_HOUSE' || quotation.activeRevision.productionType === 'OUTSOURCED') {
+                    <div class="info-row">
+                      <span class="label">Production:</span>
+                      <span class="val">{{ quotation.activeRevision.productionType === 'OUTSOURCED' ? 'Outsourced Production' : 'In-House Production' }}</span>
+                    </div>
+                  }
                   <div class="info-row">
                     <span class="label">Quotation Date:</span>
                     <span class="val">{{ quotation.activeRevision.quotationDate | date:'mediumDate' }}</span>
@@ -187,7 +191,9 @@ import { QuotationApprovalDialogComponent } from '../../components/quotation-app
                       <th class="col-idx">#</th>
                       <th>Product / Service</th>
                       <th>Specifications</th>
-                      <th>Production</th>
+                      @if (hasProductionSelected) {
+                        <th>Production</th>
+                      }
                       <th class="col-num">Qty</th>
                       <th>Unit</th>
                       <th class="col-num">Rate (PKR)</th>
@@ -246,11 +252,17 @@ import { QuotationApprovalDialogComponent } from '../../components/quotation-app
                             </div>
                           }
                         </td>
-                        <td>
-                          <span class="item-prod-badge" [class.in-house]="(item.productionType || quotation.activeRevision.productionType) === 'IN_HOUSE'" [class.outsourced]="(item.productionType || quotation.activeRevision.productionType) === 'OUTSOURCED'">
-                            {{ (item.productionType || quotation.activeRevision.productionType) === 'OUTSOURCED' ? 'Outsourced' : 'In-House' }}
-                          </span>
-                        </td>
+                        @if (hasProductionSelected) {
+                          <td>
+                            @if ((item.productionType || quotation.activeRevision.productionType) === 'IN_HOUSE' || (item.productionType || quotation.activeRevision.productionType) === 'OUTSOURCED') {
+                              <span class="item-prod-badge" [class.in-house]="(item.productionType || quotation.activeRevision.productionType) === 'IN_HOUSE'" [class.outsourced]="(item.productionType || quotation.activeRevision.productionType) === 'OUTSOURCED'">
+                                {{ (item.productionType || quotation.activeRevision.productionType) === 'OUTSOURCED' ? 'Outsourced' : 'In-House' }}
+                              </span>
+                            } @else {
+                              <span class="tag muted">—</span>
+                            }
+                          </td>
+                        }
                         <td class="col-num">{{ item.quantity | number }}</td>
                         <td>{{ item.unit }}</td>
                         <td class="col-num">{{ item.unitPrice | number:'1.2-2' }}</td>
@@ -921,6 +933,15 @@ export class QuotationDetailsComponent implements OnInit {
       return logs[0].decision;
     }
     return 'Pending';
+  }
+
+  get hasProductionSelected(): boolean {
+    const rev = this.quotation?.activeRevision;
+    if (!rev) return false;
+    if (rev.productionType === 'IN_HOUSE' || rev.productionType === 'OUTSOURCED') {
+      return true;
+    }
+    return rev.items.some(i => i.productionType === 'IN_HOUSE' || i.productionType === 'OUTSOURCED');
   }
 
   parseDetails(detailsStr?: string | null): any {

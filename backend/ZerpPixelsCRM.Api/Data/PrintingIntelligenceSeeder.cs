@@ -44,9 +44,9 @@ public class PrintingIntelligenceSeeder
         {
             Path.Combine(_env.ContentRootPath, "backend", "ZerpPixelsCRM.Api", "Data", "Seed", fileName),
             Path.Combine(_env.ContentRootPath, "Data", "Seed", fileName),
+            Path.Combine(_env.ContentRootPath, "..", "..", "database", "seed", fileName),
             Path.Combine(AppContext.BaseDirectory, "Data", "Seed", fileName),
-            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Data", "Seed", fileName),
-            Path.Combine("d:\\Zerp pixels crm\\backend\\ZerpPixelsCRM.Api\\Data\\Seed", fileName)
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Data", "Seed", fileName)
         };
 
         foreach (var p in candidatePaths)

@@ -87,23 +87,23 @@ public class SupplierBillRepository : ISupplierBillRepository
         var currentYearMonth = DateTime.UtcNow.ToString("yyyyMM");
         var prefix = $"BILL-{currentYearMonth}-";
 
-        var latestBill = await _context.SupplierBills
+        var existingNumbers = await _context.SupplierBills
+            .AsNoTracking()
             .Where(b => b.InternalBillNumber.StartsWith(prefix))
-            .OrderByDescending(b => b.InternalBillNumber)
             .Select(b => b.InternalBillNumber)
-            .FirstOrDefaultAsync();
+            .ToListAsync();
 
-        var nextSequence = 1;
-        if (!string.IsNullOrEmpty(latestBill) && latestBill.Length >= prefix.Length + 4)
+        int maxSeq = 0;
+        foreach (var num in existingNumbers)
         {
-            var seqString = latestBill.Substring(prefix.Length);
-            if (int.TryParse(seqString, out var seq))
+            var seqString = num.Substring(prefix.Length);
+            if (int.TryParse(seqString, out var seq) && seq > maxSeq)
             {
-                nextSequence = seq + 1;
+                maxSeq = seq;
             }
         }
 
-        return $"{prefix}{nextSequence:D4}";
+        return $"{prefix}{(maxSeq + 1):D4}";
     }
 
     public async Task<bool> InternalBillNumberExistsAsync(string internalBillNumber, long? excludeId = null)

@@ -1,0 +1,235 @@
+<div class="bills-page">
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Purchase Bills</h1>
+      <p class="page-subtitle">Manage purchase expenses, supplier invoices and outstanding financial obligations.</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-outline" (click)="openAgingReport()">
+        Aging Report
+      </button>
+      <button type="button" class="btn btn-outline" [disabled]="exporting()" (click)="exportExcel()">
+        {{ exporting() ? 'Exporting...' : 'Export Excel' }}
+      </button>
+      <button type="button" class="btn btn-primary" (click)="recordBill()">
+        + Record Bill
+      </button>
+    </div>
+  </div>
+
+  <!-- Alerts -->
+  <div *ngIf="error()" class="alert alert-error">
+    <span>{{ error() }}</span>
+    <button type="button" class="alert-close" (click)="error.set(null)">×</button>
+  </div>
+  <div *ngIf="actionMessage()" class="alert alert-success">
+    <span>{{ actionMessage() }}</span>
+    <button type="button" class="alert-close" (click)="actionMessage.set(null)">×</button>
+  </div>
+
+  <!-- Structured Financial Summary -->
+  <div class="summary-section" *ngIf="summary() as sum">
+    <div class="summary-grid">
+      <div class="summary-card">
+        <span class="summary-label">Total Purchase Bills</span>
+        <strong class="summary-value">{{ formatCurrency(sum.totalPurchaseBillsAmount.value) }}</strong>
+        <span class="summary-meta">{{ sum.totalBillCount }} active bills</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Total Paid</span>
+        <strong class="summary-value text-success">{{ formatCurrency(sum.totalPaidAmount.value) }}</strong>
+        <span class="summary-meta">{{ sum.paidBillCount }} fully paid</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Outstanding Payables</span>
+        <strong class="summary-value text-primary">{{ formatCurrency(sum.outstandingPayables.value) }}</strong>
+        <span class="summary-meta">{{ sum.unpaidBillCount + sum.partiallyPaidBillCount }} open bills</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Overdue Amount</span>
+        <strong class="summary-value text-danger">{{ formatCurrency(sum.overdueAmount.value) }}</strong>
+        <span class="summary-meta">Unpaid past due date</span>
+      </div>
+    </div>
+
+    <div class="status-strip">
+      <div class="strip-item">
+        <span class="strip-label">Total Bills</span>
+        <span class="strip-count">{{ sum.totalBillCount }}</span>
+      </div>
+      <div class="strip-item">
+        <span class="strip-label">Unpaid</span>
+        <span class="strip-count text-danger">{{ sum.unpaidBillCount }}</span>
+      </div>
+      <div class="strip-item">
+        <span class="strip-label">Partially Paid</span>
+        <span class="strip-count text-warning">{{ sum.partiallyPaidBillCount }}</span>
+      </div>
+      <div class="strip-item">
+        <span class="strip-label">Paid</span>
+        <span class="strip-count text-success">{{ sum.paidBillCount }}</span>
+      </div>
+      <div class="strip-note" *ngIf="sum.scopeNote">{{ sum.scopeNote }}</div>
+    </div>
+  </div>
+
+  <!-- Search & Filters -->
+  <div class="filters-card">
+    <div class="filters-grid">
+      <div class="filter-field filter-search">
+        <label>Search</label>
+        <input
+          type="text"
+          [(ngModel)]="search"
+          (ngModelChange)="onSearchChange()"
+          placeholder="Bill #, Supplier Inv #, Supplier, PO #, Job #, Printing Order #" />
+      </div>
+
+      <div class="filter-field">
+        <label>Supplier</label>
+        <select [(ngModel)]="supplierId" (ngModelChange)="onFilterChange()">
+          <option [ngValue]="null">All Suppliers</option>
+          <option *ngFor="let s of suppliers()" [ngValue]="s.id">{{ s.supplierName }}</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label>From Date</label>
+        <input type="date" [(ngModel)]="fromDate" (ngModelChange)="onFilterChange()" />
+      </div>
+
+      <div class="filter-field">
+        <label>To Date</label>
+        <input type="date" [(ngModel)]="toDate" (ngModelChange)="onFilterChange()" />
+      </div>
+
+      <div class="filter-field">
+        <label>Document Status</label>
+        <select [(ngModel)]="documentStatus" (ngModelChange)="onFilterChange()">
+          <option value="all">All</option>
+          <option value="Active">Active</option>
+          <option value="Overdue">Overdue</option>
+          <option value="Cancelled">Cancelled</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label>Payment Status</label>
+        <select [(ngModel)]="paymentStatus" (ngModelChange)="onFilterChange()">
+          <option value="all">All</option>
+          <option value="Unpaid">Unpaid</option>
+          <option value="Partially Paid">Partially Paid</option>
+          <option value="Paid">Paid</option>
+          <option value="Cancelled">Cancelled</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label>Overdue</label>
+        <select [(ngModel)]="overdueFilter" (ngModelChange)="onFilterChange()">
+          <option value="all">All</option>
+          <option value="OverdueOnly">Overdue Only</option>
+          <option value="NotOverdue">Not Overdue</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button type="button" class="btn btn-ghost" (click)="clearFilters()">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-card">
+    <div *ngIf="loading()" class="table-loading">Loading purchase bills...</div>
+
+    <div class="table-responsive" *ngIf="!loading()">
+      <table class="finance-table">
+        <thead>
+          <tr>
+            <th>Bill #</th>
+            <th>Supplier Inv #</th>
+            <th class="sortable" (click)="toggleSort('supplierName')">Supplier</th>
+            <th class="sortable" (click)="toggleSort('billDate')">Bill Date</th>
+            <th class="sortable" (click)="toggleSort('dueDate')">Due Date</th>
+            <th>PO / Job Ref</th>
+            <th class="text-right sortable" (click)="toggleSort('billAmount')">Bill Amount</th>
+            <th class="text-right">Paid</th>
+            <th class="text-right sortable" (click)="toggleSort('outstandingBalance')">Outstanding</th>
+            <th>Doc Status</th>
+            <th>Pay Status</th>
+            <th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="(listResponse()?.items?.length ?? 0) === 0">
+            <td colspan="12" class="empty-state">No purchase bills match the current filters.</td>
+          </tr>
+          <tr *ngFor="let bill of listResponse()?.items">
+            <td class="mono fw-600">
+              <a [routerLink]="['/admin/finance-department/purchases/bills', bill.id]" class="link-primary">
+                {{ bill.internalBillNumber }}
+              </a>
+            </td>
+            <td class="mono">{{ bill.supplierInvoiceNumber }}</td>
+            <td>
+              <a [routerLink]="['/admin/finance-department/purchases/suppliers', bill.supplierId]" class="link-dark">
+                {{ bill.supplierName }}
+              </a>
+            </td>
+            <td>{{ bill.billDate | date:'dd MMM yyyy' }}</td>
+            <td>{{ bill.dueDate | date:'dd MMM yyyy' }}</td>
+            <td>
+              <span class="ref-pill" *ngIf="bill.purchaseOrderNumber">{{ bill.purchaseOrderNumber }}</span>
+              <span class="ref-sub" *ngIf="bill.productionJobNumber"> · {{ bill.productionJobNumber }}</span>
+              <span class="ref-sub" *ngIf="bill.printingOrderNumber"> · {{ bill.printingOrderNumber }}</span>
+              <span class="text-muted" *ngIf="!bill.purchaseOrderNumber && !bill.productionJobNumber">Direct</span>
+            </td>
+            <td class="text-right tabular">{{ formatCurrency(bill.billAmount) }}</td>
+            <td class="text-right tabular text-success">{{ formatCurrency(bill.paidAmount) }}</td>
+            <td class="text-right tabular fw-600" [class.text-danger]="bill.outstandingBalance > 0">
+              {{ formatCurrency(bill.outstandingBalance) }}
+            </td>
+            <td><span [class]="docStatusClass(bill.documentStatus)">{{ bill.documentStatus }}</span></td>
+            <td><span [class]="payStatusClass(bill.paymentStatus)">{{ bill.paymentStatus }}</span></td>
+            <td class="text-right actions-cell">
+              <button type="button" class="btn-link" (click)="viewBill(bill.id)">View</button>
+              <button
+                type="button"
+                class="btn-link"
+                *ngIf="bill.documentStatus !== 'Cancelled' && bill.paidAmount === 0"
+                (click)="editBill(bill.id)">
+                Edit
+              </button>
+              <button type="button" class="btn-link" (click)="downloadPdf(bill)">PDF</button>
+              <button
+                type="button"
+                class="btn-link text-danger"
+                *ngIf="bill.documentStatus !== 'Cancelled' && bill.paidAmount === 0"
+                [disabled]="voidingId() === bill.id"
+                (click)="voidBill(bill)">
+                {{ voidingId() === bill.id ? '...' : 'Void' }}
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination-bar" *ngIf="listResponse() as res">
+      <span class="pagination-info">
+        Showing page {{ res.page }} of {{ res.totalPages || 1 }} ({{ res.totalCount }} total bills)
+      </span>
+      <div class="pagination-controls">
+        <button type="button" class="btn btn-outline btn-sm" [disabled]="res.page <= 1" (click)="goToPage(res.page - 1)">
+          Previous
+        </button>
+        <button type="button" class="btn btn-outline btn-sm" [disabled]="res.page >= res.totalPages" (click)="goToPage(res.page + 1)">
+          Next
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

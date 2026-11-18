@@ -317,6 +317,97 @@
             }
           }
         }
+
+        /* Nested Subsection Group inside Submenu */
+        .nested-nav-group {
+          display: flex;
+          flex-direction: column;
+
+          &.nested-group-active {
+            > .nested-group-header {
+              color: #0284c7;
+              font-weight: 700;
+
+              .submenu-bullet {
+                background: #00ADEF;
+              }
+              .submenu-label {
+                color: #0284c7;
+                font-weight: 700;
+              }
+              .dropdown-chevron {
+                color: #00ADEF;
+              }
+            }
+          }
+
+          .nested-group-header {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 0.65rem;
+            border-radius: 7px;
+            border: none;
+            background: transparent;
+            color: #64748b;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.16s ease;
+
+            .submenu-bullet {
+              width: 4px;
+              height: 4px;
+              border-radius: 50%;
+              background: #cbd5e1;
+              transition: all 0.16s ease;
+            }
+
+            .submenu-label {
+              flex: 1;
+              color: inherit;
+            }
+
+            .dropdown-chevron {
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              color: #94a3b8;
+              transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+              &.rotated {
+                transform: rotate(180deg);
+                color: #00ADEF;
+              }
+            }
+
+            &:hover {
+              color: #0f172a;
+              background: #f8fafc;
+
+              .submenu-bullet {
+                background: #00ADEF;
+                transform: scale(1.3);
+              }
+              .dropdown-chevron {
+                color: #0f172a;
+              }
+            }
+          }
+
+          .nested-submenu {
+            margin-left: 0.75rem;
+            padding-left: 0.5rem;
+            border-left: 2px solid #e2e8f0;
+            margin-top: 0.12rem;
+            margin-bottom: 0.2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.14rem;
+          }
+        }
       }
     }
   }

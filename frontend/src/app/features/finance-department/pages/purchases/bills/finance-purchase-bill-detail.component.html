@@ -1,0 +1,140 @@
+<div class="detail-page">
+  <div class="page-header no-print">
+    <div>
+      <button type="button" class="back-link" (click)="backToList()">← Back to Purchase Bills</button>
+      <h1 class="page-title" *ngIf="bill() as b">{{ b.internalBillNumber }}</h1>
+      <p class="page-subtitle" *ngIf="bill() as b">
+        Supplier Invoice: <strong>{{ b.supplierInvoiceNumber }}</strong> · {{ b.classification }}
+      </p>
+    </div>
+
+    <div class="header-actions" *ngIf="bill() as b">
+      <button type="button" class="btn btn-outline" (click)="printPage()">Print</button>
+      <button type="button" class="btn btn-outline" (click)="downloadPdf()">Download PDF</button>
+      <button
+        type="button"
+        class="btn btn-outline"
+        *ngIf="b.documentStatus !== 'Cancelled' && b.paidAmount === 0"
+        (click)="editBill()">
+        Edit Bill
+      </button>
+      <button
+        type="button"
+        class="btn btn-danger"
+        *ngIf="b.documentStatus !== 'Cancelled' && b.paidAmount === 0"
+        [disabled]="voiding()"
+        (click)="voidBill()">
+        {{ voiding() ? 'Voiding...' : 'Void Bill' }}
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="error()" class="alert alert-error">{{ error() }}</div>
+  <div *ngIf="actionMessage()" class="alert alert-success">{{ actionMessage() }}</div>
+  <div *ngIf="loading()" class="loading-box">Loading purchase bill details...</div>
+
+  <ng-container *ngIf="!loading() && bill() as b">
+    <!-- Top Cards -->
+    <div class="info-grid">
+      <div class="card">
+        <div class="card-title">Supplier Account</div>
+        <div class="supplier-name">
+          <a [routerLink]="['/admin/finance-department/purchases/suppliers', b.supplierId]">{{ b.supplierName }}</a>
+        </div>
+        <div class="meta-row" *ngIf="b.supplierContactPerson"><span>Contact:</span> {{ b.supplierContactPerson }}</div>
+        <div class="meta-row" *ngIf="b.supplierPhone"><span>Phone:</span> {{ b.supplierPhone }}</div>
+        <div class="meta-row" *ngIf="b.supplierEmail"><span>Email:</span> {{ b.supplierEmail }}</div>
+        <div class="meta-row" *ngIf="b.supplierAddress"><span>Address:</span> {{ b.supplierAddress }}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Bill & Traceability</div>
+        <div class="meta-row"><span>Bill Date:</span> {{ b.billDate | date:'dd MMM yyyy' }}</div>
+        <div class="meta-row"><span>Due Date:</span> {{ b.dueDate | date:'dd MMM yyyy' }}</div>
+        <div class="meta-row"><span>Document Status:</span> <strong>{{ b.documentStatus }}</strong></div>
+        <div class="meta-row"><span>Payment Status:</span> <strong>{{ b.paymentStatus }}</strong></div>
+        <div class="meta-row"><span>Purchase Order:</span> {{ b.purchaseOrderNumber || 'Direct Bill' }}</div>
+        <div class="meta-row" *ngIf="b.productionJobNumber"><span>Production Job:</span> {{ b.productionJobNumber }}</div>
+        <div class="meta-row" *ngIf="b.printingOrderNumber"><span>Printing Order:</span> {{ b.printingOrderNumber }}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Financial Summary</div>
+        <div class="amount-row"><span>Subtotal</span><span>{{ formatCurrency(b.subtotal) }}</span></div>
+        <div class="amount-row"><span>Bill Total</span><strong>{{ formatCurrency(b.billAmount) }}</strong></div>
+        <div class="amount-row"><span>Total Paid</span><span class="text-success">{{ formatCurrency(b.paidAmount) }}</span></div>
+        <div class="amount-row divider"><span>Outstanding Balance</span><strong [class.text-danger]="b.outstandingBalance > 0">{{ formatCurrency(b.outstandingBalance) }}</strong></div>
+        <div class="amount-row" *ngIf="b.overdueAmount > 0"><span>Overdue Amount</span><strong class="text-danger">{{ formatCurrency(b.overdueAmount) }}</strong></div>
+      </div>
+    </div>
+
+    <div class="card notes-card" *ngIf="b.description">
+      <span class="card-title">Notes / Description:</span> {{ b.description }}
+    </div>
+
+    <!-- Line Items -->
+    <div class="card table-section">
+      <div class="section-header">Line Items</div>
+      <table class="finance-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Description</th>
+            <th class="text-right">Quantity</th>
+            <th class="text-right">Rate</th>
+            <th class="text-right">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="b.items.length === 0">
+            <td colspan="5" class="empty-row">No line items recorded.</td>
+          </tr>
+          <tr *ngFor="let item of b.items">
+            <td>{{ item.serialNumber }}</td>
+            <td>{{ item.description }}</td>
+            <td class="text-right tabular">{{ item.quantity | number:'1.2-2' }}</td>
+            <td class="text-right tabular">{{ formatCurrency(item.rate) }}</td>
+            <td class="text-right tabular fw-600">{{ formatCurrency(item.amount) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Payment History -->
+    <div class="card table-section">
+      <div class="section-header">Linked Supplier Payments</div>
+      <table class="finance-table">
+        <thead>
+          <tr>
+            <th>Payment #</th>
+            <th>Date</th>
+            <th>Method</th>
+            <th>Reference</th>
+            <th>Status</th>
+            <th class="text-right">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="b.payments.length === 0">
+            <td colspan="6" class="empty-row">No payments recorded against this bill yet.</td>
+          </tr>
+          <tr *ngFor="let p of b.payments">
+            <td class="mono fw-600">{{ p.paymentNumber }}</td>
+            <td>{{ p.paymentDate | date:'dd MMM yyyy' }}</td>
+            <td>{{ p.paymentMethod }}</td>
+            <td>{{ p.transactionReference || '—' }}</td>
+            <td>{{ p.status }}</td>
+            <td class="text-right tabular fw-600">{{ formatCurrency(p.amount) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Integration & Audit Placeholders -->
+    <div class="integration-strip">
+      <span><strong>Accounting:</strong> {{ b.accountingStatus }}</span>
+      <span><strong>Inventory:</strong> {{ b.inventoryStatus }}</span>
+      <span><strong>Attachments:</strong> {{ b.attachmentsStatus }}</span>
+    </div>
+  </ng-container>
+</div>

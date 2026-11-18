@@ -1,0 +1,372 @@
+<div class="fsp-page">
+  <div class="fsp-top-bar">
+    <nav class="fc-breadcrumb" aria-label="Breadcrumb">
+      <span>Finance Department</span>
+      <span class="sep">/</span>
+      <span>Purchases</span>
+      <span class="sep">/</span>
+      <a routerLink="/admin/finance-department/purchases/suppliers">Suppliers</a>
+      @if (profile(); as p) {
+        <span class="sep">/</span>
+        <span class="current">{{ p.supplierName }}</span>
+      }
+    </nav>
+    <a routerLink="/admin/finance-department/purchases/suppliers" class="btn-back">← Back to Suppliers</a>
+  </div>
+
+  @if (loading()) {
+    <div class="fsp-state" role="status"><span class="spinner"></span><span>Loading supplier financial information...</span></div>
+  } @else if (notFound()) {
+    <div class="fsp-state" role="alert">
+      <span>The requested supplier could not be found.</span>
+      <a routerLink="/admin/finance-department/purchases/suppliers" class="btn-secondary">Return to Suppliers</a>
+    </div>
+  } @else if (error() || !profile()) {
+    <div class="fsp-state fsp-error" role="alert">
+      <span>Supplier financial information is currently unavailable.</span>
+      <button type="button" class="btn-secondary" (click)="loadProfile()">Retry</button>
+    </div>
+  } @else {
+    @let p = profile()!;
+
+    <header class="profile-header">
+      <div>
+        <div class="title-row">
+          <h1 class="page-title">{{ p.supplierName }}</h1>
+          <span class="chip" [class.st-ok]="p.supplierStatus === 'Active'" [class.st-neutral]="p.supplierStatus !== 'Active'">
+            {{ p.supplierStatus }}
+          </span>
+        </div>
+        <div class="meta-row">
+          @if (p.services.length > 0) { <span>Services: <strong>{{ p.services.join(', ') }}</strong></span> }
+          @if (p.contactPerson) { <span>Contact: <strong>{{ p.contactPerson }}</strong></span> }
+          @if (p.phoneNumber) { <span>Phone: <strong>{{ p.phoneNumber }}</strong></span> }
+          @if (p.email) { <span>Email: <strong>{{ p.email }}</strong></span> }
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a [routerLink]="['/admin/procurement/suppliers-directory/edit', p.supplierId]" class="btn-secondary">Edit Supplier</a>
+      </div>
+    </header>
+
+    <section class="summary-strip" aria-label="Supplier Financial Summary">
+      <div class="summary-cell"><span>Total Purchases</span><strong>{{ formatAmount(p.totalPurchaseAmount.value) }}</strong></div>
+      <div class="summary-cell"><span>Total Paid</span><strong class="positive">{{ formatAmount(p.totalPaidAmount.value) }}</strong></div>
+      <div class="summary-cell"><span>Outstanding Payable</span><strong class="negative">{{ formatAmount(p.outstandingPayable.value) }}</strong></div>
+      <div class="summary-cell"><span>Overdue Amount</span><strong class="negative">{{ formatAmount(p.overdueAmount.value) }}</strong></div>
+      <div class="summary-cell"><span>Eligible Bills</span><strong>{{ p.totalEligibleBills }}</strong></div>
+      <div class="summary-cell"><span>Unpaid / Partial</span><strong>{{ p.unpaidBillCount }} / {{ p.partiallyPaidBillCount }}</strong></div>
+      <div class="summary-cell"><span>Latest Payment</span><strong>{{ p.latestPaymentDate || 'Not Available' }}</strong></div>
+    </section>
+
+    <nav class="tabs-bar" role="tablist" aria-label="Supplier Profile Tabs">
+      <button type="button" role="tab" [class.active]="activeTab() === 'overview'" (click)="switchTab('overview')">Overview</button>
+      <button type="button" role="tab" [class.active]="activeTab() === 'ledger'" (click)="switchTab('ledger')">Ledger</button>
+      <button type="button" role="tab" [class.active]="activeTab() === 'bills'" (click)="switchTab('bills')">Purchase Bills</button>
+      <button type="button" role="tab" [class.active]="activeTab() === 'payments'" (click)="switchTab('payments')">Payments</button>
+      <button type="button" role="tab" [class.active]="activeTab() === 'details'" (click)="switchTab('details')">Details</button>
+    </nav>
+
+    <!-- TAB 1: OVERVIEW -->
+    @if (activeTab() === 'overview') {
+      <section class="tab-panel">
+        @if ((p.totalPurchaseAmount.value ?? 0) > 0) {
+          <div class="settlement-bar-box">
+            <div class="sb-head">
+              <span>Settlement Progress (Paid vs Outstanding)</span>
+              <strong>{{ paidBarPercent(p) }}% Paid</strong>
+            </div>
+            <div class="sb-track">
+              <div class="sb-fill" [style.width.%]="paidBarPercent(p)"></div>
+            </div>
+          </div>
+        }
+
+        <div class="recent-box">
+          <h2>Recent Financial Transactions</h2>
+          @if (p.recentTransactions.length === 0) {
+            <div class="fsp-empty">No supplier financial transactions found.</div>
+          } @else {
+            <div class="table-wrap">
+              <table class="fsp-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Transaction Type</th>
+                    <th>Reference Number</th>
+                    <th class="num">Amount</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (tx of p.recentTransactions; track tx.referenceNumber + tx.transactionType + $index) {
+                    <tr>
+                      <td>{{ tx.date | date:'dd MMM yyyy' }}</td>
+                      <td>{{ tx.transactionType }}</td>
+                      <td class="strong">{{ tx.referenceNumber }}</td>
+                      <td class="num strong">{{ formatAmount(tx.amount) }}</td>
+                      <td><span class="chip st-neutral">{{ tx.status }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- TAB 2: LEDGER -->
+    @if (activeTab() === 'ledger') {
+      <section class="tab-panel">
+        <div class="ledger-toolbar">
+          <div class="date-filters">
+            <div class="field">
+              <label for="spFrom">From Date</label>
+              <input id="spFrom" type="date" [(ngModel)]="fromDate" class="fsp-input" />
+            </div>
+            <div class="field">
+              <label for="spTo">To Date</label>
+              <input id="spTo" type="date" [(ngModel)]="toDate" class="fsp-input" />
+            </div>
+            <div class="field">
+              <label for="spTxType">Transaction Type</label>
+              <select id="spTxType" [(ngModel)]="transactionType" class="fsp-select">
+                <option value="all">All Transactions</option>
+                <option value="Purchase Bill">Purchase Bill</option>
+                <option value="Supplier Payment">Supplier Payment</option>
+                <option value="Payment Reversal">Payment Reversal</option>
+              </select>
+            </div>
+            <button type="button" class="btn-primary" (click)="applyLedgerFilter()">Apply</button>
+            <button type="button" class="btn-secondary" (click)="resetLedgerFilter()">Reset</button>
+          </div>
+
+          <div class="pdf-actions">
+            <button type="button" class="btn-secondary" [disabled]="exportLoading()" (click)="printStatementPdf()">Print</button>
+            <button type="button" class="btn-secondary" [disabled]="exportLoading()" (click)="downloadStatementPdf()">Download PDF</button>
+            <button type="button" class="btn-primary" [disabled]="exportLoading()" (click)="downloadStatementExcel()">Export Excel</button>
+          </div>
+        </div>
+
+        @if (ledgerError()) {
+          <div class="fsp-state fsp-error" role="alert">{{ ledgerError() }}</div>
+        } @else if (ledgerLoading()) {
+          <div class="fsp-state" role="status"><span class="spinner"></span><span>Loading supplier ledger...</span></div>
+        } @else if (ledger(); as l) {
+          <div class="period-summary">
+            <div class="ps-item"><span>Opening Payable</span><strong>{{ formatAmount(l.openingPayable) }}</strong></div>
+            <div class="ps-item"><span>Total Debits (Paid)</span><strong class="positive">{{ formatAmount(l.totalPeriodDebits) }}</strong></div>
+            <div class="ps-item"><span>Total Credits (Bills)</span><strong>{{ formatAmount(l.totalPeriodCredits) }}</strong></div>
+            <div class="ps-item"><span>Closing Payable</span><strong class="negative">{{ formatAmount(l.closingPayable) }}</strong></div>
+          </div>
+
+          @if (l.isFilteredSubset) {
+            <div class="limitation-box">
+              Showing filtered transaction type ({{ l.transactionTypeFilter }}). Running payable balance reflects the full chronological account sequence.
+            </div>
+          }
+
+          @if (l.items.length === 0) {
+            <div class="fsp-empty">No supplier financial transactions found for the selected period.</div>
+          } @else {
+            <div class="table-wrap">
+              <table class="fsp-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Transaction Type</th>
+                    <th>Reference Number</th>
+                    <th>Description</th>
+                    <th class="num">Debit</th>
+                    <th class="num">Credit</th>
+                    <th class="num">Running Payable Balance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of l.items; track row.referenceNumber + row.transactionType + $index) {
+                    <tr>
+                      <td>{{ row.date | date:'dd MMM yyyy' }}</td>
+                      <td>{{ row.transactionType }}</td>
+                      <td class="strong">{{ row.referenceNumber }}</td>
+                      <td>{{ row.description }}</td>
+                      <td class="num positive">{{ row.debit > 0 ? formatAmount(row.debit) : '—' }}</td>
+                      <td class="num">{{ row.credit > 0 ? formatAmount(row.credit) : '—' }}</td>
+                      <td class="num strong">{{ formatAmount(row.runningPayableBalance) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <footer class="fsp-pagination">
+              <span class="page-info">Page {{ l.page }} of {{ l.totalPages || 1 }} ({{ l.totalCount }} entries)</span>
+              <div class="page-buttons">
+                <button type="button" class="btn-secondary" [disabled]="l.page <= 1" (click)="goToLedgerPage(l.page - 1)">Previous</button>
+                <button type="button" class="btn-secondary" [disabled]="l.page >= l.totalPages" (click)="goToLedgerPage(l.page + 1)">Next</button>
+              </div>
+            </footer>
+          }
+
+          <div class="limitation-box">{{ l.coverageNote }}</div>
+        }
+      </section>
+    }
+
+    <!-- TAB 3: PURCHASE BILLS -->
+    @if (activeTab() === 'bills') {
+      <section class="tab-panel">
+        @if (billsLoading()) {
+          <div class="fsp-state" role="status"><span class="spinner"></span><span>Loading purchase bills...</span></div>
+        } @else if (billsError()) {
+          <div class="fsp-state fsp-error" role="alert">
+            <span>Unable to load supplier purchase bills.</span>
+            <button type="button" class="btn-secondary" (click)="loadBills()">Retry</button>
+          </div>
+        } @else if (bills(); as bRes) {
+          @if (bRes.items.length === 0) {
+            <div class="fsp-empty">No purchase bills found for this supplier.</div>
+          } @else {
+            <div class="table-wrap">
+              <table class="fsp-table">
+                <thead>
+                  <tr>
+                    <th>Bill Number</th>
+                    <th>Supplier Invoice Ref</th>
+                    <th>Bill Date</th>
+                    <th>Due Date</th>
+                    <th class="num">Bill Amount</th>
+                    <th class="num">Paid Amount</th>
+                    <th class="num">Outstanding</th>
+                    <th>Document Status</th>
+                    <th>Payment Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (b of bRes.items; track b.id) {
+                    <tr>
+                      <td class="strong">
+                        <a [routerLink]="['/admin/procurement/supplier-bills', b.id]" class="ref-link">{{ b.internalBillNumber }}</a>
+                      </td>
+                      <td>{{ b.supplierInvoiceNumber }}</td>
+                      <td>{{ b.billDate | date:'dd MMM yyyy' }}</td>
+                      <td>{{ b.dueDate | date:'dd MMM yyyy' }}</td>
+                      <td class="num">{{ formatAmount(b.billAmount) }}</td>
+                      <td class="num positive">{{ formatAmount(b.paidAmount) }}</td>
+                      <td class="num strong" [class.negative]="b.outstandingBalance > 0">{{ formatAmount(b.outstandingBalance) }}</td>
+                      <td><span class="chip" [class.st-bad]="b.documentStatus === 'Overdue'" [class.st-neutral]="b.documentStatus !== 'Overdue'">{{ b.documentStatus }}</span></td>
+                      <td><span class="chip" [class.st-ok]="b.paymentStatus === 'Paid'" [class.st-warn]="b.paymentStatus === 'Partially Paid'">{{ b.paymentStatus }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <footer class="fsp-pagination">
+              <span class="page-info">Page {{ bRes.page }} of {{ bRes.totalPages || 1 }} ({{ bRes.totalCount }} bills)</span>
+              <div class="page-buttons">
+                <button type="button" class="btn-secondary" [disabled]="bRes.page <= 1" (click)="goToBillsPage(bRes.page - 1)">Previous</button>
+                <button type="button" class="btn-secondary" [disabled]="bRes.page >= bRes.totalPages" (click)="goToBillsPage(bRes.page + 1)">Next</button>
+              </div>
+            </footer>
+          }
+        }
+      </section>
+    }
+
+    <!-- TAB 4: PAYMENTS -->
+    @if (activeTab() === 'payments') {
+      <section class="tab-panel">
+        @if (paymentsLoading()) {
+          <div class="fsp-state" role="status"><span class="spinner"></span><span>Loading supplier payments...</span></div>
+        } @else if (paymentsError()) {
+          <div class="fsp-state fsp-error" role="alert">
+            <span>Unable to load supplier payments.</span>
+            <button type="button" class="btn-secondary" (click)="loadPayments()">Retry</button>
+          </div>
+        } @else if (payments(); as pRes) {
+          @if (pRes.items.length === 0) {
+            <div class="fsp-empty">No supplier payments found for this supplier.</div>
+          } @else {
+            <div class="table-wrap">
+              <table class="fsp-table">
+                <thead>
+                  <tr>
+                    <th>Payment Number</th>
+                    <th>Payment Date</th>
+                    <th>Related Bill</th>
+                    <th>Method</th>
+                    <th>Company Paying Account</th>
+                    <th>Transaction Ref</th>
+                    <th class="num">Paid Amount</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (pm of pRes.items; track pm.id) {
+                    <tr>
+                      <td class="strong">
+                        <a [routerLink]="['/admin/procurement/supplier-payments', pm.id]" class="ref-link">{{ pm.paymentNumber }}</a>
+                      </td>
+                      <td>{{ pm.paymentDate | date:'dd MMM yyyy' }}</td>
+                      <td>
+                        <a [routerLink]="['/admin/procurement/supplier-bills', pm.supplierBillId]" class="ref-link">{{ pm.relatedBillReference }}</a>
+                      </td>
+                      <td>{{ pm.paymentMethod }}</td>
+                      <td class="muted">{{ pm.companyPayingAccount }}</td>
+                      <td>{{ pm.transactionReference || '—' }}</td>
+                      <td class="num strong positive">{{ formatAmount(pm.paidAmount) }}</td>
+                      <td><span class="chip" [class.st-ok]="pm.paymentStatus === 'Posted'" [class.st-bad]="pm.paymentStatus === 'Reversed'">{{ pm.paymentStatus }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <footer class="fsp-pagination">
+              <span class="page-info">Page {{ pRes.page }} of {{ pRes.totalPages || 1 }} ({{ pRes.totalCount }} payments)</span>
+              <div class="page-buttons">
+                <button type="button" class="btn-secondary" [disabled]="pRes.page <= 1" (click)="goToPaymentsPage(pRes.page - 1)">Previous</button>
+                <button type="button" class="btn-secondary" [disabled]="pRes.page >= pRes.totalPages" (click)="goToPaymentsPage(pRes.page + 1)">Next</button>
+              </div>
+            </footer>
+          }
+        }
+      </section>
+    }
+
+    <!-- TAB 5: DETAILS -->
+    @if (activeTab() === 'details') {
+      <section class="tab-panel">
+        <div class="details-grid">
+          <div class="info-card">
+            <h2>Basic &amp; Business Information</h2>
+            <dl class="detail-list">
+              <div><dt>Supplier Name</dt><dd>{{ p.supplierName }}</dd></div>
+              <div><dt>Contact Person</dt><dd>{{ p.contactPerson || '—' }}</dd></div>
+              <div><dt>Phone Number</dt><dd>{{ p.phoneNumber || '—' }}</dd></div>
+              <div><dt>Email Address</dt><dd>{{ p.email || '—' }}</dd></div>
+              <div><dt>Address</dt><dd>{{ p.address || '—' }}</dd></div>
+              <div><dt>Services</dt><dd>{{ p.services.length > 0 ? p.services.join(', ') : '—' }}</dd></div>
+              <div><dt>Lead Time (Working Days)</dt><dd>{{ p.leadTimeWorkingDays ?? '—' }}</dd></div>
+              <div><dt>Status</dt><dd>{{ p.supplierStatus }}</dd></div>
+            </dl>
+          </div>
+
+          <div class="info-card">
+            <h2>Supplier Receiving Bank Details</h2>
+            <dl class="detail-list">
+              <div><dt>Bank Name</dt><dd>{{ p.bankName || '—' }}</dd></div>
+              <div><dt>Account Title</dt><dd>{{ p.accountName || '—' }}</dd></div>
+              <div><dt>Account Number / IBAN</dt><dd>{{ p.maskedAccountNumber || '—' }}</dd></div>
+            </dl>
+            <div class="limitation-box" style="margin-top: 0.85rem;">
+              Supplier receiving bank details are for vendor payouts only and do not represent Zero Pixel's company Cash or Bank accounts.
+            </div>
+          </div>
+        </div>
+      </section>
+    }
+  }
+</div>

@@ -65,10 +65,23 @@ public class ProductionJobRepository : Repository<ProductionJob>, IProductionJob
         var code = productionType.Equals("OUTSOURCED", StringComparison.OrdinalIgnoreCase) ? "OS" : "IH";
         var prefix = $"JOB-{code}-{year}-";
 
-        var countThisYear = await _dbSet
-            .CountAsync(j => j.JobNumber.StartsWith(prefix));
+        var existingNumbers = await _dbSet
+            .AsNoTracking()
+            .Where(j => j.JobNumber.StartsWith(prefix))
+            .Select(j => j.JobNumber)
+            .ToListAsync();
 
-        return $"{prefix}{(countThisYear + 1):D4}";
+        int maxSeq = 0;
+        foreach (var num in existingNumbers)
+        {
+            var suffix = num.Substring(prefix.Length);
+            if (int.TryParse(suffix, out int seq) && seq > maxSeq)
+            {
+                maxSeq = seq;
+            }
+        }
+
+        return $"{prefix}{(maxSeq + 1):D4}";
     }
 }
 

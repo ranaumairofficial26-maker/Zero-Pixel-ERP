@@ -1,0 +1,88 @@
+<div class="aging-page">
+  <div class="page-header">
+    <div>
+      <button type="button" class="back-link" (click)="backToBills()">← Back to Purchase Bills</button>
+      <h1 class="page-title">Purchase Bills Aging Report</h1>
+      <p class="page-subtitle">Accounts payable aging breakdown across active unpaid & partially paid bills.</p>
+    </div>
+    <button type="button" class="btn btn-outline" (click)="loadAging()">Refresh</button>
+  </div>
+
+  <div *ngIf="error()" class="alert alert-error">{{ error() }}</div>
+  <div *ngIf="loading()" class="loading-box">Loading aging report...</div>
+
+  <ng-container *ngIf="!loading() && report() as r">
+    <div class="buckets-grid">
+      <div class="bucket-card">
+        <span class="bucket-label">Current (Not Overdue)</span>
+        <strong class="bucket-value">{{ formatCurrency(r.totalNotYetDue) }}</strong>
+      </div>
+      <div class="bucket-card">
+        <span class="bucket-label">1 – 30 Days Overdue</span>
+        <strong class="bucket-value text-warning">{{ formatCurrency(r.total1To30Days) }}</strong>
+      </div>
+      <div class="bucket-card">
+        <span class="bucket-label">31 – 60 Days Overdue</span>
+        <strong class="bucket-value text-warning">{{ formatCurrency(r.total31To60Days) }}</strong>
+      </div>
+      <div class="bucket-card">
+        <span class="bucket-label">61 – 90 Days Overdue</span>
+        <strong class="bucket-value text-danger">{{ formatCurrency(r.total61To90Days) }}</strong>
+      </div>
+      <div class="bucket-card">
+        <span class="bucket-label">90+ Days Overdue</span>
+        <strong class="bucket-value text-danger">{{ formatCurrency(r.totalOver90Days) }}</strong>
+      </div>
+      <div class="bucket-card bucket-total">
+        <span class="bucket-label">Total Payable</span>
+        <strong class="bucket-value text-primary">{{ formatCurrency(r.totalOutstanding) }}</strong>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <table class="finance-table">
+        <thead>
+          <tr>
+            <th>Bill #</th>
+            <th>Supplier Inv #</th>
+            <th>Supplier</th>
+            <th>Bill Date</th>
+            <th>Due Date</th>
+            <th class="text-right">Days Overdue</th>
+            <th>Aging Bucket</th>
+            <th class="text-right">Total</th>
+            <th class="text-right">Paid</th>
+            <th class="text-right">Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="r.items.length === 0">
+            <td colspan="10" class="empty-row">No open payables found.</td>
+          </tr>
+          <tr *ngFor="let item of r.items">
+            <td class="mono fw-600">
+              <a [routerLink]="['/admin/finance-department/purchases/bills', item.billId]" class="link-primary">
+                {{ item.internalBillNumber }}
+              </a>
+            </td>
+            <td class="mono">{{ item.supplierInvoiceNumber }}</td>
+            <td>
+              <a [routerLink]="['/admin/finance-department/purchases/suppliers', item.supplierId]" class="link-dark">
+                {{ item.supplierName }}
+              </a>
+            </td>
+            <td>{{ item.billDate | date:'dd MMM yyyy' }}</td>
+            <td>{{ item.dueDate | date:'dd MMM yyyy' }}</td>
+            <td class="text-right tabular" [class.text-danger]="item.daysOverdue > 0">
+              {{ item.daysOverdue > 0 ? item.daysOverdue + ' d' : '—' }}
+            </td>
+            <td><span class="bucket-badge">{{ item.agingCategory }}</span></td>
+            <td class="text-right tabular">{{ formatCurrency(item.totalAmount) }}</td>
+            <td class="text-right tabular text-success">{{ formatCurrency(item.paidAmount) }}</td>
+            <td class="text-right tabular fw-600">{{ formatCurrency(item.balance) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+</div>

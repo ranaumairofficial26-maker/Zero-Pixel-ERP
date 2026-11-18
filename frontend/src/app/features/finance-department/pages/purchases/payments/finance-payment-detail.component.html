@@ -1,0 +1,155 @@
+<div class="detail-page">
+  <div class="page-header no-print">
+    <div>
+      <button type="button" class="back-link" (click)="backToList()">← Back to Payments</button>
+      <h1 class="page-title" *ngIf="payment() as p">{{ p.paymentNumber }}</h1>
+      <p class="page-subtitle" *ngIf="payment() as p">
+        Payment Voucher · {{ p.paymentMethod }} · Status:
+        <strong [class.text-danger]="p.status === 'Reversed'" [class.text-success]="p.status !== 'Reversed'">
+          {{ p.status }}
+        </strong>
+      </p>
+    </div>
+
+    <div class="header-actions" *ngIf="payment() as p">
+      <button type="button" class="btn btn-outline" (click)="printVoucher()">Print Voucher</button>
+      <button type="button" class="btn btn-outline" (click)="downloadVoucherPdf()">Download PDF</button>
+      <button
+        type="button"
+        class="btn btn-danger"
+        *ngIf="p.status !== 'Reversed'"
+        (click)="openReverseModal()">
+        Reverse Payment
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="error()" class="alert alert-error no-print">{{ error() }}</div>
+  <div *ngIf="actionMessage()" class="alert alert-success no-print">{{ actionMessage() }}</div>
+  <div *ngIf="loading()" class="loading-box">Loading payment voucher details...</div>
+
+  <ng-container *ngIf="!loading() && payment() as p">
+    <!-- Reversal Banner -->
+    <div *ngIf="p.status === 'Reversed'" class="reversal-banner">
+      <strong>REVERSED PAYMENT TRANSACTION</strong> — Reversed on
+      {{ p.reversedAt | date:'dd MMM yyyy HH:mm' }} by {{ p.reversedBy || 'Admin' }}.
+      Reason: <em>{{ p.reversalReason }}</em>
+    </div>
+
+    <!-- Top Info Cards -->
+    <div class="info-grid">
+      <div class="card">
+        <div class="card-title">Payment Information</div>
+        <div class="meta-row"><span>Payment Number:</span> <strong class="mono">{{ p.paymentNumber }}</strong></div>
+        <div class="meta-row"><span>Payment Date:</span> {{ p.paymentDate | date:'dd MMM yyyy' }}</div>
+        <div class="meta-row"><span>Payment Amount:</span> <strong>{{ formatCurrency(p.amount) }}</strong></div>
+        <div class="meta-row"><span>Amount in Words:</span> <em>{{ p.amountInWords }}</em></div>
+        <div class="meta-row"><span>Payment Method:</span> {{ p.paymentMethod }}</div>
+        <div class="meta-row"><span>Status:</span> <strong>{{ p.status }}</strong></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Supplier Information</div>
+        <div class="supplier-name">
+          <a [routerLink]="['/admin/finance-department/purchases/suppliers', p.supplierId]">
+            {{ p.supplierName }} (ID #{{ p.supplierId }})
+          </a>
+        </div>
+        <div class="meta-row" *ngIf="p.supplierContactPerson"><span>Contact:</span> {{ p.supplierContactPerson }}</div>
+        <div class="meta-row" *ngIf="p.supplierPhone"><span>Phone:</span> {{ p.supplierPhone }}</div>
+        <div class="meta-row" *ngIf="p.supplierEmail"><span>Email:</span> {{ p.supplierEmail }}</div>
+        <div class="meta-row"><span>Supplier Status:</span> {{ p.supplierStatus }}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Account & Reference Information</div>
+        <div class="meta-row"><span>Company Paying Account:</span> {{ p.paymentAccountReference || 'Not Specified' }}</div>
+        <div class="meta-row"><span>Transaction / Cheque Ref:</span> {{ p.transactionReference || '—' }}</div>
+        <div class="meta-row"><span>GL Account Mapping:</span> {{ p.companyAccountMappingStatus }}</div>
+        <div class="meta-row" *ngIf="p.notes"><span>Remarks:</span> {{ p.notes }}</div>
+      </div>
+    </div>
+
+    <!-- Related Purchase Bill Allocation -->
+    <div class="card table-section">
+      <div class="section-header">Related Purchase Bill & Settlement Allocation</div>
+      <table class="finance-table">
+        <thead>
+          <tr>
+            <th>Bill Number</th>
+            <th>Supplier Inv #</th>
+            <th>PO #</th>
+            <th class="text-right">Original Bill Amount</th>
+            <th class="text-right">Prior Valid Settlements</th>
+            <th class="text-right">This Payment Allocation</th>
+            <th class="text-right">Balance After This Payment</th>
+            <th class="text-right">Current Live Bill Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="mono fw-600">
+              <a [routerLink]="['/admin/finance-department/purchases/bills', p.supplierBillId]" class="link-primary">
+                {{ p.internalBillNumber }}
+              </a>
+            </td>
+            <td class="mono">{{ p.supplierInvoiceNumber }}</td>
+            <td>{{ p.purchaseOrderNumber || 'Direct' }}</td>
+            <td class="text-right tabular">{{ formatCurrency(p.originalBillAmount) }}</td>
+            <td class="text-right tabular">{{ formatCurrency(p.priorSettledAmount) }}</td>
+            <td class="text-right tabular fw-600" [class.text-danger]="p.status === 'Reversed'" [class.text-success]="p.status !== 'Reversed'">
+              {{ formatCurrency(p.allocatedPaymentAmount) }}
+            </td>
+            <td class="text-right tabular fw-600">{{ formatCurrency(p.remainingBalanceAfterPayment) }}</td>
+            <td class="text-right tabular fw-600">{{ formatCurrency(p.currentLiveBillBalance) }} ({{ p.currentBillStatus }})</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Audit & Supporting Documents -->
+    <div class="info-grid-2">
+      <div class="card">
+        <div class="card-title">Supporting Documents & Accounting Boundary</div>
+        <div class="meta-row"><span>Supporting Documents:</span> {{ p.attachmentsStatus }}</div>
+        <div class="meta-row"><span>Accounting Journal:</span> {{ p.accountingStatus }}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Audit & Cryptographic Integrity</div>
+        <div class="meta-row"><span>Created By:</span> {{ p.createdBy || 'Admin' }}</div>
+        <div class="meta-row"><span>Created Date:</span> {{ p.createdAt | date:'dd MMM yyyy HH:mm' }}</div>
+        <div class="meta-row">
+          <span>Record Integrity Hash:</span>
+          <strong [class.text-success]="p.isIntegrityVerified" [class.text-danger]="!p.isIntegrityVerified">
+            {{ p.isIntegrityVerified ? 'Verified (SHA-256 Match)' : 'Unverified' }}
+          </strong>
+        </div>
+        <div class="meta-row" *ngIf="p.status === 'Reversed'">
+          <span>Reversal Audit:</span> {{ p.reversedBy || 'Admin' }} on {{ p.reversedAt | date:'dd MMM yyyy HH:mm' }} — "{{ p.reversalReason }}"
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- Reversal Modal -->
+  <div class="modal-backdrop no-print" *ngIf="showReverseModal() && payment() as p">
+    <div class="modal-card">
+      <h3 class="modal-title">Reverse Payment {{ p.paymentNumber }}</h3>
+      <p class="modal-desc">
+        This will reverse <strong>{{ formatCurrency(p.amount) }}</strong> and restore the payable balance on bill
+        <strong>{{ p.internalBillNumber }}</strong>. The original payment record will remain preserved.
+      </p>
+      <div class="form-group">
+        <label>Reversal Reason *</label>
+        <textarea rows="3" [(ngModel)]="reversalReason" maxlength="500" placeholder="Enter reversal reason..."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" [disabled]="reversing()" (click)="closeReverseModal()">Cancel</button>
+        <button type="button" class="btn btn-danger" [disabled]="reversing() || !reversalReason.trim()" (click)="confirmReverse()">
+          {{ reversing() ? 'Reversing...' : 'Confirm Reversal' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -40,10 +40,23 @@ public class PrintingOrderRepository : Repository<PrintingOrder>, IPrintingOrder
         var year = DateTime.UtcNow.Year;
         var prefix = $"PO-{year}-";
 
-        var countThisYear = await _dbSet
-            .CountAsync(o => o.OrderNumber.StartsWith(prefix));
+        var existingNumbers = await _dbSet
+            .AsNoTracking()
+            .Where(o => o.OrderNumber.StartsWith(prefix))
+            .Select(o => o.OrderNumber)
+            .ToListAsync();
 
-        return $"{prefix}{(countThisYear + 1):D4}";
+        int maxSeq = 0;
+        foreach (var num in existingNumbers)
+        {
+            var suffix = num.Substring(prefix.Length);
+            if (int.TryParse(suffix, out int seq) && seq > maxSeq)
+            {
+                maxSeq = seq;
+            }
+        }
+
+        return $"{prefix}{(maxSeq + 1):D4}";
     }
 }
 

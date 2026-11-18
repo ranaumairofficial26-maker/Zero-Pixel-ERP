@@ -3,7 +3,7 @@ param(
     [string]$Environment = "Development"
 )
 
-$binDir = "D:\Zerp pixels crm\backend\ZerpPixelsCRM.Api\bin\Debug\net8.0"
+$binDir = Join-Path $PSScriptRoot "ZerpPixelsCRM.Api\bin\Debug\net8.0"
 Set-Location -Path $binDir
 
 $env:ASPNETCORE_URLS = $Urls

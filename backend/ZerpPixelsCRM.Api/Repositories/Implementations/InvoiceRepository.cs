@@ -132,23 +132,23 @@ public class InvoiceRepository : IInvoiceRepository
         var now = DateTime.UtcNow;
         var prefix = $"INV-{now:yyyyMM}-";
 
-        var latest = await _context.Invoices
+        var existingNumbers = await _context.Invoices
+            .AsNoTracking()
             .Where(i => i.InvoiceNumber.StartsWith(prefix))
-            .OrderByDescending(i => i.InvoiceNumber)
             .Select(i => i.InvoiceNumber)
-            .FirstOrDefaultAsync();
+            .ToListAsync();
 
-        int nextSeq = 1;
-        if (!string.IsNullOrWhiteSpace(latest))
+        int maxSeq = 0;
+        foreach (var num in existingNumbers)
         {
-            var suffix = latest.Substring(prefix.Length);
-            if (int.TryParse(suffix, out int parsedSeq))
+            var suffix = num.Substring(prefix.Length);
+            if (int.TryParse(suffix, out int parsedSeq) && parsedSeq > maxSeq)
             {
-                nextSeq = parsedSeq + 1;
+                maxSeq = parsedSeq;
             }
         }
 
-        return $"{prefix}{nextSeq:D4}";
+        return $"{prefix}{(maxSeq + 1):D4}";
     }
 
     public async Task<Invoice> AddAsync(Invoice invoice)
@@ -189,14 +189,28 @@ public class InvoiceRepository : IInvoiceRepository
         return invoice;
     }
 
-    public async Task<bool> DeleteAsync(long id)
+    public async Task<bool> DeleteAsync(long id, string? deletedBy = null)
     {
-        var invoice = await _context.Invoices.FindAsync(id);
+        var invoice = await _context.Invoices
+            .Include(i => i.Items)
+            .FirstOrDefaultAsync(i => i.Id == id);
         if (invoice == null) return false;
 
-        _context.Invoices.Remove(invoice);
-        await _context.SaveChangesAsync();
-        return true;
+        await using var tx = await _context.Database.BeginTransactionAsync();
+        try
+        {
+            // Keep a backup copy so the invoice can be restored or permanently removed later.
+            _context.DeletedInvoices.Add(InvoiceSnapshot.FromInvoice(invoice, deletedBy));
+            _context.Invoices.Remove(invoice);
+            await _context.SaveChangesAsync();
+            await tx.CommitAsync();
+            return true;
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
     }
 }
 
