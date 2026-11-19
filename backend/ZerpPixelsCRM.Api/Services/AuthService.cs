@@ -17,17 +17,23 @@ public class AuthService : IAuthService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthService> _logger;
+    private readonly IHostEnvironment? _env;
 
     private static readonly ConcurrentDictionary<long, (int FailedCount, DateTime WindowStart, DateTime? LockedUntil)> _passwordAttemptTracker = new();
     private const int MaxFailedPasswordAttempts = 5;
     private static readonly TimeSpan AttemptWindow = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
-    public AuthService(IUnitOfWork unitOfWork, IConfiguration configuration, ILogger<AuthService> logger)
+    public AuthService(
+        IUnitOfWork unitOfWork,
+        IConfiguration configuration,
+        ILogger<AuthService> logger,
+        IHostEnvironment? env = null)
     {
         _unitOfWork = unitOfWork;
         _configuration = configuration;
         _logger = logger;
+        _env = env;
     }
 
     public async Task<AuthResponse?> LoginAsync(LoginRequest request)
@@ -95,6 +101,12 @@ public class AuthService : IAuthService
         var anyAdmin = await _unitOfWork.AdminUsers.AnyAsync();
         if (!anyAdmin)
         {
+            if (_env != null && !_env.IsDevelopment())
+            {
+                throw new InvalidOperationException(
+                    "No admin user exists in the database. In non-development environments, AdminSeed__Email and AdminSeed__Password environment variables must be configured to create the initial admin account.");
+            }
+
             var defaultEmail = string.IsNullOrWhiteSpace(configuredEmail) ? "admin@zeropixel.com" : configuredEmail;
             var defaultPassword = string.IsNullOrWhiteSpace(configuredPassword) ? "Admin@123456" : configuredPassword;
             var defaultAdmin = new AdminUser
@@ -110,7 +122,7 @@ public class AuthService : IAuthService
             await _unitOfWork.AdminUsers.AddAsync(defaultAdmin);
             await _unitOfWork.CompleteAsync();
 
-            _logger.LogInformation("Seeded default Admin user: {Email}", defaultEmail);
+            _logger.LogInformation("Seeded default development Admin user: {Email}", defaultEmail);
         }
     }
 

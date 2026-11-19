@@ -1,0 +1,39 @@
+# Render Blueprint for Zero Pixel ERP (.NET 8 Backend + PostgreSQL Staging/Testing)
+services:
+  - type: web
+    name: zeropixel-erp-api
+    runtime: docker
+    plan: free
+    dockerfilePath: backend/Dockerfile
+    dockerContext: backend
+    autoDeploy: true
+    healthCheckPath: /health/ready
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: PORT
+        value: "10000"
+      - key: ConnectionStrings__DefaultConnection
+        fromDatabase:
+          name: zeropixel-erp-db
+          property: connectionString
+      - key: Jwt__Key
+        generateValue: true
+      - key: Jwt__Issuer
+        value: ZeroPixelApi
+      - key: Jwt__Audience
+        value: ZeroPixelAdmin
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://zero-pixel-erp-nu.vercel.app,https://zero-pixel-erp.vercel.app
+      - key: AdminSeed__Email
+        sync: false
+      - key: AdminSeed__Password
+        sync: false
+      - key: AdminSeed__FullName
+        value: Naveed Ahmad
+
+databases:
+  - name: zeropixel-erp-db
+    plan: free
+    databaseName: zeropixel_erp_db
+    user: zeropixel_admin

@@ -31,9 +31,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy published application
 COPY --from=build /app/publish .
 
-# Environment & Ports (PORT is provided dynamically by Render, with 5282 fallback in Program.cs)
+# Environment & Ports (PORT is provided dynamically by Render, with 10000 fallback in Program.cs)
 ENV ASPNETCORE_ENVIRONMENT=Production
-EXPOSE 5282
+EXPOSE 10000
 
 ENTRYPOINT ["dotnet", "ZerpPixelsCRM.Api.dll"]
 
