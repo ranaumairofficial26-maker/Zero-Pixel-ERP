@@ -195,7 +195,10 @@ public class FinanceReceiptsController : ControllerBase
     {
         try
         {
-            var deleted = await _receiptService.DeleteReversedReceiptAsync(id, ct);
+            var deletedBy = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value
+                ?? User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
+                ?? "Admin";
+            var deleted = await _receiptService.DeleteReversedReceiptAsync(id, deletedBy, ct);
             if (!deleted)
             {
                 return NotFound(new ProblemDetails

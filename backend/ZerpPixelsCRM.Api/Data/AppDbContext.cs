@@ -36,6 +36,7 @@ public class AppDbContext : DbContext
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceItem> InvoiceItems => Set<InvoiceItem>();
     public DbSet<DeletedInvoice> DeletedInvoices => Set<DeletedInvoice>();
+    public DbSet<DeletedReceipt> DeletedReceipts => Set<DeletedReceipt>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<SupplierServiceItem> SupplierServices => Set<SupplierServiceItem>();
     public DbSet<SupplierQuote> SupplierQuotes => Set<SupplierQuote>();

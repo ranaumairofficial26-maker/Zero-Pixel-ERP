@@ -32,5 +32,5 @@ public interface ICustomerReceiptRepository
     Task<CustomerReceipt?> ReverseReceiptAtomicAsync(long id, string reason, string? reversedBy, CancellationToken ct = default);
 
     /// <summary>Permanently deletes a Reversed receipt with its allocations and reversal record. Returns false if not found.</summary>
-    Task<bool> DeleteReversedReceiptAsync(long id, CancellationToken ct = default);
+    Task<bool> DeleteReversedReceiptAsync(long id, string? deletedBy = null, CancellationToken ct = default);
 }
