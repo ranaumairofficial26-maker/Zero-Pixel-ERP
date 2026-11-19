@@ -13,7 +13,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const isTrustedApiRequest =
     req.url.startsWith(environment.apiUrl) ||
     req.url.startsWith('http://localhost:5282/api') ||
-    req.url.startsWith('https://zero-pixel-erp.onrender.com/api') ||
+    req.url.startsWith('https://zeropixel-erp-1.onrender.com/api') ||
     req.url.startsWith('/api');
 
   let clonedReq = req;

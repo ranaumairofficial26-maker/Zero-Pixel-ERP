@@ -3,6 +3,6 @@ const isLocal = typeof window !== 'undefined' &&
 
 export const environment = {
   production: true,
-  apiUrl: isLocal ? 'http://localhost:5282/api' : 'https://zero-pixel-erp.onrender.com/api'
+  apiUrl: isLocal ? 'http://localhost:5282/api' : 'https://zeropixel-erp-1.onrender.com/api'
 };
 

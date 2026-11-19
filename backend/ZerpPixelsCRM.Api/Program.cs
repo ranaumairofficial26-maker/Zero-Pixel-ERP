@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -154,11 +154,20 @@ var configuredCorsOrigins = !string.IsNullOrWhiteSpace(corsOriginsFromEnv)
     ? corsOriginsFromEnv.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
     : builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
 
-var allowedOrigins = (configuredCorsOrigins ?? Array.Empty<string>())
+var allowedOriginsList = (configuredCorsOrigins ?? Array.Empty<string>())
     .Where(origin => !string.IsNullOrWhiteSpace(origin))
     .Select(origin => origin.Trim().TrimEnd('/'))
     .Where(origin => !builder.Environment.IsProduction() ||
-                     !origin.Contains("://localhost", StringComparison.OrdinalIgnoreCase))
+                     (origin != "*" && !origin.Contains("://localhost", StringComparison.OrdinalIgnoreCase)))
+    .ToList();
+
+if (builder.Environment.IsProduction() &&
+    !allowedOriginsList.Contains("https://zero-pixel-erp-nu.vercel.app", StringComparer.OrdinalIgnoreCase))
+{
+    allowedOriginsList.Add("https://zero-pixel-erp-nu.vercel.app");
+}
+
+var allowedOrigins = allowedOriginsList
     .Distinct(StringComparer.OrdinalIgnoreCase)
     .ToArray();
 
@@ -173,14 +182,8 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
-              .AllowAnyMethod();
-    });
-
-    options.AddPolicy("AllowAngularFrontend", policy =>
-    {
-        policy.WithOrigins(allowedOrigins)
-              .AllowAnyHeader()
-              .AllowAnyMethod();
+              .AllowAnyMethod()
+              .WithExposedHeaders("Content-Disposition");
     });
 });
 
