@@ -6,6 +6,7 @@ import {
   ActivityNotification,
   ActivityActionType
 } from '../../core/services/activity-notification.service';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-activity-notifications',
@@ -126,6 +127,35 @@ import {
               <span class="meta-sep">•</span>
               <span class="meta-clock">🕒 {{ formatFullTime(item.timestamp) }}</span>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Styled Clear Confirmation Modal -->
+      <div class="clear-modal-backdrop" *ngIf="showClearModal()" (click)="closeClearModal()">
+        <div class="clear-modal-card" (click)="$event.stopPropagation()">
+          <div class="clear-modal-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+            </svg>
+          </div>
+          <h3 class="clear-modal-title">Clear All Notifications?</h3>
+          <p class="clear-modal-desc">
+            You are about to remove <strong>{{ allNotifications().length }}</strong> activity
+            {{ allNotifications().length === 1 ? 'notification' : 'notifications' }} from this log.
+            This action cannot be undone.
+          </p>
+          <div class="clear-modal-actions">
+            <button type="button" class="btn-modal-cancel" (click)="closeClearModal()">
+              Cancel
+            </button>
+            <button type="button" class="btn-modal-confirm" (click)="confirmClearAll()">
+              Yes, Clear All
+            </button>
           </div>
         </div>
       </div>
@@ -401,10 +431,118 @@ import {
         color: #94a3b8;
       }
     }
+
+    /* Styled Clear Confirmation Modal */
+    .clear-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1050;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      animation: fadeInBackdrop 0.16s ease-out;
+    }
+
+    .clear-modal-card {
+      width: 100%;
+      max-width: 410px;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 1.75rem 1.5rem 1.4rem;
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22);
+      border: 1px solid #e2e8f0;
+      text-align: center;
+      animation: popInModal 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .clear-modal-icon {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 1rem;
+      border-radius: 14px;
+      background: #fff1f2;
+      color: #e11d48;
+      border: 1.5px solid #fecdd3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .clear-modal-title {
+      margin: 0 0 0.45rem;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .clear-modal-desc {
+      margin: 0 0 1.4rem;
+      font-size: 0.875rem;
+      line-height: 1.55;
+      color: #475569;
+
+      strong {
+        color: #0f172a;
+      }
+    }
+
+    .clear-modal-actions {
+      display: flex;
+      gap: 0.65rem;
+      justify-content: center;
+    }
+
+    .btn-modal-cancel,
+    .btn-modal-confirm {
+      flex: 1;
+      padding: 0.65rem 1rem;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-modal-cancel {
+      background: #f8fafc;
+      color: #334155;
+      border: 1.5px solid #cbd5e1;
+
+      &:hover {
+        background: #f1f5f9;
+        border-color: #94a3b8;
+      }
+    }
+
+    .btn-modal-confirm {
+      background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+      color: #ffffff;
+      border: none;
+      box-shadow: 0 4px 12px rgba(225, 29, 72, 0.28);
+
+      &:hover {
+        filter: brightness(1.05);
+        transform: translateY(-1px);
+      }
+    }
+
+    @keyframes fadeInBackdrop {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes popInModal {
+      from { opacity: 0; transform: scale(0.94) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
   `]
 })
 export class ActivityNotificationsComponent {
   private activityService = inject(ActivityNotificationService);
+  private toast = inject(ToastService);
 
   allNotifications = this.activityService.notifications;
   unreadCount = this.activityService.unreadCount;
@@ -412,6 +550,7 @@ export class ActivityNotificationsComponent {
   searchTerm = signal<string>('');
   selectedModule = signal<string>('ALL');
   selectedAction = signal<string>('ALL');
+  showClearModal = signal<boolean>(false);
 
   availableModules = computed(() => {
     const set = new Set<string>();
@@ -451,9 +590,17 @@ export class ActivityNotificationsComponent {
   }
 
   clearAll(): void {
-    if (window.confirm('Clear all activity notifications from this browser log?')) {
-      this.activityService.clearAll();
-    }
+    this.showClearModal.set(true);
+  }
+
+  closeClearModal(): void {
+    this.showClearModal.set(false);
+  }
+
+  confirmClearAll(): void {
+    this.activityService.clearAll();
+    this.showClearModal.set(false);
+    this.toast.success('Activity notifications log cleared.');
   }
 
   getActionIcon(action: ActivityActionType): string {
