@@ -2,6 +2,7 @@ import { Component, EventEmitter, Input, Output, inject, signal, OnInit } from '
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs';
+import { ActivityNotificationService } from '../../core/services/activity-notification.service';
 
 @Component({
   selector: 'app-sidebar',
@@ -15,6 +16,9 @@ import { filter } from 'rxjs';
 })
 export class SidebarComponent implements OnInit {
   private router = inject(Router);
+  private activityService = inject(ActivityNotificationService);
+
+  unreadNotificationsCount = this.activityService.unreadCount;
 
   @Input() isOpen: boolean = false;
   @Output() closeRequested = new EventEmitter<void>();

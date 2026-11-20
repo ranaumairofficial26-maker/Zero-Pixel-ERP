@@ -1,13 +1,15 @@
-import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
+import { HttpInterceptorFn, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, retry, throwError, timer } from 'rxjs';
+import { catchError, retry, tap, throwError, timer } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
+import { ActivityNotificationService } from '../services/activity-notification.service';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const router = inject(Router);
+  const activityService = inject(ActivityNotificationService);
   const token = authService.getToken();
 
   const normalizedUrl = req.url.toLowerCase();
@@ -32,6 +34,17 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const isSafeReadRequest = req.method === 'GET' || req.method === 'HEAD';
 
   return next(clonedReq).pipe(
+    tap(event => {
+      if (event instanceof HttpResponse && !isSafeReadRequest && isTrustedApiRequest) {
+        activityService.recordFromHttp(
+          req.method,
+          req.url,
+          req.body,
+          event.body,
+          authService.currentUser()
+        );
+      }
+    }),
     retry({
       count: isSafeReadRequest ? 2 : 0,
       delay: (error: HttpErrorResponse, retryCount: number) => {

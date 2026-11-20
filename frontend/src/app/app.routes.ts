@@ -175,12 +175,20 @@ export const routes: Routes = [
         loadChildren: () => import('./features/finance-department/finance-department.routes').then(m => m.FINANCE_DEPARTMENT_ROUTES)
       },
       {
+        path: 'notifications',
+        loadComponent: () => import('./features/notifications/activity-notifications.component').then(m => m.ActivityNotificationsComponent)
+      },
+      {
         path: 'settings',
         loadComponent: () => import('./features/settings/admin-settings.component').then(m => m.AdminSettingsComponent)
       }
     ]
   },
   // Top-level aliases for direct navigation or refresh
+  {
+    path: 'notifications',
+    redirectTo: 'admin/notifications'
+  },
   {
     path: 'settings',
     redirectTo: 'admin/settings'
