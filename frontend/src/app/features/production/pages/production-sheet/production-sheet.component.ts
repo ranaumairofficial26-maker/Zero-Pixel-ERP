@@ -615,9 +615,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   <tr>
                     <th>Production Stage</th>
                     <th>Selected Spec</th>
-                    <th style="width: 165px; text-align: right;">Estimated Cost (PKR)</th>
-                    <th style="width: 240px;">Assigned Supplier</th>
-                    <th style="width: 155px; text-align: right;">Supplier Bill</th>
+                    <th style="width: 185px; text-align: right;">Estimated Cost (PKR)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -635,36 +633,42 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                         (ngModelChange)="onManualCostChange(row)"
                       />
                     </td>
-                    <td>
-                      <select
-                        class="cost-sup-select"
-                        [(ngModel)]="row.supplierId"
-                        [ngModelOptions]="{ standalone: true }"
-                        (ngModelChange)="persistCostAssignments()"
-                      >
-                        <option [ngValue]="null">In-House / No Supplier</option>
-                        <option *ngFor="let sup of activeSuppliers" [ngValue]="sup.id">
-                          {{ sup.supplierName }}
-                        </option>
-                      </select>
-                    </td>
-                    <td style="text-align: right;">
-                      <button
-                        type="button"
-                        class="btn-create-stage-bill"
-                        (click)="createSupplierBillForStage(row)"
-                        [disabled]="row.cost <= 0"
-                        title="Open Create Supplier Bill pre-filled with this job sheet stage"
-                      >
-                        Create Bill →
-                      </button>
-                    </td>
                   </tr>
                 </tbody>
               </table>
             </div>
 
-            <div class="internal-cost-summary">
+            <!-- Single Supplier Assignment & Create Bill Bar for the Whole Job -->
+            <div class="job-supplier-bar">
+              <div class="job-supplier-field">
+                <label for="jobAssignedSupplier" class="field-label" style="margin-bottom: 0.3rem; display: block;">
+                  Assigned Supplier (Kis Supplier ke paas kaam karna hai)
+                </label>
+                <select
+                  id="jobAssignedSupplier"
+                  class="cost-sup-select"
+                  [(ngModel)]="selectedJobSupplierId"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="persistCostAssignments()"
+                >
+                  <option [ngValue]="null">In-House / No Supplier</option>
+                  <option *ngFor="let sup of activeSuppliers" [ngValue]="sup.id">
+                    {{ sup.supplierName }}
+                  </option>
+                </select>
+              </div>
+              <button
+                type="button"
+                class="btn-create-stage-bill btn-create-job-bill"
+                (click)="createSupplierBillForJob()"
+                [disabled]="totalEstimatedJobCost <= 0"
+                title="Open Create Supplier Bill pre-filled with this Job Sheet & selected Supplier"
+              >
+                Create Supplier Bill →
+              </button>
+            </div>
+
+            <div class="internal-cost-summary" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
               <div class="ics-item">
                 <span>Total Estimated Job Cost</span>
                 <strong>Rs. {{ totalEstimatedJobCost | number:'1.2-2' }}</strong>
@@ -672,10 +676,6 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
               <div class="ics-item">
                 <span>Per Piece Cost</span>
                 <strong>Rs. {{ perPieceEstimatedCost | number:'1.2-2' }}</strong>
-              </div>
-              <div class="ics-item">
-                <span>Assigned to Suppliers</span>
-                <strong style="color: #0369a1;">Rs. {{ totalSupplierAssignedCost | number:'1.2-2' }}</strong>
               </div>
             </div>
           </section>
@@ -2004,6 +2004,29 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       margin-top: 1rem;
     }
 
+    .job-supplier-bar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-top: 1rem;
+      padding: 0.9rem 1rem;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+    }
+
+    .job-supplier-field {
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .btn-create-job-bill {
+      padding: 0.55rem 1.25rem;
+      font-size: 0.86rem;
+    }
+
     .ics-item {
       background: #ffffff;
       border: 1px solid #e2e8f0;
@@ -2241,6 +2264,7 @@ export class ProductionSheetComponent implements OnInit {
   selectedPaperSizeOption: string = '';
   selectedPaperTypeOption: string = '';
   selectedMachineOption: string = '';
+  selectedJobSupplierId: number | null = null;
 
   costStages: JobCostStageRow[] = [
     { key: 'paper', label: 'Paper / Stock', detail: 'Not selected', cost: 0, manualOverride: false, supplierId: null },
@@ -2621,7 +2645,7 @@ export class ProductionSheetComponent implements OnInit {
         key: r.key,
         cost: r.cost,
         manualOverride: r.manualOverride,
-        supplierId: r.supplierId
+        supplierId: this.selectedJobSupplierId
       }));
       localStorage.setItem(key, JSON.stringify(payload));
     } catch {
@@ -2640,10 +2664,11 @@ export class ProductionSheetComponent implements OnInit {
       const raw = localStorage.getItem(key);
       if (raw) {
         const saved = JSON.parse(raw) as Array<{ key: string; cost: number; manualOverride: boolean; supplierId: number | null }>;
+        this.selectedJobSupplierId = saved.find(item => item.supplierId != null)?.supplierId ?? null;
         for (const item of saved) {
           const row = this.costStages.find(r => r.key === item.key);
           if (row) {
-            row.supplierId = item.supplierId ?? null;
+            row.supplierId = this.selectedJobSupplierId;
             row.manualOverride = !!item.manualOverride;
             if (row.manualOverride) {
               row.cost = Math.max(0, Number(item.cost) || 0);
@@ -2658,6 +2683,7 @@ export class ProductionSheetComponent implements OnInit {
   }
 
   private resetCostStageOverrides(): void {
+    this.selectedJobSupplierId = null;
     for (const row of this.costStages) {
       row.manualOverride = false;
       row.supplierId = null;
@@ -2665,17 +2691,22 @@ export class ProductionSheetComponent implements OnInit {
     }
   }
 
-  createSupplierBillForStage(row: JobCostStageRow): void {
+  createSupplierBillForJob(): void {
     this.persistCostAssignments();
     const v = this.jobSheetForm.value;
+    const activeStageLabels = this.costStages
+      .filter(r => (Number(r.cost) || 0) > 0)
+      .map(r => r.label);
+    const stageSummary = activeStageLabels.length > 0 ? activeStageLabels.join(', ') : 'Production Job';
+
     this.router.navigate(['/admin/procurement/supplier-bills/create'], {
       queryParams: {
-        supplierId: row.supplierId || '',
+        supplierId: this.selectedJobSupplierId || '',
         jobCard: (v.jobCardNumber || '').trim(),
         clientName: (v.customerName || '').trim(),
         jobName: (v.jobName || '').trim(),
-        stage: row.label,
-        amount: Math.round((Number(row.cost) || 0) * 100) / 100
+        stage: stageSummary,
+        amount: Math.round(this.totalEstimatedJobCost * 100) / 100
       }
     });
   }
