@@ -57,6 +57,7 @@ public class FinanceSalesInvoiceService : IFinanceSalesInvoiceService
             {
                 i.Id,
                 i.Balance,
+                i.PreviousBalance,
                 i.Advance,
                 i.AdjustmentType
             })
@@ -81,10 +82,11 @@ public class FinanceSalesInvoiceService : IFinanceSalesInvoiceService
             var isAdv = IsAdvanceAdjustment(r.AdjustmentType);
             var invAdv = isAdv ? Math.Round(r.Advance, 2) : 0m;
             var recPaid = Math.Round(allocMap.GetValueOrDefault(r.Id, 0m), 2);
-            var bal = Math.Round(r.Balance - recPaid, 2);
+            var effectiveBal = Math.Round(r.Balance + (r.PreviousBalance ?? 0m), 2);
+            var bal = Math.Round(effectiveBal - recPaid, 2);
 
             totalReceived += Math.Round(invAdv + recPaid, 2);
-            totalInvoiced += Math.Round(r.Balance + invAdv, 2);
+            totalInvoiced += Math.Round(effectiveBal + invAdv, 2);
             if (bal > 0) totalOutstanding += bal;
         }
 
@@ -157,6 +159,7 @@ public class FinanceSalesInvoiceService : IFinanceSalesInvoiceService
                 i.CustomerName,
                 i.CompanyName,
                 i.Balance,
+                i.PreviousBalance,
                 i.Advance,
                 i.AdjustmentType
             })
@@ -178,8 +181,9 @@ public class FinanceSalesInvoiceService : IFinanceSalesInvoiceService
             var invAdv = isAdv ? Math.Round(r.Advance, 2) : 0m;
             var recPaid = Math.Round(allocMap.GetValueOrDefault(r.Id, 0m), 2);
             var received = Math.Round(invAdv + recPaid, 2);
-            var outstanding = Math.Round(r.Balance - recPaid, 2);
-            var invoiceAmount = Math.Round(r.Balance + invAdv, 2);
+            var effectiveBal = Math.Round(r.Balance + (r.PreviousBalance ?? 0m), 2);
+            var outstanding = Math.Round(effectiveBal - recPaid, 2);
+            var invoiceAmount = Math.Round(effectiveBal + invAdv, 2);
 
             return new FinanceSalesInvoiceListItemDto
             {
@@ -231,8 +235,9 @@ public class FinanceSalesInvoiceService : IFinanceSalesInvoiceService
         var isAdv = IsAdvanceAdjustment(invoice.AdjustmentType);
         var invAdv = isAdv ? Math.Round(invoice.Advance, 2) : 0m;
         var received = Math.Round(invAdv + recPaid, 2);
-        var outstanding = Math.Round(invoice.Balance - recPaid, 2);
-        var invoiceAmount = Math.Round(invoice.Balance + invAdv, 2);
+        var effectiveBal = Math.Round(invoice.Balance + (invoice.PreviousBalance ?? 0m), 2);
+        var outstanding = Math.Round(effectiveBal - recPaid, 2);
+        var invoiceAmount = Math.Round(effectiveBal + invAdv, 2);
 
         return new FinanceSalesInvoiceDetailDto
         {
@@ -324,22 +329,22 @@ public class FinanceSalesInvoiceService : IFinanceSalesInvoiceService
             if (ps == "paid")
             {
                 query = receiptsReady
-                    ? query.Where(i => (i.Balance - (_context.CustomerReceiptAllocations
+                    ? query.Where(i => ((i.Balance + (i.PreviousBalance ?? 0m)) - (_context.CustomerReceiptAllocations
                         .Where(a => a.InvoiceId == i.Id && a.Receipt != null && a.Receipt.Status == "Recorded")
                         .Sum(a => (decimal?)a.AllocatedAmount) ?? 0m)) <= 0)
-                    : query.Where(i => i.Balance <= 0);
+                    : query.Where(i => (i.Balance + (i.PreviousBalance ?? 0m)) <= 0);
             }
             else if (ps == "partially_paid" || ps == "partially paid")
             {
                 query = receiptsReady
                     ? query.Where(i =>
-                        (i.Balance - (_context.CustomerReceiptAllocations
+                        ((i.Balance + (i.PreviousBalance ?? 0m)) - (_context.CustomerReceiptAllocations
                             .Where(a => a.InvoiceId == i.Id && a.Receipt != null && a.Receipt.Status == "Recorded")
                             .Sum(a => (decimal?)a.AllocatedAmount) ?? 0m)) > 0 &&
                         (((i.AdjustmentType == "advance" || string.IsNullOrEmpty(i.AdjustmentType)) && i.Advance > 0) ||
                          _context.CustomerReceiptAllocations.Any(a => a.InvoiceId == i.Id && a.Receipt != null && a.Receipt.Status == "Recorded")))
                     : query.Where(i =>
-                        i.Balance > 0 &&
+                        (i.Balance + (i.PreviousBalance ?? 0m)) > 0 &&
                         (i.AdjustmentType == "advance" || string.IsNullOrEmpty(i.AdjustmentType)) &&
                         i.Advance > 0);
             }
@@ -347,13 +352,13 @@ public class FinanceSalesInvoiceService : IFinanceSalesInvoiceService
             {
                 query = receiptsReady
                     ? query.Where(i =>
-                        (i.Balance - (_context.CustomerReceiptAllocations
+                        ((i.Balance + (i.PreviousBalance ?? 0m)) - (_context.CustomerReceiptAllocations
                             .Where(a => a.InvoiceId == i.Id && a.Receipt != null && a.Receipt.Status == "Recorded")
                             .Sum(a => (decimal?)a.AllocatedAmount) ?? 0m)) > 0 &&
                         !((i.AdjustmentType == "advance" || string.IsNullOrEmpty(i.AdjustmentType)) && i.Advance > 0) &&
                         !_context.CustomerReceiptAllocations.Any(a => a.InvoiceId == i.Id && a.Receipt != null && a.Receipt.Status == "Recorded"))
                     : query.Where(i =>
-                        i.Balance > 0 &&
+                        (i.Balance + (i.PreviousBalance ?? 0m)) > 0 &&
                         ((i.AdjustmentType != "advance" && !string.IsNullOrEmpty(i.AdjustmentType)) || i.Advance <= 0));
             }
         }

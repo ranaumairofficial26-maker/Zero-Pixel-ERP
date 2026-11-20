@@ -37,8 +37,8 @@ public class FinanceCustomerService : IFinanceCustomerService
     {
         var invoiceSum = await _context.Invoices
             .AsNoTracking()
-            .Where(i => i.Customer != null && i.Customer.DeletedAt == null && i.Balance > 0)
-            .SumAsync(i => (decimal?)i.Balance, ct) ?? 0m;
+            .Where(i => i.Customer != null && i.Customer.DeletedAt == null && (i.Balance + (i.PreviousBalance ?? 0m)) > 0)
+            .SumAsync(i => (decimal?)(i.Balance + (i.PreviousBalance ?? 0m)), ct) ?? 0m;
 
         decimal receiptsSum = 0m;
         if (await _receiptRepo.IsSchemaReadyAsync(ct))
@@ -71,7 +71,7 @@ public class FinanceCustomerService : IFinanceCustomerService
                 c.ClientId,
                 InvBalance = _context.Invoices
                     .Where(i => i.CustomerId == c.ClientId)
-                    .Sum(i => (decimal?)i.Balance) ?? 0m
+                    .Sum(i => (decimal?)(i.Balance + (i.PreviousBalance ?? 0m))) ?? 0m
             })
             .ToListAsync(ct);
 
@@ -159,7 +159,7 @@ public class FinanceCustomerService : IFinanceCustomerService
                 .Sum(i => (decimal?)i.Advance) ?? 0m,
             InvoiceBalanceSum = _context.Invoices
                 .Where(i => i.CustomerId == c.ClientId)
-                .Sum(i => (decimal?)i.Balance) ?? 0m,
+                .Sum(i => (decimal?)(i.Balance + (i.PreviousBalance ?? 0m))) ?? 0m,
             ReceiptsPaid = receiptsReady
                 ? (_context.CustomerReceipts
                     .Where(r => r.CustomerId == c.ClientId && r.Status == "Recorded")
@@ -245,6 +245,7 @@ public class FinanceCustomerService : IFinanceCustomerService
             .Select(i => new
             {
                 i.Balance,
+                i.PreviousBalance,
                 i.Advance,
                 i.AdjustmentType
             })
@@ -271,7 +272,7 @@ public class FinanceCustomerService : IFinanceCustomerService
             .Where(i => string.IsNullOrWhiteSpace(i.AdjustmentType) || i.AdjustmentType.Equals("advance", StringComparison.OrdinalIgnoreCase))
             .Sum(i => i.Advance), 2);
 
-        var invBalanceSum = Math.Round(invoices.Sum(i => i.Balance), 2);
+        var invBalanceSum = Math.Round(invoices.Sum(i => i.Balance + (i.PreviousBalance ?? 0m)), 2);
         var totalInvoiced = Math.Round(invBalanceSum + invoiceAdvances, 2);
         var totalReceived = Math.Round(invoiceAdvances + receiptsPaid, 2);
         var outstanding = Math.Round(invBalanceSum - receiptsPaid, 2);
@@ -410,6 +411,7 @@ public class FinanceCustomerService : IFinanceCustomerService
                 i.InvoiceNumber,
                 i.InvoiceDate,
                 i.Balance,
+                i.PreviousBalance,
                 i.Advance,
                 i.AdjustmentType
             })
@@ -433,8 +435,9 @@ public class FinanceCustomerService : IFinanceCustomerService
             var invAdv = isAdvance ? Math.Round(r.Advance, 2) : 0m;
             var recPaid = Math.Round(allocMap.GetValueOrDefault(r.Id, 0m), 2);
             var received = Math.Round(invAdv + recPaid, 2);
-            var invoiceAmount = Math.Round(r.Balance + invAdv, 2);
-            var outstanding = Math.Round(r.Balance - recPaid, 2);
+            var effectiveBal = Math.Round(r.Balance + (r.PreviousBalance ?? 0m), 2);
+            var invoiceAmount = Math.Round(effectiveBal + invAdv, 2);
+            var outstanding = Math.Round(effectiveBal - recPaid, 2);
 
             string invStatus;
             if (outstanding <= 0) invStatus = "Paid";
@@ -582,6 +585,7 @@ public class FinanceCustomerService : IFinanceCustomerService
                 i.CreatedAt,
                 i.AdjustmentType,
                 i.Balance,
+                i.PreviousBalance,
                 i.Advance
             })
             .ToListAsync(ct);
@@ -597,7 +601,7 @@ public class FinanceCustomerService : IFinanceCustomerService
                 InvoiceDate = r.InvoiceDate,
                 CreatedAt = r.CreatedAt,
                 AdjustmentType = string.IsNullOrWhiteSpace(r.AdjustmentType) ? "advance" : r.AdjustmentType,
-                Balance = r.Balance,
+                Balance = Math.Round(r.Balance + (r.PreviousBalance ?? 0m), 2),
                 ReceivedAdvance = isAdvance ? r.Advance : 0m
             };
         }).ToList();

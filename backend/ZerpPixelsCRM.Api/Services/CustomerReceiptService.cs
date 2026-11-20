@@ -234,7 +234,7 @@ public class CustomerReceiptService : ICustomerReceiptService
                     var inv = a.Invoice;
                     var isAdv = inv != null && (string.IsNullOrWhiteSpace(inv.AdjustmentType) || inv.AdjustmentType.Equals("advance", StringComparison.OrdinalIgnoreCase));
                     var invAdv = isAdv ? inv!.Advance : 0m;
-                    var invAmount = inv != null ? Math.Round(inv.Balance + invAdv, 2) : 0m;
+                    var invAmount = inv != null ? Math.Round(inv.Balance + (inv.PreviousBalance ?? 0m) + invAdv, 2) : 0m;
                     var status = a.OutstandingAfter <= 0 ? "Paid" : "Partially Paid";
 
                     return new ReceiptAllocationDetailDto

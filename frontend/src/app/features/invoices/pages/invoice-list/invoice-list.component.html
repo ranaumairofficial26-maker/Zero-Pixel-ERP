@@ -214,8 +214,11 @@
             <td style="text-align: right;" class="money-cell advance-money">
               Rs. {{ inv.advance | number:'1.2-2' }}
             </td>
-            <td style="text-align: right;" class="money-cell balance-money" [class.has-balance]="inv.balance > 0">
-              Rs. {{ inv.balance | number:'1.2-2' }}
+            <td style="text-align: right;" class="money-cell balance-money" [class.has-balance]="(inv.balance + (inv.previousBalance || 0)) > 0">
+              Rs. {{ (inv.balance + (inv.previousBalance || 0)) | number:'1.2-2' }}
+              <div *ngIf="(inv.previousBalance || 0) > 0" style="font-size: 0.72rem; color: #64748b; font-weight: 500;">
+                (Prev: Rs. {{ inv.previousBalance | number:'1.2-2' }})
+              </div>
             </td>
             <td style="text-align: center;">
               <div class="actions-group">

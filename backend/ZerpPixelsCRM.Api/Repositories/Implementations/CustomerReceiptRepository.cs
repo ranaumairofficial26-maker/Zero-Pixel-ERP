@@ -138,7 +138,7 @@ public class CustomerReceiptRepository : ICustomerReceiptRepository
     {
         var invoices = await _context.Invoices
             .AsNoTracking()
-            .Where(i => i.CustomerId == customerId && i.Balance > 0)
+            .Where(i => i.CustomerId == customerId && (i.Balance + (i.PreviousBalance ?? 0m)) > 0)
             .OrderBy(i => i.InvoiceDate)
             .ThenBy(i => i.Id)
             .Select(i => new
@@ -147,6 +147,7 @@ public class CustomerReceiptRepository : ICustomerReceiptRepository
                 i.InvoiceNumber,
                 i.InvoiceDate,
                 i.Balance,
+                i.PreviousBalance,
                 i.Advance,
                 i.AdjustmentType
             })
@@ -169,7 +170,8 @@ public class CustomerReceiptRepository : ICustomerReceiptRepository
                         inv.AdjustmentType.Equals("advance", StringComparison.OrdinalIgnoreCase);
             var invoiceAdvance = isAdv ? Math.Round(inv.Advance, 2) : 0m;
             var receiptPaid = Math.Round(allocatedByInvoice.GetValueOrDefault(inv.Id, 0m), 2);
-            var remaining = Math.Round(inv.Balance - receiptPaid, 2);
+            var effectiveBalance = Math.Round(inv.Balance + (inv.PreviousBalance ?? 0m), 2);
+            var remaining = Math.Round(effectiveBalance - receiptPaid, 2);
 
             if (remaining <= 0) continue;
 
@@ -179,7 +181,7 @@ public class CustomerReceiptRepository : ICustomerReceiptRepository
                 InvoiceNumber = inv.InvoiceNumber,
                 InvoiceDate = inv.InvoiceDate,
                 DueDate = null,
-                InvoiceAmount = Math.Round(inv.Balance + invoiceAdvance, 2),
+                InvoiceAmount = Math.Round(effectiveBalance + invoiceAdvance, 2),
                 PreviouslyReceived = Math.Round(invoiceAdvance + receiptPaid, 2),
                 OutstandingBalance = remaining
             });
@@ -250,7 +252,7 @@ public class CustomerReceiptRepository : ICustomerReceiptRepository
             {
                 var inv = invoiceMap[allocReq.InvoiceId];
                 var alreadyAllocated = Math.Round(existingAllocations.GetValueOrDefault(inv.Id, 0m), 2);
-                var outstandingBefore = Math.Round(inv.Balance - alreadyAllocated, 2);
+                var outstandingBefore = Math.Round(inv.Balance + (inv.PreviousBalance ?? 0m) - alreadyAllocated, 2);
 
                 if (outstandingBefore <= 0)
                     throw new InvalidOperationException($"Invoice {inv.InvoiceNumber} is already fully settled.");
