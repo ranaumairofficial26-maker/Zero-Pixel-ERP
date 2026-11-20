@@ -80,11 +80,6 @@
       </div>
 
       <div class="field">
-        <label>Receiving Account</label>
-        <input type="text" value="Accounting Integration Pending" disabled class="frf-input disabled" />
-      </div>
-
-      <div class="field">
         <label for="recAmount">Received Amount (PKR) <span class="req">*</span></label>
         <input id="recAmount" type="number" min="0.01" step="0.01" [(ngModel)]="receiptAmount" class="frf-input num" />
       </div>
@@ -228,7 +223,6 @@
         <div><dt>Customer</dt><dd>{{ selectedCustomer?.companyName }}</dd></div>
         <div><dt>Receipt Date</dt><dd>{{ receiptDate }}</dd></div>
         <div><dt>Payment Method</dt><dd>{{ paymentMethod }}</dd></div>
-        <div><dt>Receiving Account</dt><dd>Accounting Integration Pending</dd></div>
         <div><dt>Amount Received</dt><dd>{{ formatAmount(receiptAmount) }}</dd></div>
         @if (incomeTaxValue > 0) {
           <div><dt>Income Tax Deducted</dt><dd>-{{ formatAmount(incomeTaxValue) }}</dd></div>
