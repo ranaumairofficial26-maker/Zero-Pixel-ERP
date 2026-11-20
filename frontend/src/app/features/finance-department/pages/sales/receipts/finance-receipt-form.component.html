@@ -152,6 +152,45 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Tax Deductions (Income Tax & Sales Tax) -->
+      <div class="tax-deduction-bar">
+        <div class="tax-field">
+          <label for="recIncomeTax">Income Tax (PKR)</label>
+          <input
+            id="recIncomeTax"
+            type="number"
+            min="0"
+            step="0.01"
+            [(ngModel)]="incomeTaxAmount"
+            placeholder="0.00"
+            class="frf-input num"
+          />
+        </div>
+
+        <div class="tax-field">
+          <label for="recSalesTax">Sales Tax (PKR)</label>
+          <input
+            id="recSalesTax"
+            type="number"
+            min="0"
+            step="0.01"
+            [(ngModel)]="salesTaxAmount"
+            placeholder="0.00"
+            class="frf-input num"
+          />
+        </div>
+
+        <div class="tax-result">
+          <span>Total Tax Deducted</span>
+          <strong class="negative">-{{ formatAmount(totalTaxDeduction) }}</strong>
+        </div>
+
+        <div class="tax-result highlight">
+          <span>Net Amount (After Tax)</span>
+          <strong class="positive">{{ formatAmount(netReceivedAfterTax) }}</strong>
+        </div>
+      </div>
     }
   </section>
 
@@ -162,6 +201,8 @@
       <div><span>Outstanding Before</span><strong>{{ formatAmount(customerTotalOutstanding) }}</strong></div>
       <div><span>Receipt Amount</span><strong>{{ formatAmount(receiptAmount || 0) }}</strong></div>
       <div><span>Total Allocated</span><strong class="positive">{{ formatAmount(totalAllocated) }}</strong></div>
+      <div><span>Tax Deducted</span><strong class="negative">{{ totalTaxDeduction > 0 ? '-' + formatAmount(totalTaxDeduction) : 'Rs. 0' }}</strong></div>
+      <div><span>Net After Tax</span><strong class="positive">{{ formatAmount(netReceivedAfterTax) }}</strong></div>
       <div>
         <span>Unallocated Amount</span>
         <strong [class.negative]="unallocatedAmount !== 0">{{ formatAmount(unallocatedAmount) }}</strong>
@@ -189,6 +230,15 @@
         <div><dt>Payment Method</dt><dd>{{ paymentMethod }}</dd></div>
         <div><dt>Receiving Account</dt><dd>Accounting Integration Pending</dd></div>
         <div><dt>Amount Received</dt><dd>{{ formatAmount(receiptAmount) }}</dd></div>
+        @if (incomeTaxValue > 0) {
+          <div><dt>Income Tax Deducted</dt><dd>-{{ formatAmount(incomeTaxValue) }}</dd></div>
+        }
+        @if (salesTaxValue > 0) {
+          <div><dt>Sales Tax Deducted</dt><dd>-{{ formatAmount(salesTaxValue) }}</dd></div>
+        }
+        @if (totalTaxDeduction > 0) {
+          <div><dt>Net After Tax</dt><dd><strong>{{ formatAmount(netReceivedAfterTax) }}</strong></dd></div>
+        }
         <div><dt>Invoices Allocated</dt><dd>{{ selectedInvoicesCount }}</dd></div>
         <div><dt>Total Allocated</dt><dd>{{ formatAmount(totalAllocated) }}</dd></div>
       </dl>

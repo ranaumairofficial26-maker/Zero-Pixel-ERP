@@ -40,6 +40,8 @@ export class FinanceReceiptFormComponent implements OnInit {
   paymentMethod: string = 'Cash in Hand';
   paymentReference = '';
   receiptAmount = 0;
+  incomeTaxAmount = 0;
+  salesTaxAmount = 0;
   remarks = '';
   idempotencyKey = '';
 
@@ -139,6 +141,23 @@ export class FinanceReceiptFormComponent implements OnInit {
     return Math.round((this.customerTotalOutstanding - this.totalAllocated) * 100) / 100;
   }
 
+  get incomeTaxValue(): number {
+    return Math.max(0, Math.round((Number(this.incomeTaxAmount) || 0) * 100) / 100);
+  }
+
+  get salesTaxValue(): number {
+    return Math.max(0, Math.round((Number(this.salesTaxAmount) || 0) * 100) / 100);
+  }
+
+  get totalTaxDeduction(): number {
+    return Math.round((this.incomeTaxValue + this.salesTaxValue) * 100) / 100;
+  }
+
+  get netReceivedAfterTax(): number {
+    const gross = Number(this.receiptAmount) || 0;
+    return Math.round((gross - this.totalTaxDeduction) * 100) / 100;
+  }
+
   get selectedInvoicesCount(): number {
     return this.allocations.filter(a => a.selected && (Number(a.allocateAmount) || 0) > 0).length;
   }
@@ -159,6 +178,14 @@ export class FinanceReceiptFormComponent implements OnInit {
 
     if (Math.abs(this.totalAllocated - (Number(this.receiptAmount) || 0)) > 0.001) {
       return 'Total allocated amount must equal the receipt amount.';
+    }
+
+    if ((Number(this.incomeTaxAmount) || 0) < 0 || (Number(this.salesTaxAmount) || 0) < 0) {
+      return 'Income Tax and Sales Tax cannot be negative.';
+    }
+
+    if (this.totalTaxDeduction > (Number(this.receiptAmount) || 0)) {
+      return 'Total tax deductions (Income Tax + Sales Tax) cannot exceed the receipt amount.';
     }
 
     return null;
@@ -182,6 +209,15 @@ export class FinanceReceiptFormComponent implements OnInit {
       return;
     }
 
+    const taxParts: string[] = [];
+    if (this.incomeTaxValue > 0) taxParts.push(`Income Tax: Rs. ${this.incomeTaxValue.toFixed(2)}`);
+    if (this.salesTaxValue > 0) taxParts.push(`Sales Tax: Rs. ${this.salesTaxValue.toFixed(2)}`);
+    const taxNote = taxParts.length > 0
+      ? `[Tax Deducted — ${taxParts.join(' | ')} | Net After Tax: Rs. ${this.netReceivedAfterTax.toFixed(2)}]`
+      : '';
+    const baseRemarks = this.remarks.trim();
+    const combinedRemarks = [baseRemarks, taxNote].filter(Boolean).join(' ').slice(0, 1000) || null;
+
     const payload: CreateReceiptRequest = {
       customerId: this.selectedCustomerId!,
       receiptDate: new Date(`${this.receiptDate}T12:00:00Z`).toISOString(),
@@ -189,7 +225,7 @@ export class FinanceReceiptFormComponent implements OnInit {
       receivingAccountId: null,
       paymentReference: this.paymentReference.trim() || null,
       amount: Math.round(Number(this.receiptAmount) * 100) / 100,
-      remarks: this.remarks.trim() || null,
+      remarks: combinedRemarks,
       idempotencyKey: this.idempotencyKey,
       allocations: this.allocations
         .filter(a => a.selected && (Number(a.allocateAmount) || 0) > 0)
