@@ -84,17 +84,6 @@
       </div>
 
       <div class="field">
-        <label for="recRef">Payment Reference</label>
-        <input
-          id="recRef"
-          type="text"
-          [(ngModel)]="paymentReference"
-          [placeholder]="paymentMethod === 'Bank Transfer' ? 'Bank transaction / transfer ref' : 'Cash voucher / slip ref (optional)'"
-          class="frf-input"
-        />
-      </div>
-
-      <div class="field">
         <label for="recAmount">Received Amount (PKR) <span class="req">*</span></label>
         <input id="recAmount" type="number" min="0.01" step="0.01" [(ngModel)]="receiptAmount" class="frf-input num" />
       </div>
