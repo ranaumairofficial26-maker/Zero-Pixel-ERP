@@ -347,8 +347,8 @@ public class QuotationPdfService
 
                 row.Spacing(20);
 
-                // Right: Financials
-                row.RelativeItem(2).Border(1).BorderColor(BorderColor).Background(BgLight).Padding(8).Column(calcCol =>
+                // Right: Financials (AlignTop keeps box compact instead of stretching to match Terms height)
+                row.RelativeItem(2).AlignTop().Border(1).BorderColor(BorderColor).Background(BgLight).Padding(8).Column(calcCol =>
                 {
                     calcCol.Item().Row(r =>
                     {
