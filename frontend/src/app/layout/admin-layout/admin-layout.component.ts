@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, AfterViewInit, ViewChild, ElementRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, HostListener, inject, OnInit, AfterViewInit, ViewChild, ElementRef } from '@angular/core';
+import { CommonModule, Location } from '@angular/common';
 import { RouterModule, Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs';
 import { SidebarComponent } from '../sidebar/sidebar.component';
@@ -17,22 +17,75 @@ import { ToastService } from '../../core/services/toast.service';
 export class AdminLayoutComponent implements OnInit, AfterViewInit {
   toastService = inject(ToastService);
   private router = inject(Router);
+  private location = inject(Location);
 
   @ViewChild('pageContainer') pageContainer?: ElementRef<HTMLElement>;
   sidebarOpen: boolean = false;
+  private navHistory: string[] = [];
 
   ngOnInit(): void {
+    const initialUrl = this.router.url;
+    if (initialUrl && !initialUrl.includes('/login')) {
+      this.navHistory.push(initialUrl);
+    }
+
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
     ).subscribe((event: any) => {
       this.sidebarOpen = false;
       this.scrollToTop();
-      if (event?.urlAfterRedirects && !event.urlAfterRedirects.includes('/login')) {
+      const url: string | undefined = event?.urlAfterRedirects;
+      if (url && !url.includes('/login')) {
+        if (this.navHistory[this.navHistory.length - 1] !== url) {
+          this.navHistory.push(url);
+          if (this.navHistory.length > 50) {
+            this.navHistory.shift();
+          }
+        }
         try {
-          sessionStorage.setItem('zp_last_admin_url', event.urlAfterRedirects);
+          sessionStorage.setItem('zp_last_admin_url', url);
         } catch {}
       }
     });
+  }
+
+  @HostListener('window:keydown.escape', ['$event'])
+  onEscapeKey(event: Event): void {
+    const keyboardEvent = event as KeyboardEvent;
+    if (keyboardEvent.defaultPrevented) return;
+
+    // If a mobile sidebar drawer is open, close it first
+    if (this.sidebarOpen) {
+      this.sidebarOpen = false;
+      return;
+    }
+
+    // Do not navigate away if a modal/dialog is currently open
+    if (typeof document !== 'undefined') {
+      const openModal = document.querySelector('.modal-backdrop, .delete-modal-backdrop, [role="dialog"]');
+      if (openModal) return;
+
+      // If typing inside an input/textarea/select, blur it first instead of leaving the page
+      const active = document.activeElement as HTMLElement | null;
+      const tag = active?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || active?.isContentEditable) {
+        active?.blur();
+        return;
+      }
+    }
+
+    const currentUrl = this.router.url;
+    if (!currentUrl || currentUrl === '/admin/dashboard' || currentUrl === '/admin') {
+      return;
+    }
+
+    keyboardEvent.preventDefault();
+    if (this.navHistory.length > 1) {
+      this.navHistory.pop();
+      this.location.back();
+    } else {
+      this.router.navigate(['/admin/dashboard']);
+    }
   }
 
   ngAfterViewInit(): void {
