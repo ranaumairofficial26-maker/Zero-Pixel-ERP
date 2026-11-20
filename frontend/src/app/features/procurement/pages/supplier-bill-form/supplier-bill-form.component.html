@@ -192,6 +192,24 @@
             </span>
           </div>
 
+          <!-- Link Production Job Sheet (Optional) -->
+          <div class="field-box">
+            <label class="field-label">Link Production Job Sheet (Optional)</label>
+            <select
+              class="form-control"
+              [value]="selectedJobSheetId || ''"
+              (change)="onJobSheetSelected($event)"
+            >
+              <option value="">-- None / General Bill --</option>
+              <option *ngFor="let js of jobSheets" [value]="js.id">
+                {{ js.jobCardNumber }} — {{ js.customerName }} ({{ js.jobName }})
+              </option>
+            </select>
+            <span class="field-help">
+              Attach a Production Job Sheet to auto-fill job reference &amp; compare estimated cost.
+            </span>
+          </div>
+
           <!-- Field 5: Bill Date -->
           <div class="field-box">
             <label class="field-label required">Bill Date</label>

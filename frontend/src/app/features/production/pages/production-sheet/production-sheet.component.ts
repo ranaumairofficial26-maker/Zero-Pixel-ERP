@@ -5,9 +5,11 @@ import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators, A
 import { ToastService } from '../../../../core/services/toast.service';
 import { ProductionJobSheetService, ProductionJobSheet } from '../../services/production-job-sheet.service';
 import { PrintingCalculatorService } from '../../../printing-intelligence/services/printing-calculator.service';
-import { PrintingMaterial, PrintingMachineRate, CostCategory } from '../../../printing-intelligence/models/printing-calculator.model';
+import { PrintingMaterial, PrintingMachineRate, CostCategory, PaperSize } from '../../../printing-intelligence/models/printing-calculator.model';
 import { SupplierService } from '../../../procurement/services/supplier.service';
 import { SupplierListItem } from '../../../procurement/models/supplier.model';
+import { CustomerService } from '../../../customers/services/customer.service';
+import { Customer } from '../../../customers/models/customer.model';
 
 interface JobCostStageRow {
   key: string;
@@ -156,15 +158,31 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 </div>
               </div>
 
-              <!-- Customer Name -->
+              <!-- Customer Name (Dropdown + Custom) -->
               <div class="form-field">
-                <label for="customerName" class="field-label required">Customer Name</label>
-                <input 
-                  type="text" 
-                  id="customerName" 
-                  formControlName="customerName" 
+                <label for="customerNameSelect" class="field-label required">Customer Name</label>
+                <select
+                  id="customerNameSelect"
+                  class="form-select"
+                  [ngModel]="selectedCustomerOption"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="onCustomerOptionChange($event)"
+                  [class.is-invalid]="isFieldInvalid('customerName')"
+                >
+                  <option value="">-- Select Customer --</option>
+                  <option *ngFor="let c of customers" [value]="c.companyName">
+                    {{ c.companyName }}
+                  </option>
+                  <option value="__CUSTOM__">Other / Walk-in (Type Manually)</option>
+                </select>
+                <input
+                  *ngIf="selectedCustomerOption === '__CUSTOM__'"
+                  type="text"
+                  id="customerName"
+                  formControlName="customerName"
                   class="form-control"
-                  placeholder="Enter customer name"
+                  style="margin-top: 0.45rem;"
+                  placeholder="Enter walk-in / custom customer name"
                   [class.is-invalid]="isFieldInvalid('customerName')"
                 />
                 <div class="invalid-feedback" *ngIf="isFieldInvalid('customerName')">
@@ -205,26 +223,56 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 </div>
               </div>
 
-              <!-- Paper / Card Size -->
+              <!-- Paper / Card Size (Dropdown + Custom) -->
               <div class="form-field">
-                <label for="paperSize" class="field-label">Paper / Card Size</label>
-                <input 
-                  type="text" 
-                  id="paperSize" 
-                  formControlName="paperSize" 
+                <label for="paperSizeSelect" class="field-label">Paper / Card Size</label>
+                <select
+                  id="paperSizeSelect"
+                  class="form-select"
+                  [ngModel]="selectedPaperSizeOption"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="onPaperSizeOptionChange($event)"
+                >
+                  <option value="">-- Select Paper Size --</option>
+                  <option *ngFor="let ps of paperSizes" [value]="ps.sizeName">
+                    {{ ps.sizeName }}
+                  </option>
+                  <option value="__CUSTOM__">Other / Custom Size</option>
+                </select>
+                <input
+                  *ngIf="selectedPaperSizeOption === '__CUSTOM__'"
+                  type="text"
+                  id="paperSize"
+                  formControlName="paperSize"
                   class="form-control"
-                  placeholder="Enter paper or card size (e.g. 23 × 36 inches)"
+                  style="margin-top: 0.45rem;"
+                  placeholder="Enter custom size (e.g. 23 × 36 inches)"
                 />
               </div>
 
-              <!-- Paper / Card Type -->
+              <!-- Paper / Card Type (Dropdown + Custom) -->
               <div class="form-field">
-                <label for="paperType" class="field-label">Paper / Card Type</label>
-                <input 
-                  type="text" 
-                  id="paperType" 
-                  formControlName="paperType" 
+                <label for="paperTypeSelect" class="field-label">Paper / Card Type</label>
+                <select
+                  id="paperTypeSelect"
+                  class="form-select"
+                  [ngModel]="selectedPaperTypeOption"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="onPaperTypeOptionChange($event)"
+                >
+                  <option value="">-- Select Paper / Material --</option>
+                  <option *ngFor="let m of materials" [value]="m.materialName">
+                    {{ m.materialName }}
+                  </option>
+                  <option value="__CUSTOM__">Other / Custom Material</option>
+                </select>
+                <input
+                  *ngIf="selectedPaperTypeOption === '__CUSTOM__'"
+                  type="text"
+                  id="paperType"
+                  formControlName="paperType"
                   class="form-control"
+                  style="margin-top: 0.45rem;"
                   placeholder="Enter material name (e.g. Art Card)"
                 />
               </div>
@@ -316,15 +364,30 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 />
               </div>
 
-              <!-- Printing Machine -->
+              <!-- Printing Machine (Dropdown + Custom) -->
               <div class="form-field">
-                <label for="printingMachine" class="field-label">Printing Machine</label>
-                <input 
-                  type="text" 
-                  id="printingMachine" 
-                  formControlName="printingMachine" 
+                <label for="printingMachineSelect" class="field-label">Printing Machine</label>
+                <select
+                  id="printingMachineSelect"
+                  class="form-select"
+                  [ngModel]="selectedMachineOption"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="onMachineOptionChange($event)"
+                >
+                  <option value="">-- Select Printing Machine --</option>
+                  <option *ngFor="let r of machineRates" [value]="r.machineName">
+                    {{ r.machineName }}
+                  </option>
+                  <option value="__CUSTOM__">Other / Custom Machine</option>
+                </select>
+                <input
+                  *ngIf="selectedMachineOption === '__CUSTOM__'"
+                  type="text"
+                  id="printingMachine"
+                  formControlName="printingMachine"
                   class="form-control"
-                  placeholder="Enter machine name"
+                  style="margin-top: 0.45rem;"
+                  placeholder="Enter custom machine name"
                 />
               </div>
 
@@ -2142,6 +2205,7 @@ export class ProductionSheetComponent implements OnInit {
   private sheetService = inject(ProductionJobSheetService);
   private calcService = inject(PrintingCalculatorService);
   private supplierService = inject(SupplierService);
+  private customerService = inject(CustomerService);
   private router = inject(Router);
 
   // Printing colors 1 to 10
@@ -2164,11 +2228,19 @@ export class ProductionSheetComponent implements OnInit {
   isSaving = signal<boolean>(false);
   showLivePreview = signal<boolean>(false);
 
-  // Internal Costing & Supplier Assignment (Admin Only — hidden on print)
+  // Master Dropdown Lists & Internal Costing (Admin Only — hidden on print)
+  customers: Customer[] = [];
+  paperSizes: PaperSize[] = [];
   activeSuppliers: SupplierListItem[] = [];
-  private materials: PrintingMaterial[] = [];
-  private machineRates: PrintingMachineRate[] = [];
+  materials: PrintingMaterial[] = [];
+  machineRates: PrintingMachineRate[] = [];
   private costCategories: CostCategory[] = [];
+
+  // Dropdown UI selections (supports Master list + '__CUSTOM__' walk-in/manual entry)
+  selectedCustomerOption: string = '';
+  selectedPaperSizeOption: string = '';
+  selectedPaperTypeOption: string = '';
+  selectedMachineOption: string = '';
 
   costStages: JobCostStageRow[] = [
     { key: 'paper', label: 'Paper / Stock', detail: 'Not selected', cost: 0, manualOverride: false, supplierId: null },
@@ -2247,9 +2319,28 @@ export class ProductionSheetComponent implements OnInit {
   }
 
   private loadCostMasterData(): void {
+    this.customerService.getCustomers('', 'active', 1, 500).subscribe({
+      next: (res) => {
+        this.customers = (res?.items || []).sort((a, b) =>
+          (a.companyName || '').localeCompare(b.companyName || '')
+        );
+        this.syncDropdownStatesFromForm();
+      },
+      error: () => {}
+    });
+
+    this.calcService.getPaperSizes().subscribe({
+      next: (list) => {
+        this.paperSizes = (list || []).filter(p => p.isActive);
+        this.syncDropdownStatesFromForm();
+      },
+      error: () => {}
+    });
+
     this.calcService.getMaterials().subscribe({
       next: (list) => {
         this.materials = (list || []).filter(m => m.isActive);
+        this.syncDropdownStatesFromForm();
         this.recalculateCostStages();
       },
       error: () => {}
@@ -2258,6 +2349,7 @@ export class ProductionSheetComponent implements OnInit {
     this.calcService.getMachineRates().subscribe({
       next: (list) => {
         this.machineRates = (list || []).filter(r => r.isActive);
+        this.syncDropdownStatesFromForm();
         this.recalculateCostStages();
       },
       error: () => {}
@@ -2277,6 +2369,103 @@ export class ProductionSheetComponent implements OnInit {
       },
       error: () => {}
     });
+  }
+
+  onCustomerOptionChange(value: string): void {
+    this.selectedCustomerOption = value;
+    const ctrl = this.jobSheetForm.get('customerName');
+    if (!ctrl) return;
+    if (value === '__CUSTOM__') {
+      ctrl.setValue('');
+      ctrl.markAsTouched();
+    } else {
+      ctrl.setValue(value);
+      ctrl.markAsTouched();
+    }
+  }
+
+  onPaperSizeOptionChange(value: string): void {
+    this.selectedPaperSizeOption = value;
+    const ctrl = this.jobSheetForm.get('paperSize');
+    if (!ctrl) return;
+    ctrl.setValue(value === '__CUSTOM__' ? '' : value);
+  }
+
+  onPaperTypeOptionChange(value: string): void {
+    this.selectedPaperTypeOption = value;
+    const ctrl = this.jobSheetForm.get('paperType');
+    if (!ctrl) return;
+    if (value === '__CUSTOM__') {
+      ctrl.setValue('');
+    } else {
+      ctrl.setValue(value);
+      const matched = this.materials.find(m => m.materialName === value);
+      const gsmCtrl = this.jobSheetForm.get('gsm');
+      if (matched?.defaultGsm && gsmCtrl && !gsmCtrl.value) {
+        gsmCtrl.setValue(matched.defaultGsm);
+      }
+    }
+  }
+
+  onMachineOptionChange(value: string): void {
+    this.selectedMachineOption = value;
+    const ctrl = this.jobSheetForm.get('printingMachine');
+    if (!ctrl) return;
+    ctrl.setValue(value === '__CUSTOM__' ? '' : value);
+  }
+
+  private syncDropdownStatesFromForm(): void {
+    if (!this.jobSheetForm) return;
+    const v = this.jobSheetForm.value;
+
+    const custVal = (v.customerName || '').trim();
+    if (!custVal) {
+      if (this.selectedCustomerOption !== '__CUSTOM__') this.selectedCustomerOption = '';
+    } else if (this.customers.some(c => c.companyName === custVal)) {
+      this.selectedCustomerOption = custVal;
+    } else if (this.customers.length > 0) {
+      this.selectedCustomerOption = '__CUSTOM__';
+    }
+
+    const sizeVal = (v.paperSize || '').trim();
+    if (!sizeVal) {
+      if (this.selectedPaperSizeOption !== '__CUSTOM__') this.selectedPaperSizeOption = '';
+    } else if (this.paperSizes.some(p => p.sizeName === sizeVal)) {
+      this.selectedPaperSizeOption = sizeVal;
+    } else if (this.paperSizes.length > 0) {
+      this.selectedPaperSizeOption = '__CUSTOM__';
+    }
+
+    const typeVal = (v.paperType || '').trim();
+    if (!typeVal) {
+      if (this.selectedPaperTypeOption !== '__CUSTOM__') this.selectedPaperTypeOption = '';
+    } else if (this.materials.some(m => m.materialName === typeVal)) {
+      this.selectedPaperTypeOption = typeVal;
+    } else if (this.materials.length > 0) {
+      this.selectedPaperTypeOption = '__CUSTOM__';
+    }
+
+    const machVal = (v.printingMachine || '').trim();
+    if (!machVal) {
+      if (this.selectedMachineOption !== '__CUSTOM__') this.selectedMachineOption = '';
+    } else if (this.machineRates.some(r => r.machineName === machVal)) {
+      this.selectedMachineOption = machVal;
+    } else if (this.machineRates.length > 0) {
+      this.selectedMachineOption = '__CUSTOM__';
+    }
+  }
+
+  generateNextJobCardNumber(sheets: ProductionJobSheet[] = this.savedSheets()): string {
+    const year = new Date().getFullYear();
+    let maxNum = 0;
+    for (const s of sheets || []) {
+      const m = (s.jobCardNumber || '').match(/(\d+)\s*$/);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (!isNaN(n) && n > maxNum) maxNum = n;
+      }
+    }
+    return `JOB-${year}-${String(maxNum + 1).padStart(3, '0')}`;
   }
 
   private isStageSelected(val?: string | null): boolean {
@@ -2553,7 +2742,13 @@ export class ProductionSheetComponent implements OnInit {
   loadSavedSheets(): void {
     this.sheetService.getAll().subscribe({
       next: (list) => {
-        this.savedSheets.set(list || []);
+        const sheets = list || [];
+        this.savedSheets.set(sheets);
+        // Auto-generate next Job Card Number when starting a fresh sheet
+        const jcCtrl = this.jobSheetForm.get('jobCardNumber');
+        if (!this.currentSheetId() && jcCtrl && !(jcCtrl.value || '').trim()) {
+          jcCtrl.setValue(this.generateNextJobCardNumber(sheets));
+        }
       },
       error: (err) => {
         console.error('Failed to load saved job sheets from database:', err);
@@ -2618,6 +2813,7 @@ export class ProductionSheetComponent implements OnInit {
       authorizedBy: s.authorizedBy || ''
     });
 
+    this.syncDropdownStatesFromForm();
     this.restoreCostAssignments(s.jobCardNumber);
     this.toast.info(`Loaded sheet #${s.jobCardNumber} from database`);
   }
@@ -2628,7 +2824,12 @@ export class ProductionSheetComponent implements OnInit {
   startNewSheet(): void {
     this.currentSheetId.set(null);
     this.resetCostStageOverrides();
+    this.selectedCustomerOption = '';
+    this.selectedPaperSizeOption = '';
+    this.selectedPaperTypeOption = '';
+    this.selectedMachineOption = '';
     this.jobSheetForm.reset({
+      jobCardNumber: this.generateNextJobCardNumber(),
       jobDate: this.currentDateFormatted
     });
     this.recalculateCostStages();

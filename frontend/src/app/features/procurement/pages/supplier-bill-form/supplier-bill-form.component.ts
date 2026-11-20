@@ -8,6 +8,7 @@ import { SupplierListItem } from '../../models/supplier.model';
 import { PurchaseOrderService } from '../../services/purchase-order.service';
 import { PurchaseOrderListItem, PurchaseOrder } from '../../models/purchase-order.model';
 import { SupplierBillService } from '../../services/supplier-bill.service';
+import { ProductionJobSheetService, ProductionJobSheet } from '../../../production/services/production-job-sheet.service';
 
 @Component({
   selector: 'app-supplier-bill-form',
@@ -35,7 +36,9 @@ export class SupplierBillFormComponent implements OnInit {
   errorMessage: string | null = null;
   serverConflictMessage: string | null = null;
 
-  // Linked Production Job Sheet context (optional pre-fill from Job Sheet)
+  // Linked Production Job Sheet context (optional pre-fill from Job Sheet or dropdown)
+  jobSheets: ProductionJobSheet[] = [];
+  selectedJobSheetId: number | null = null;
   linkedJobSheet: {
     jobCard: string;
     clientName: string;
@@ -52,12 +55,14 @@ export class SupplierBillFormComponent implements OnInit {
     private billService: SupplierBillService,
     private supplierService: SupplierService,
     private poService: PurchaseOrderService,
+    private jobSheetService: ProductionJobSheetService,
     private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
     this.initForm();
     this.loadSuppliers();
+    this.loadJobSheets();
 
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam && !Number.isNaN(Number(idParam))) {
@@ -68,6 +73,114 @@ export class SupplierBillFormComponent implements OnInit {
       this.loadNextInternalBillNumber();
       this.applyJobSheetQueryParams();
     }
+  }
+
+  private loadJobSheets(): void {
+    this.jobSheetService.getAll().subscribe({
+      next: (list) => {
+        this.jobSheets = list || [];
+        if (this.linkedJobSheet?.jobCard) {
+          const match = this.jobSheets.find(j => j.jobCardNumber === this.linkedJobSheet?.jobCard);
+          if (match?.id) {
+            this.selectedJobSheetId = match.id;
+          }
+        }
+        this.cdr.markForCheck();
+      },
+      error: () => {}
+    });
+  }
+
+  onJobSheetSelected(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const id = select.value ? Number(select.value) : null;
+    this.selectedJobSheetId = id;
+
+    if (!id) {
+      this.linkedJobSheet = null;
+      this.cdr.markForCheck();
+      return;
+    }
+
+    const js = this.jobSheets.find(j => j.id === id);
+    if (!js) return;
+
+    // Try reading internal cost estimates saved on this Job Sheet
+    let estimatedAmount = 0;
+    let stageLabel = 'Production Job';
+    let matchedSupplierId: number | null = this.selectedSupplier?.id ?? null;
+
+    try {
+      const raw = localStorage.getItem(`zp_jobsheet_costs_${(js.jobCardNumber || '').trim()}`);
+      if (raw) {
+        const rows = JSON.parse(raw) as Array<{ key: string; cost: number; supplierId: number | null }>;
+        const labels: Record<string, string> = {
+          paper: 'Paper / Stock',
+          printing: 'Printing & Plates',
+          lamination: 'Lamination',
+          dieCutting: 'Die Cutting',
+          binding: 'Binding',
+          uvCoating: 'UV Coating',
+          packing: 'Packing & Delivery'
+        };
+        const relevant = matchedSupplierId
+          ? rows.filter(r => r.supplierId === matchedSupplierId && (Number(r.cost) || 0) > 0)
+          : rows.filter(r => (Number(r.cost) || 0) > 0);
+        const activeRows = relevant.length > 0 ? relevant : rows.filter(r => (Number(r.cost) || 0) > 0);
+        if (activeRows.length > 0) {
+          estimatedAmount = Math.round(activeRows.reduce((s, r) => s + (Number(r.cost) || 0), 0) * 100) / 100;
+          stageLabel = activeRows.map(r => labels[r.key] || r.key).join(', ');
+          if (!matchedSupplierId && activeRows[0].supplierId) {
+            matchedSupplierId = activeRows[0].supplierId;
+          }
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    this.linkedJobSheet = {
+      jobCard: js.jobCardNumber,
+      clientName: js.customerName || '',
+      jobName: js.jobName || '',
+      stage: stageLabel,
+      estimatedAmount,
+      supplierId: matchedSupplierId
+    };
+
+    const descParts = [
+      js.jobCardNumber ? `Job Card: ${js.jobCardNumber}` : '',
+      js.customerName ? `Client: ${js.customerName}` : '',
+      js.jobName ? `Job: ${js.jobName}` : ''
+    ].filter(Boolean);
+
+    this.billForm.patchValue({
+      description: descParts.join(' | ')
+    });
+
+    // If first line item is empty, pre-fill it with the linked job sheet info
+    if (this.items.length === 1) {
+      const first = this.items.at(0);
+      const firstDesc = (first.get('itemDescription')?.value || '').trim();
+      const firstPrice = Number(first.get('unitPrice')?.value) || 0;
+      if (!firstDesc && firstPrice === 0) {
+        first.patchValue({
+          itemDescription: `${stageLabel} — ${js.jobName} (${js.jobCardNumber}${js.customerName ? ' / ' + js.customerName : ''})`,
+          quantity: 1,
+          unitPrice: estimatedAmount
+        });
+      }
+    }
+
+    // Auto-select supplier if not already chosen and job sheet had one assigned
+    if (!this.selectedSupplier && matchedSupplierId) {
+      const matchSup = this.suppliers.find(s => s.id === matchedSupplierId);
+      if (matchSup) {
+        this.selectSupplier(matchSup);
+      }
+    }
+
+    this.cdr.markForCheck();
   }
 
   private applyJobSheetQueryParams(): void {
