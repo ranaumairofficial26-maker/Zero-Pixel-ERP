@@ -24,7 +24,28 @@ export class AuthService {
   private readonly USER_KEY = 'zeropixel_admin_user';
 
   currentUser = signal<AdminUser | null>(this.getStoredUser());
-  token = signal<string | null>(this.getStoredToken());
+  token = signal<string | null>(this.getValidStoredToken());
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (event: StorageEvent) => {
+        if (event.key === this.TOKEN_KEY) {
+          const nextToken = this.getValidStoredToken();
+          this.token.set(nextToken);
+          if (!nextToken) {
+            this.currentUser.set(null);
+            if (!this.router.url.startsWith('/login')) {
+              this.router.navigate(['/login']);
+            }
+          } else {
+            this.currentUser.set(this.getStoredUser());
+          }
+        } else if (event.key === this.USER_KEY) {
+          this.currentUser.set(this.getStoredUser());
+        }
+      });
+    }
+  }
 
   private get baseUrl(): string {
     if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
@@ -68,20 +89,38 @@ export class AuthService {
     );
   }
 
-  logout(): void {
+  logout(returnUrl?: string): void {
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.USER_KEY);
     this.token.set(null);
     this.currentUser.set(null);
-    this.router.navigate(['/login']);
+    if (returnUrl && returnUrl !== '/' && !returnUrl.startsWith('/login')) {
+      this.router.navigate(['/login'], { queryParams: { returnUrl } });
+    } else {
+      this.router.navigate(['/login']);
+    }
   }
 
   isAuthenticated(): boolean {
-    return !!this.getStoredToken();
+    const validToken = this.getValidStoredToken();
+    if (!validToken) {
+      if (this.token()) {
+        this.token.set(null);
+        this.currentUser.set(null);
+      }
+      return false;
+    }
+    if (this.token() !== validToken) {
+      this.token.set(validToken);
+    }
+    if (!this.currentUser()) {
+      this.currentUser.set(this.getStoredUser());
+    }
+    return true;
   }
 
   getToken(): string | null {
-    return this.token() || this.getStoredToken();
+    return this.getValidStoredToken();
   }
 
   private setSession(authResult: AuthResponse): void {
@@ -113,6 +152,31 @@ export class AuthService {
   private getStoredToken(): string | null {
     if (typeof localStorage === 'undefined') return null;
     return localStorage.getItem(this.TOKEN_KEY);
+  }
+
+  private getValidStoredToken(): string | null {
+    const raw = this.getStoredToken();
+    if (!raw) return null;
+    if (this.isTokenExpired(raw)) {
+      localStorage.removeItem(this.TOKEN_KEY);
+      localStorage.removeItem(this.USER_KEY);
+      return null;
+    }
+    return raw;
+  }
+
+  private isTokenExpired(token: string): boolean {
+    try {
+      const parts = token.split('.');
+      if (parts.length !== 3) return true;
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      const payload = JSON.parse(atob(padded));
+      if (typeof payload?.exp !== 'number') return false;
+      return payload.exp * 1000 <= Date.now();
+    } catch {
+      return true;
+    }
   }
 
   private getStoredUser(): AdminUser | null {
