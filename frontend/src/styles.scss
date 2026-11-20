@@ -106,3 +106,51 @@ button, input, select, textarea {
     background: #ffffff !important;
   }
 }
+
+/* ========================================================================== */
+/* GLOBAL UNIFIED BACK BUTTON STYLING ACROSS ALL ERP PAGES                    */
+/* ========================================================================== */
+a.btn-back,
+button.btn-back,
+a.back-link,
+button.back-link,
+a.btn-back-link,
+button.btn-back-link {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.5rem !important;
+  padding: 0.65rem 1.25rem !important;
+  min-height: 40px !important;
+  border-radius: 10px !important;
+  border: 1.5px solid #bae6fd !important;
+  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%) !important;
+  color: #0369a1 !important;
+  font-size: 0.94rem !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  text-decoration: none !important;
+  cursor: pointer !important;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.12) !important;
+  transition: all 0.18s ease !important;
+  white-space: nowrap !important;
+
+  &:hover {
+    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+    color: #ffffff !important;
+    border-color: #0284c7 !important;
+    box-shadow: 0 6px 16px rgba(2, 132, 199, 0.25) !important;
+    transform: translateX(-2px) !important;
+    text-decoration: none !important;
+  }
+
+  &:active {
+    transform: translateX(0) scale(0.98) !important;
+  }
+
+  svg {
+    width: 17px !important;
+    height: 17px !important;
+    flex-shrink: 0 !important;
+  }
+}
