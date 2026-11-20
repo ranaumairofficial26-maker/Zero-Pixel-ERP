@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { CustomerService } from '../../services/customer.service';
 import { Customer, DuplicateWarningResponse } from '../../models/customer.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { FormDraftService } from '../../../../core/services/form-draft.service';
 
 @Component({
   selector: 'app-customer-form',
@@ -17,7 +18,9 @@ export class CustomerFormComponent implements OnInit {
   private fb = inject(FormBuilder);
   private customerService = inject(CustomerService);
   private toastService = inject(ToastService);
+  private draftService = inject(FormDraftService);
   private router = inject(Router);
+  private readonly DRAFT_KEY = 'customer_create';
 
   @Input() customerToEdit?: Customer | null;
   @Output() saved = new EventEmitter<Customer>();
@@ -29,6 +32,22 @@ export class CustomerFormComponent implements OnInit {
 
   ngOnInit(): void {
     this.initForm();
+    if (!this.customerToEdit) {
+      const savedDraft = this.draftService.load<Record<string, any>>(this.DRAFT_KEY);
+      if (savedDraft) {
+        this.customerForm.patchValue(savedDraft, { emitEvent: false });
+      }
+      this.customerForm.valueChanges.subscribe((val) => {
+        const hasAnyValue = Object.entries(val || {}).some(
+          ([k, v]) => k !== 'isActive' && typeof v === 'string' && v.trim().length > 0
+        );
+        if (hasAnyValue) {
+          this.draftService.save(this.DRAFT_KEY, val);
+        } else {
+          this.draftService.clear(this.DRAFT_KEY);
+        }
+      });
+    }
   }
 
   private initForm(): void {
@@ -107,6 +126,7 @@ export class CustomerFormComponent implements OnInit {
         next: (created) => {
           this.isSubmitting.set(false);
           this.duplicateWarning.set(null);
+          this.draftService.clear(this.DRAFT_KEY);
           this.toastService.success(`Customer "${created.companyName}" created successfully!`, 'Customer Created');
           this.saved.emit(created);
         },

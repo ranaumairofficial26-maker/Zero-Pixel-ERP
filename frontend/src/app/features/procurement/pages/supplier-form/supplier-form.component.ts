@@ -5,6 +5,7 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, FormArray, Validators } fr
 import { finalize } from 'rxjs';
 import { SupplierService } from '../../services/supplier.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { FormDraftService } from '../../../../core/services/form-draft.service';
 import { CreateSupplierRequest } from '../../models/supplier.model';
 
 @Component({
@@ -18,6 +19,8 @@ export class SupplierFormComponent implements OnInit {
   private fb = inject(FormBuilder);
   private supplierService = inject(SupplierService);
   private toastService = inject(ToastService);
+  private draftService = inject(FormDraftService);
+  private readonly DRAFT_KEY = 'supplier_create';
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
@@ -43,6 +46,33 @@ export class SupplierFormComponent implements OnInit {
       this.isEditMode = true;
       this.supplierId = Number(idParam);
       this.loadSupplierForEdit(this.supplierId);
+    } else {
+      const savedDraft = this.draftService.load<any>(this.DRAFT_KEY);
+      if (savedDraft) {
+        this.supplierForm.patchValue({
+          supplierName: savedDraft.supplierName || '',
+          contactPerson: savedDraft.contactPerson || '',
+          phoneNumber: savedDraft.phoneNumber || '',
+          email: savedDraft.email || '',
+          address: savedDraft.address || '',
+          leadTimeWorkingDays: savedDraft.leadTimeWorkingDays ?? null,
+          status: savedDraft.status || 'Active',
+          bankName: savedDraft.bankName || '',
+          accountName: savedDraft.accountName || '',
+          accountNumberOrIban: savedDraft.accountNumberOrIban || ''
+        }, { emitEvent: false });
+        if (Array.isArray(savedDraft.services)) {
+          this.services.clear();
+          savedDraft.services.forEach((s: string) => this.addService(s));
+        }
+      }
+      this.supplierForm.valueChanges.subscribe((val) => {
+        if (!this.isEditMode) {
+          const hasData = (val?.supplierName || '').trim() || (val?.contactPerson || '').trim() || (val?.phoneNumber || '').trim() || (val?.email || '').trim();
+          if (hasData) this.draftService.save(this.DRAFT_KEY, val);
+          else this.draftService.clear(this.DRAFT_KEY);
+        }
+      });
     }
   }
 
@@ -164,6 +194,9 @@ export class SupplierFormComponent implements OnInit {
       })
     ).subscribe({
       next: (saved) => {
+        if (!this.isEditMode) {
+          this.draftService.clear(this.DRAFT_KEY);
+        }
         this.toastService.success(
           this.isEditMode
             ? `Supplier "${saved.supplierName}" updated successfully.`

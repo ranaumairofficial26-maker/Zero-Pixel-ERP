@@ -7,6 +7,7 @@ import { Invoice, InvoiceAdjustmentType } from '../../models/invoice.model';
 import { CustomerService } from '../../../customers/services/customer.service';
 import { Customer } from '../../../customers/models/customer.model';
 import { InvoiceShareModalComponent } from '../../components/invoice-share-modal/invoice-share-modal.component';
+import { FormDraftService } from '../../../../core/services/form-draft.service';
 
 @Component({
   selector: 'app-invoice-form',
@@ -19,6 +20,8 @@ export class InvoiceFormComponent implements OnInit {
   private fb = inject(FormBuilder);
   private invoiceService = inject(InvoiceService);
   private customerService = inject(CustomerService);
+  private draftService = inject(FormDraftService);
+  private readonly DRAFT_KEY = 'invoice_create';
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
@@ -134,10 +137,40 @@ export class InvoiceFormComponent implements OnInit {
       this.loadInvoiceForEdit(this.invoiceId);
     } else {
       this.isEditMode = false;
-      // Add first initial row
+      const savedDraft = this.draftService.load<any>(this.DRAFT_KEY);
+      if (savedDraft) {
+        this.invoiceForm.patchValue({
+          customerId: savedDraft.customerId ?? null,
+          invoiceDate: savedDraft.invoiceDate || new Date().toISOString().split('T')[0],
+          ntnNumber: savedDraft.ntnNumber || '',
+          clientPoNumber: savedDraft.clientPoNumber || '',
+          adjustmentType: savedDraft.adjustmentType || 'tax_amount',
+          advance: savedDraft.advance ?? 0,
+          previousBalance: savedDraft.previousBalance ?? null,
+          notes: savedDraft.notes ?? this.invoiceForm.get('notes')?.value
+        }, { emitEvent: false });
+
+        if (savedDraft.customerId) {
+          this.onCustomerChange(savedDraft.customerId);
+        }
+
+        if (Array.isArray(savedDraft.items) && savedDraft.items.length > 0) {
+          while (this.items.length !== 0) this.items.removeAt(0);
+          savedDraft.items.forEach((it: any) => this.addItem(it));
+        }
+      }
+
+      // Add first initial row if still empty
       if (this.items.length === 0) {
         this.addItem();
       }
+
+      this.invoiceForm.valueChanges.subscribe((val) => {
+        if (!this.isEditMode) {
+          this.draftService.save(this.DRAFT_KEY, val);
+        }
+      });
+
       this.loadNextInvoiceNumber();
       this.loading = false;
       this.cdr.markForCheck();
@@ -418,6 +451,7 @@ export class InvoiceFormComponent implements OnInit {
         next: (res) => {
           this.saving = false;
           this.savingAndDownloading = false;
+          this.draftService.clear(this.DRAFT_KEY);
           this.handleSaveSuccess(res, downloadPdfImmediately);
           this.cdr.markForCheck();
           this.cdr.detectChanges();
@@ -435,6 +469,7 @@ export class InvoiceFormComponent implements OnInit {
         next: (res) => {
           this.saving = false;
           this.savingAndDownloading = false;
+          this.draftService.clear(this.DRAFT_KEY);
           this.handleSaveSuccess(res, downloadPdfImmediately);
           this.cdr.markForCheck();
           this.cdr.detectChanges();
