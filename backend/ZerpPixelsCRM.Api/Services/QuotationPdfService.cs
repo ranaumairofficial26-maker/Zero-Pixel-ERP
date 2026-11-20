@@ -379,26 +379,6 @@ public class QuotationPdfService
                     });
                 });
             });
-
-            // Digital Signature Block at the end of Quotation
-            col.Item().PaddingTop(26).AlignRight().Column(sigCol =>
-            {
-                var sigBytes = GetSignatureBytes();
-                if (sigBytes != null && sigBytes.Length > 0)
-                {
-                    sigCol.Item().AlignRight().MaxWidth(120).Image(sigBytes);
-                }
-                else
-                {
-                    sigCol.Item().AlignRight().Text("ZERO PIXEL").FontSize(11).Bold().FontColor(BrandPrimary);
-                }
-
-                sigCol.Item().PaddingTop(4).MaxWidth(240).AlignRight()
-                    .Text("This signature is valid for this digitally generated invoice only and is not authorized for any other use.")
-                    .FontSize(7.2f)
-                    .Italic()
-                    .FontColor(TextMuted);
-            });
         });
     }
 
@@ -406,6 +386,26 @@ public class QuotationPdfService
     {
         container.Column(col =>
         {
+            // Digital Signature Block pinned to bottom-left of the full page
+            col.Item().PaddingBottom(8).AlignLeft().Column(sigCol =>
+            {
+                var sigBytes = GetSignatureBytes();
+                if (sigBytes != null && sigBytes.Length > 0)
+                {
+                    sigCol.Item().AlignLeft().MaxWidth(115).Image(sigBytes);
+                }
+                else
+                {
+                    sigCol.Item().AlignLeft().Text("ZERO PIXEL").FontSize(11).Bold().FontColor(BrandPrimary);
+                }
+
+                sigCol.Item().PaddingTop(3).AlignLeft()
+                    .Text("This signature is valid for this digitally generated invoice only and is not authorized for any other use.")
+                    .FontSize(7.2f)
+                    .Italic()
+                    .FontColor(TextMuted);
+            });
+
             col.Item().LineHorizontal(1).LineColor(BorderColor);
             col.Item().PaddingTop(5).Row(row =>
             {
