@@ -156,7 +156,11 @@ export class InvoiceFormComponent implements OnInit {
 
         if (Array.isArray(savedDraft.items) && savedDraft.items.length > 0) {
           while (this.items.length !== 0) this.items.removeAt(0);
-          savedDraft.items.forEach((it: any) => this.addItem(it));
+          savedDraft.items.forEach((it: any) => {
+            this.addItem();
+            const row = this.items.at(this.items.length - 1);
+            row.patchValue(it, { emitEvent: false });
+          });
         }
       }
 
