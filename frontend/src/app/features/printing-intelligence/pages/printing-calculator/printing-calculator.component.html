@@ -855,53 +855,52 @@
               <div class="kv-row">
                 <span class="kv-label">Category</span>
                 <span class="kv-sep">:</span>
-                <span class="kv-val">{{ selectedCategoryName !== 'Not Selected' ? selectedCategoryName : 'Corporate
-                  Stationery' }}</span>
+                <span class="kv-val">{{ selectedCategoryName !== 'Not Selected' ? selectedCategoryName : '—' }}</span>
               </div>
               <div class="kv-row">
                 <span class="kv-label">Item</span>
                 <span class="kv-sep">:</span>
-                <span class="kv-val">{{ selectedItem?.itemName || 'Document Envelope' }}</span>
+                <span class="kv-val">{{ selectedItem?.itemName || '—' }}</span>
               </div>
               <div class="kv-row">
                 <span class="kv-label">Size</span>
                 <span class="kv-sep">:</span>
                 <span class="kv-val">{{ displayedWidth && displayedHeight ? (displayedWidth + ' × ' + displayedHeight +
-                  ' ' + selectedUnit) : '330 × 254 mm' }}</span>
+                  ' ' + selectedUnit) : '—' }}</span>
               </div>
               <div class="kv-row">
                 <span class="kv-label">Printing Side</span>
                 <span class="kv-sep">:</span>
-                <span class="kv-val">{{ printingSide || 'Backside' }}</span>
+                <span class="kv-val">{{ printingSide || '—' }}</span>
               </div>
               <div class="kv-row">
                 <span class="kv-label">Printing Color</span>
                 <span class="kv-sep">:</span>
                 <span class="kv-val">
-                  {{ printingColorCount.value ? (printingColorCount.value + ' Colors') : '5 Colors' }}
+                  {{ printingColorCount.value ? (printingColorCount.value + ' Colors') : '—' }}
                 </span>
               </div>
               <div class="kv-row">
                 <span class="kv-label">Plate / CTP</span>
                 <span class="kv-sep">:</span>
                 <span class="kv-val">
-                  {{ (plateType || 'CTP') + ' (' + (plateSizeCode || '5A') + ', ' + (filmType || 'Positive') + ')' }}
+                  {{ plateType ? (plateType + (plateSizeCode && filmType ? ' (' + plateSizeCode + ', ' + filmType + ')' : (plateSizeCode ? ' (' + plateSizeCode + ')' : (filmType ? ' (' + filmType + ')' : '')))) : '—' }}
                 </span>
               </div>
               <div class="kv-row">
                 <span class="kv-label">Printing Machine</span>
                 <span class="kv-sep">:</span>
-                <span class="kv-val">{{ printingMachine || 'Solna' }}</span>
+                <span class="kv-val">{{ printingMachine || '—' }}</span>
               </div>
               <div class="kv-row">
                 <span class="kv-label">Lamination</span>
                 <span class="kv-sep">:</span>
-                <span class="kv-val">{{ laminationType || 'Glossy' }}</span>
+                <span class="kv-val">{{ laminationType || '—' }}</span>
               </div>
               <div class="kv-row">
                 <span class="kv-label">Quantity</span>
                 <span class="kv-sep">:</span>
-                <span class="kv-val">{{ (printingCostQuantity || 5000 | number) }} Sheets</span>
+                <span class="kv-val">{{ (printingCostQuantity || 0) | number }} Sheets</span>
               </div>
             </div>
           </div>
@@ -920,29 +919,29 @@
             <div class="cost-rows-list">
               <div class="cost-row-item">
                 <span class="cost-row-label">Printing Color Cost</span>
-                <span class="cost-row-amount">Rs. {{ (printingColorCost || 1250) | number:'1.0-0' }}</span>
+                <span class="cost-row-amount">Rs. {{ (printingColorCost || 0) | number:'1.0-0' }}</span>
               </div>
 
               <div class="cost-row-item">
                 <span class="cost-row-label">Plate / CTP Cost</span>
-                <span class="cost-row-amount">Rs. {{ (plateCost || 2200) | number:'1.0-0' }}</span>
+                <span class="cost-row-amount">Rs. {{ (plateCost || 0) | number:'1.0-0' }}</span>
               </div>
 
               <div class="cost-row-item">
                 <span class="cost-row-label">Printing (Machine) Cost</span>
-                <span class="cost-row-amount">Rs. {{ (machinePrintingCost || 7500) | number:'1.0-0' }}</span>
+                <span class="cost-row-amount">Rs. {{ (machinePrintingCost || 0) | number:'1.0-0' }}</span>
               </div>
 
               <div class="cost-row-item">
                 <span class="cost-row-label">Lamination Cost</span>
-                <span class="cost-row-amount">Rs. {{ (laminationCost || 3750) | number:'1.0-0' }}</span>
+                <span class="cost-row-amount">Rs. {{ (laminationCost || 0) | number:'1.0-0' }}</span>
               </div>
             </div>
 
             <!-- TOTAL PRODUCTION COST BANNER -->
             <div class="total-production-highlight-box">
               <span class="total-prod-label">Total Production Cost</span>
-              <span class="total-prod-val">Rs. {{ (activeTotalProductionCost || 14700) | number:'1.0-0' }}</span>
+              <span class="total-prod-val">Rs. {{ (activeTotalProductionCost || 0) | number:'1.0-0' }}</span>
             </div>
           </div>
 

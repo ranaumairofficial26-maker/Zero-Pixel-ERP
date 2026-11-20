@@ -1030,7 +1030,11 @@ export class PrintingCalculatorComponent implements OnInit {
   computeSteps4To6Costs(): void {
     // 1. Step 4 — Plate / CTP Cost
     let pCost = 0;
-    if (this.plateType === 'No Plate Required' || this.plateMakingMethod === 'No Plate Required') {
+    if (
+      (!this.plateType && !this.plateMakingMethod) ||
+      this.plateType === 'No Plate Required' ||
+      this.plateMakingMethod === 'No Plate Required'
+    ) {
       pCost = 0;
     } else {
       if (this.printingMachine === 'Solna' || this.printingMachine === 'Solna 125' || this.plateSizeCode === '645 × 510' || this.plateSizeCode === '5A') {
@@ -1603,6 +1607,8 @@ export class PrintingCalculatorComponent implements OnInit {
 
     // Reset Step 1 & 2
     this.selectedCategoryId = 0;
+    this.categorySearchTerm = '';
+    this.itemSearchTerm = '';
     this.filteredItems = [];
     this.selectedItemId = 0;
     this.selectedItem = null;
@@ -1625,9 +1631,12 @@ export class PrintingCalculatorComponent implements OnInit {
     this.applyPerColorFormula = false;
 
     // Reset Step 4
+    this.plateType = '';
     this.plateMakingMethod = '';
+    this.plateSizeCode = '';
     this.plateSizeSearchTerm = '';
     this.selectedPlateSizeId = '';
+    this.selectedPlatePreset = null;
     this.plateCode = '';
     this.filmType = '';
     this.plateQuantity = null;
@@ -1644,16 +1653,20 @@ export class PrintingCalculatorComponent implements OnInit {
     this.isFilmQuantityManual = false;
     this.ratePerFilm = null;
     this.otherPrepressCharges = null;
+    this.filmCost = 0;
 
     // Reset Step 5
     this.printingMachineSearchTerm = '';
     this.printingMachine = '';
+    this.step5PrintingColor = '';
+    this.printingCostMethod = 'Per Sheet';
+    this.printingCostRate = null;
+    this.printingCostQuantity = null;
     this.printingChargeType = 'Print Per Plate';
     this.printingChargeRate = null;
     this.printingChargeQty = null;
     this.customPrintingMachine = '';
     this.printingQuantity = null;
-    this.printingCostMethod = '';
     this.perColorRateScope = 'FlatPerColor';
     this.printingRate = null;
     this.manualPrintingAmount = null;
@@ -1664,7 +1677,9 @@ export class PrintingCalculatorComponent implements OnInit {
     // Reset Step 6
     this.laminationType = '';
     this.laminationSides = 'Single Side';
-    this.laminationCostMethod = 'PerSquareFoot';
+    this.laminationCostMethod = 'Per Sheet';
+    this.laminationCostRate = null;
+    this.laminationCostQuantity = null;
     this.laminationRatePerSqFt = null;
     this.laminationQuantity = null;
     this.glossyLaminationRate = 2.80;
@@ -1673,6 +1688,14 @@ export class PrintingCalculatorComponent implements OnInit {
     this.laminationSheetHeightInches = null;
     this.applyLaminationSideMultiplier = true;
     this.manualLaminationAmount = null;
+
+    // Reset Computed Outputs
+    this.plateCost = 0;
+    this.prepressCost = 0;
+    this.baseMachinePrintingCost = 0;
+    this.machinePrintingCost = 0;
+    this.laminationCost = 0;
+    this.activeSummaryQuantityIndex = 0;
 
     // Reset Step 7 & 8
     this.selectedMaterialId = 0;
