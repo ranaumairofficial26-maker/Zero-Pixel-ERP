@@ -5,6 +5,8 @@ import { FormsModule } from '@angular/forms';
 import { switchMap, finalize } from 'rxjs';
 import { InvoiceService } from '../../services/invoice.service';
 import { InvoiceListItem } from '../../models/invoice.model';
+import { CustomerService } from '../../../customers/services/customer.service';
+import { Customer } from '../../../customers/models/customer.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { InvoiceShareModalComponent, ShareableInvoice } from '../../components/invoice-share-modal/invoice-share-modal.component';
 
@@ -17,6 +19,7 @@ import { InvoiceShareModalComponent, ShareableInvoice } from '../../components/i
 })
 export class InvoiceListComponent implements OnInit {
   private invoiceService = inject(InvoiceService);
+  private customerService = inject(CustomerService);
   private toastService = inject(ToastService);
   private cdr = inject(ChangeDetectorRef);
 
@@ -41,6 +44,16 @@ export class InvoiceListComponent implements OnInit {
   markingPaidId: number | null = null;
   reversingPaidId: number | null = null;
   invoiceToReverse: InvoiceListItem | null = null;
+
+  // Opening Balance Modal State
+  showOpeningBalanceModal = false;
+  savingOpeningBalance = false;
+  loadingCustomers = false;
+  customersList: Customer[] = [];
+  openingCustomerId: number | null = null;
+  openingDate: string = new Date().toISOString().split('T')[0];
+  openingAmount: number | null = null;
+  openingNotes: string = 'Opening Balance brought forward (Prior to ERP)';
 
   ngOnInit(): void {
     this.loadInvoices();
@@ -354,6 +367,98 @@ export class InvoiceListComponent implements OnInit {
         this.toastService.error(msg, 'Reverse Failed');
         this.cdr.markForCheck();
         this.cdr.detectChanges();
+      }
+    });
+  }
+
+  openOpeningBalanceModal(): void {
+    this.showOpeningBalanceModal = true;
+    this.openingCustomerId = null;
+    this.openingDate = new Date().toISOString().split('T')[0];
+    this.openingAmount = null;
+    this.openingNotes = 'Opening Balance brought forward (Prior to ERP)';
+
+    if (this.customersList.length === 0) {
+      this.loadingCustomers = true;
+      this.customerService.getCustomers('', 'active', 1, 200).subscribe({
+        next: (res) => {
+          this.customersList = res.items || [];
+          this.loadingCustomers = false;
+          this.cdr.markForCheck();
+          this.cdr.detectChanges();
+        },
+        error: () => {
+          this.loadingCustomers = false;
+          this.toastService.error('Unable to load customers list.', 'Error');
+          this.cdr.markForCheck();
+          this.cdr.detectChanges();
+        }
+      });
+    }
+    this.cdr.markForCheck();
+    this.cdr.detectChanges();
+  }
+
+  closeOpeningBalanceModal(): void {
+    if (this.savingOpeningBalance) return;
+    this.showOpeningBalanceModal = false;
+    this.cdr.markForCheck();
+    this.cdr.detectChanges();
+  }
+
+  saveOpeningBalance(): void {
+    if (this.savingOpeningBalance) return;
+    const custId = Number(this.openingCustomerId || 0);
+    const amt = Math.round((Number(this.openingAmount) || 0) * 100) / 100;
+
+    if (custId <= 0) {
+      this.toastService.error('Please select a customer.', 'Validation');
+      return;
+    }
+    if (amt <= 0) {
+      this.toastService.error('Opening balance amount must be greater than zero.', 'Validation');
+      return;
+    }
+
+    const notesText = (this.openingNotes || '').trim() || 'Opening Balance brought forward (Prior to ERP)';
+    this.savingOpeningBalance = true;
+    this.cdr.markForCheck();
+    this.cdr.detectChanges();
+
+    this.invoiceService.createInvoice({
+      customerId: custId,
+      invoiceDate: this.openingDate ? new Date(this.openingDate).toISOString() : new Date().toISOString(),
+      adjustmentType: 'advance',
+      advance: 0,
+      notes: notesText,
+      items: [
+        {
+          grNumber: 'OPENING',
+          description: 'Opening Balance (Prior to ERP)',
+          quantity: 1,
+          rate: amt
+        }
+      ]
+    }).pipe(
+      finalize(() => {
+        this.savingOpeningBalance = false;
+        this.cdr.markForCheck();
+        this.cdr.detectChanges();
+      })
+    ).subscribe({
+      next: (created) => {
+        this.savingOpeningBalance = false;
+        this.showOpeningBalanceModal = false;
+        this.toastService.success(
+          `Opening Balance ${created.invoiceNumber} (Rs. ${amt.toLocaleString('en-PK', { minimumFractionDigits: 2 })}) added.`,
+          'Opening Balance Saved'
+        );
+        this.loadInvoices();
+      },
+      error: (err) => {
+        console.error('Failed to add opening balance:', err);
+        const msg = err?.error?.detail || err?.error?.title || 'Failed to save opening balance.';
+        this.toastService.error(msg, 'Save Failed');
       }
     });
   }
