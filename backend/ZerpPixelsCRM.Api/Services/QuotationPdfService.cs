@@ -105,7 +105,7 @@ public class QuotationPdfService
                     var logoBytes = GetLogoBytes();
                     if (logoBytes != null && logoBytes.Length > 0)
                     {
-                        brandCol.Item().MaxWidth(185).Image(logoBytes);
+                        brandCol.Item().MaxWidth(185).Image(logoBytes).UseOriginalImage();
                     }
                     else
                     {
@@ -392,18 +392,18 @@ public class QuotationPdfService
                 var sigBytes = GetSignatureBytes();
                 if (sigBytes != null && sigBytes.Length > 0)
                 {
-                    sigCol.Item().AlignLeft().MaxWidth(115).Image(sigBytes);
+                    sigCol.Item().AlignLeft().MaxWidth(120).Image(sigBytes).UseOriginalImage();
                 }
                 else
                 {
                     sigCol.Item().AlignLeft().Text("ZERO PIXEL").FontSize(11).Bold().FontColor(BrandPrimary);
                 }
 
-                sigCol.Item().PaddingTop(3).AlignLeft()
+                sigCol.Item().PaddingTop(4).AlignLeft()
                     .Text("This signature is valid for this digitally generated invoice only and is not authorized for any other use.")
-                    .FontSize(7.2f)
-                    .Italic()
-                    .FontColor(TextMuted);
+                    .FontSize(8.2f)
+                    .SemiBold()
+                    .FontColor("#334155");
             });
 
             col.Item().LineHorizontal(1).LineColor(BorderColor);
