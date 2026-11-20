@@ -128,8 +128,8 @@ public class CustomerReceiptRepository : ICustomerReceiptRepository
             .ToListAsync(ct);
 
         var total = Math.Round(rows.Sum(r => r.Amount), 2);
-        var cash = Math.Round(rows.Where(r => r.PaymentMethod.Equals("Cash", StringComparison.OrdinalIgnoreCase)).Sum(r => r.Amount), 2);
-        var bank = Math.Round(rows.Where(r => r.PaymentMethod.Equals("Bank Transfer", StringComparison.OrdinalIgnoreCase)).Sum(r => r.Amount), 2);
+        var cash = Math.Round(rows.Where(r => r.PaymentMethod.StartsWith("Cash", StringComparison.OrdinalIgnoreCase)).Sum(r => r.Amount), 2);
+        var bank = Math.Round(rows.Where(r => !r.PaymentMethod.StartsWith("Cash", StringComparison.OrdinalIgnoreCase)).Sum(r => r.Amount), 2);
 
         return (total, cash, bank, rows.Count);
     }

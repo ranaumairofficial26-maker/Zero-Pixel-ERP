@@ -37,7 +37,7 @@ export class FinanceReceiptFormComponent implements OnInit {
   selectedCustomer: FinanceCustomerListItem | null = null;
 
   receiptDate = '';
-  paymentMethod: 'Cash' | 'Bank Transfer' = 'Cash';
+  paymentMethod: string = 'Cash in Hand';
   paymentReference = '';
   receiptAmount = 0;
   remarks = '';

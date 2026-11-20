@@ -53,7 +53,7 @@ export interface ReceiptAllocationRequest {
 export interface CreateReceiptRequest {
   customerId: number;
   receiptDate: string;
-  paymentMethod: 'Cash' | 'Bank Transfer';
+  paymentMethod: string;
   receivingAccountId: number | null;
   paymentReference: string | null;
   amount: number;

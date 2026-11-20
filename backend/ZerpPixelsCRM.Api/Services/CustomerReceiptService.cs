@@ -7,7 +7,14 @@ namespace ZerpPixelsCRM.Api.Services;
 
 public class CustomerReceiptService : ICustomerReceiptService
 {
-    private static readonly string[] AllowedPaymentMethods = { "Cash", "Bank Transfer" };
+    private static readonly string[] AllowedPaymentMethods =
+    {
+        "Cash",
+        "Cash in Hand",
+        "Bank Transfer",
+        "ZEROPIXEL - Bank Islami",
+        "Naveed Ahmad - HBL"
+    };
 
     private readonly ICustomerReceiptRepository _receiptRepo;
     private readonly IFinanceCustomerService _customerService;
