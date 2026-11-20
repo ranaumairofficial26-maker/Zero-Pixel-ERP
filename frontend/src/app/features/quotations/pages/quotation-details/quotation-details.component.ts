@@ -310,16 +310,20 @@ import { QuotationApprovalDialogComponent } from '../../components/quotation-app
             </div>
 
             <!-- Notes & Terms Full View -->
-            @if (quotation.activeRevision.termsAndConditions) {
-              <div class="info-card">
-                <div class="card-title-row">
-                  <h3>Terms & Conditions</h3>
-                </div>
-                <div class="terms-text">
-                  {{ quotation.activeRevision.termsAndConditions }}
-                </div>
+            <div class="info-card">
+              <div class="card-title-row">
+                <h3>Terms & Conditions</h3>
               </div>
-            }
+              <div class="terms-text" style="white-space: pre-line;">1. All creative tasks price are valid for 1 month.
+2. All printing tasks price are valid till subject to the paper rate change.
+3. We will revise our agreement details mutually if further revisions/iterations are required or any changes are required which might have any effect on time and cost.
+4. Payment will be made according to the following schedule:
+   a: 50% at the time of contract signing/order placement
+   b: 50% at the time of final delivery/before delivery
+5. Taxes are applicable as per the tangible/intangible (after discussion)
+6. The time duration for current task is as agreed working days on call
+7. Work will be started after confirmation of P.O with advance payment</div>
+            </div>
           </div>
 
           <!-- Right Column: Revisions History & Logs -->

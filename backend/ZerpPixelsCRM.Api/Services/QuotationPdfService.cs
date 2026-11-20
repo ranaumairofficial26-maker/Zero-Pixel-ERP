@@ -332,10 +332,17 @@ public class QuotationPdfService
                     }
 
                     notesCol.Item().PaddingTop(6).Text("Terms & Conditions:").Bold().FontSize(8.5f);
-                    var terms = !string.IsNullOrWhiteSpace(revision.TermsAndConditions)
-                        ? revision.TermsAndConditions
-                        : "1. 50% advance payment required upon quotation approval.\n2. Delivery timeline starts after sample approval.\n3. Quotation is valid until the specified date above.";
-                    notesCol.Item().PaddingTop(2).Text(terms).FontSize(8).FontColor(TextMuted);
+                    const string standardTerms =
+                        "1. All creative tasks price are valid for 1 month.\n" +
+                        "2. All printing tasks price are valid till subject to the paper rate change.\n" +
+                        "3. We will revise our agreement details mutually if further revisions/iterations are required or any changes are required which might have any effect on time and cost.\n" +
+                        "4. Payment will be made according to the following schedule:\n" +
+                        "   a: 50% at the time of contract signing/order placement\n" +
+                        "   b: 50% at the time of final delivery/before delivery\n" +
+                        "5. Taxes are applicable as per the tangible/intangible (after discussion)\n" +
+                        "6. The time duration for current task is as agreed working days on call\n" +
+                        "7. Work will be started after confirmation of P.O with advance payment";
+                    notesCol.Item().PaddingTop(2).Text(standardTerms).FontSize(7.8f).LineHeight(1.25f).FontColor(TextMuted);
                 });
 
                 row.Spacing(20);

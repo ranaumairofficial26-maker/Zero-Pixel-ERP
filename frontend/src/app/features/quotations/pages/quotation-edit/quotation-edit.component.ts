@@ -364,7 +364,7 @@ import { QuotationDetails } from '../../models/quotation.models';
 
                 <div class="field-item span-2">
                   <label class="field-label">Terms & Conditions</label>
-                  <textarea formControlName="termsAndConditions" rows="3" class="form-textarea"></textarea>
+                  <textarea formControlName="termsAndConditions" rows="8" class="form-textarea"></textarea>
                 </div>
               </div>
             </div>
@@ -1195,7 +1195,16 @@ export class QuotationEditComponent implements OnInit {
       taxRate: rev.taxRate,
       internalNotes: rev.internalNotes || '',
       customerNotes: rev.customerNotes || '',
-      termsAndConditions: rev.termsAndConditions || ''
+      termsAndConditions:
+        '1. All creative tasks price are valid for 1 month.\n' +
+        '2. All printing tasks price are valid till subject to the paper rate change.\n' +
+        '3. We will revise our agreement details mutually if further revisions/iterations are required or any changes are required which might have any effect on time and cost.\n' +
+        '4. Payment will be made according to the following schedule:\n' +
+        '   a: 50% at the time of contract signing/order placement\n' +
+        '   b: 50% at the time of final delivery/before delivery\n' +
+        '5. Taxes are applicable as per the tangible/intangible (after discussion)\n' +
+        '6. The time duration for current task is as agreed working days on call\n' +
+        '7. Work will be started after confirmation of P.O with advance payment'
     });
 
     this.itemsArray.clear();
