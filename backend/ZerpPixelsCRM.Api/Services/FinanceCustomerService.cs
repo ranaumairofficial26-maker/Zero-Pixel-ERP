@@ -602,6 +602,7 @@ public class FinanceCustomerService : IFinanceCustomerService
                 CreatedAt = r.CreatedAt,
                 AdjustmentType = string.IsNullOrWhiteSpace(r.AdjustmentType) ? "advance" : r.AdjustmentType,
                 Balance = Math.Round(r.Balance + (r.PreviousBalance ?? 0m), 2),
+                PreviousBalance = Math.Round(r.PreviousBalance ?? 0m, 2),
                 ReceivedAdvance = isAdvance ? r.Advance : 0m
             };
         }).ToList();

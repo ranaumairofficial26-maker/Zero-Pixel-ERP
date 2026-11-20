@@ -27,6 +27,7 @@ public static class CustomerLedgerBuilder
         public DateTime CreatedAt { get; set; }
         public string AdjustmentType { get; set; } = "advance";
         public decimal Balance { get; set; }
+        public decimal PreviousBalance { get; set; }
         public decimal ReceivedAdvance { get; set; }
     }
 
@@ -85,11 +86,15 @@ public static class CustomerLedgerBuilder
                 _ => string.Empty
             };
 
+            var prevNote = inv.PreviousBalance > 0
+                ? $" — Includes Previous Balance: Rs. {inv.PreviousBalance:N2}"
+                : string.Empty;
+
             raw.Add(new RawEntry
             {
                 Date = inv.InvoiceDate, CreatedAt = inv.CreatedAt, EntityId = inv.Id, Sequence = 0,
                 Reference = inv.InvoiceNumber, Type = "Sales Invoice",
-                Description = $"Sales invoice {inv.InvoiceNumber}{suffix}",
+                Description = $"Sales invoice {inv.InvoiceNumber}{suffix}{prevNote}",
                 Debit = invoiced, Credit = 0m
             });
 
