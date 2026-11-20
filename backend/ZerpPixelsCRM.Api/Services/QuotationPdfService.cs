@@ -13,6 +13,34 @@ public class QuotationPdfService
     private static readonly string BorderColor = "#E2E8F0";
     private static readonly string BgLight = "#F8FAFC";
     private static byte[]? _cachedLogoBytes;
+    private static byte[]? _cachedSignatureBytes;
+
+    private static byte[]? GetSignatureBytes()
+    {
+        if (_cachedSignatureBytes != null) return _cachedSignatureBytes;
+
+        var paths = new[]
+        {
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "zeropixel_signature.png"),
+            Path.Combine(Directory.GetCurrentDirectory(), "Assets", "zeropixel_signature.png"),
+            Path.Combine(Directory.GetCurrentDirectory(), "backend", "ZerpPixelsCRM.Api", "Assets", "zeropixel_signature.png"),
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "Assets", "zeropixel_signature.png")
+        };
+
+        foreach (var p in paths)
+        {
+            try
+            {
+                if (File.Exists(p))
+                {
+                    _cachedSignatureBytes = File.ReadAllBytes(p);
+                    return _cachedSignatureBytes;
+                }
+            }
+            catch {}
+        }
+        return null;
+    }
 
     private static byte[]? GetLogoBytes()
     {
@@ -88,9 +116,6 @@ public class QuotationPdfService
                         });
                         brandCol.Item().PaddingTop(2).Text("Global Perspective, Local Expertise").FontSize(8.5f).FontColor(TextMuted);
                     }
-
-                    brandCol.Item().PaddingTop(4).Text("Zero Pixel Printing & Digital Production").FontSize(8.5f).FontColor(TextDark);
-                    brandCol.Item().Text("Lahore, Pakistan | info@zeropixel.pk | +92 300 1234567").FontSize(7.5f).FontColor(TextMuted);
                 });
 
                 // Right: Document Title & Metadata
@@ -353,6 +378,26 @@ public class QuotationPdfService
                         r.RelativeItem().AlignRight().Text($"{quotation.Currency} {revision.GrandTotal:N2}").FontSize(12).Bold().FontColor(BrandPrimary);
                     });
                 });
+            });
+
+            // Digital Signature Block at the end of Quotation
+            col.Item().PaddingTop(26).AlignRight().Column(sigCol =>
+            {
+                var sigBytes = GetSignatureBytes();
+                if (sigBytes != null && sigBytes.Length > 0)
+                {
+                    sigCol.Item().AlignRight().MaxWidth(120).Image(sigBytes);
+                }
+                else
+                {
+                    sigCol.Item().AlignRight().Text("ZERO PIXEL").FontSize(11).Bold().FontColor(BrandPrimary);
+                }
+
+                sigCol.Item().PaddingTop(4).MaxWidth(240).AlignRight()
+                    .Text("This signature is valid for this digitally generated invoice only and is not authorized for any other use.")
+                    .FontSize(7.2f)
+                    .Italic()
+                    .FontColor(TextMuted);
             });
         });
     }
