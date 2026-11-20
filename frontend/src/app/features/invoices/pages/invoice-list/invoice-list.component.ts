@@ -40,6 +40,7 @@ export class InvoiceListComponent implements OnInit {
   invoiceToShare: ShareableInvoice | null = null;
   markingPaidId: number | null = null;
   reversingPaidId: number | null = null;
+  invoiceToReverse: InvoiceListItem | null = null;
 
   ngOnInit(): void {
     this.loadInvoices();
@@ -286,14 +287,24 @@ export class InvoiceListComponent implements OnInit {
     });
   }
 
-  reversePaid(inv: InvoiceListItem): void {
+  openReverseModal(inv: InvoiceListItem): void {
     if (this.reversingPaidId !== null || this.markingPaidId !== null) return;
     if (inv.balance > 0 && inv.advance <= 0) return;
+    this.invoiceToReverse = inv;
+    this.cdr.markForCheck();
+    this.cdr.detectChanges();
+  }
 
-    const confirmed = window.confirm(
-      `Reverse payment status on ${inv.invoiceNumber}?\n\nThis will reset Advance to Rs. 0.00 and mark the invoice as Unpaid.`
-    );
-    if (!confirmed) return;
+  closeReverseModal(): void {
+    if (this.reversingPaidId !== null) return;
+    this.invoiceToReverse = null;
+    this.cdr.markForCheck();
+    this.cdr.detectChanges();
+  }
+
+  confirmReversePaid(): void {
+    const inv = this.invoiceToReverse;
+    if (!inv || this.reversingPaidId !== null || this.markingPaidId !== null) return;
 
     this.reversingPaidId = inv.id;
     this.cdr.markForCheck();
@@ -331,6 +342,7 @@ export class InvoiceListComponent implements OnInit {
             : item
         );
         this.reversingPaidId = null;
+        this.invoiceToReverse = null;
         this.toastService.success(`Invoice ${inv.invoiceNumber} reversed to Unpaid.`, 'Payment Reversed');
         this.cdr.markForCheck();
         this.cdr.detectChanges();

@@ -266,7 +266,7 @@
                   *ngIf="inv.balance <= 0 || inv.advance > 0"
                   type="button"
                   class="btn-action btn-reverse"
-                  (click)="reversePaid(inv)"
+                  (click)="openReverseModal(inv)"
                   [disabled]="reversingPaidId === inv.id"
                   title="Reverse Paid Status (Mark Unpaid)"
                   style="color: #d97706; border-color: #fde68a; background: #fffbeb;"
@@ -414,6 +414,72 @@
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
           </svg>
           {{ isDeleting ? 'Deleting...' : 'Yes, Delete Invoice' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- REVERSE PAYMENT CONFIRMATION POPUP MODAL                                  -->
+  <!-- ========================================================================= -->
+  <div class="delete-modal-backdrop" *ngIf="invoiceToReverse" (click)="closeReverseModal()">
+    <div class="delete-modal-card reverse-modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-top-accent reverse-top-accent"></div>
+
+      <button type="button" class="modal-close-btn" (click)="closeReverseModal()" [disabled]="reversingPaidId !== null" title="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <div class="modal-icon-ring reverse-icon-ring">
+        <div class="modal-icon-inner reverse-icon-inner">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7v6h6"></path>
+            <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+          </svg>
+        </div>
+      </div>
+
+      <h3 class="modal-title">Reverse Paid Status?</h3>
+      <p class="modal-desc">
+        Are you sure you want to reverse payment on invoice
+        <span class="invoice-pill reverse-pill">{{ invoiceToReverse.invoiceNumber }}</span>
+        for <strong>{{ invoiceToReverse.customerName }}</strong>?
+      </p>
+
+      <div class="modal-summary-box">
+        <div class="summary-row">
+          <span class="s-lbl">Current Advance / Paid</span>
+          <span class="s-val">Rs. {{ invoiceToReverse.advance | number:'1.2-2' }}</span>
+        </div>
+        <div class="summary-row">
+          <span class="s-lbl">Restored Unpaid Balance</span>
+          <strong class="s-val">Rs. {{ (invoiceToReverse.total + (invoiceToReverse.previousBalance || 0)) | number:'1.2-2' }}</strong>
+        </div>
+      </div>
+
+      <p class="modal-warning-note reverse-warning-note">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        Advance will be reset to Rs. 0.00 and status will change back to Unpaid.
+      </p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-modal-cancel" (click)="closeReverseModal()" [disabled]="reversingPaidId !== null">
+          Cancel
+        </button>
+        <button type="button" class="btn-modal-reverse" (click)="confirmReversePaid()" [disabled]="reversingPaidId !== null">
+          <span class="btn-spinner" *ngIf="reversingPaidId !== null"></span>
+          <svg *ngIf="reversingPaidId === null" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7v6h6"></path>
+            <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+          </svg>
+          {{ reversingPaidId !== null ? 'Reversing...' : 'Yes, Reverse to Unpaid' }}
         </button>
       </div>
     </div>
