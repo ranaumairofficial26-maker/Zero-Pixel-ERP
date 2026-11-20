@@ -394,7 +394,7 @@ public class QuotationPdfService
         container.Column(col =>
         {
             // Digital Signature Block pinned to bottom-left of the full page
-            col.Item().PaddingBottom(8).AlignLeft().Column(sigCol =>
+            col.Item().PaddingBottom(6).AlignLeft().Column(sigCol =>
             {
                 var sigBytes = GetSignatureBytes();
                 if (sigBytes != null && sigBytes.Length > 0)
@@ -405,19 +405,17 @@ public class QuotationPdfService
                 {
                     sigCol.Item().AlignLeft().Text("ZERO PIXEL").FontSize(11).Bold().FontColor(BrandPrimary);
                 }
-
-                sigCol.Item().PaddingTop(4).AlignLeft()
-                    .Text("This signature is valid for this digitally generated invoice only and is not authorized for any other use.")
-                    .FontSize(8.2f)
-                    .SemiBold()
-                    .FontColor("#334155");
             });
 
             col.Item().LineHorizontal(1).LineColor(BorderColor);
             col.Item().PaddingTop(5).Row(row =>
             {
-                row.RelativeItem().Text("Thank you for your business! Zero Pixel ERP").FontSize(7.5f).FontColor(TextMuted);
-                row.RelativeItem().AlignRight().Text(text =>
+                row.RelativeItem(4)
+                    .Text("This signature is valid for this digitally generated invoice only and is not authorized for any other use.")
+                    .FontSize(7.8f)
+                    .SemiBold()
+                    .FontColor("#334155");
+                row.RelativeItem(1).AlignRight().Text(text =>
                 {
                     text.Span("Page ").FontSize(7.5f).FontColor(TextMuted);
                     text.CurrentPageNumber().FontSize(7.5f).FontColor(TextMuted);
