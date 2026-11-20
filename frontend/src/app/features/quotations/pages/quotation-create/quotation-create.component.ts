@@ -220,11 +220,6 @@ import { Customer } from '../../../customers/models/customer.model';
                           </select>
                         </div>
                       }
-
-                      <div class="field-item">
-                        <label class="field-label">Unit</label>
-                        <input type="text" formControlName="unit" class="form-input" placeholder="pcs / project / month" />
-                      </div>
                     </div>
 
                     <!-- CONDITIONAL: WEBSITE FIELDS -->

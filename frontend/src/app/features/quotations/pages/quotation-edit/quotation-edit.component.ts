@@ -250,11 +250,6 @@ import { QuotationDetails } from '../../models/quotation.models';
                             </select>
                           </div>
                         }
-
-                        <div class="field-item">
-                          <label class="field-label">Unit</label>
-                          <input type="text" formControlName="unit" class="form-input" />
-                        </div>
                       </div>
 
                       <!-- CONDITIONAL: WEBSITE FIELDS -->
