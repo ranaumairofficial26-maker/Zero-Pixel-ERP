@@ -39,6 +39,7 @@ export class InvoiceListComponent implements OnInit {
   // Share Modal State
   invoiceToShare: ShareableInvoice | null = null;
   markingPaidId: number | null = null;
+  reversingPaidId: number | null = null;
 
   ngOnInit(): void {
     this.loadInvoices();
@@ -251,6 +252,7 @@ export class InvoiceListComponent implements OnInit {
           ntnNumber: fullInv.ntnNumber || null,
           clientPoNumber: fullInv.clientPoNumber || null,
           advance: fullInv.total,
+          previousBalance: fullInv.previousBalance ?? null,
           notes: fullInv.notes || null,
           items: (fullInv.items || []).map(it => ({
             grNumber: it.grNumber || null,
@@ -280,6 +282,66 @@ export class InvoiceListComponent implements OnInit {
       error: (err) => {
         console.error('Failed to mark invoice as paid:', err);
         this.toastService.error('Failed to mark invoice as Paid. Please try again.', 'Update Failed');
+      }
+    });
+  }
+
+  reversePaid(inv: InvoiceListItem): void {
+    if (this.reversingPaidId !== null || this.markingPaidId !== null) return;
+    if (inv.balance > 0 && inv.advance <= 0) return;
+
+    const confirmed = window.confirm(
+      `Reverse payment status on ${inv.invoiceNumber}?\n\nThis will reset Advance to Rs. 0.00 and mark the invoice as Unpaid.`
+    );
+    if (!confirmed) return;
+
+    this.reversingPaidId = inv.id;
+    this.cdr.markForCheck();
+    this.cdr.detectChanges();
+
+    this.invoiceService.getInvoice(inv.id).pipe(
+      switchMap((fullInv) =>
+        this.invoiceService.updateInvoice(inv.id, {
+          customerId: fullInv.customerId,
+          invoiceDate: fullInv.invoiceDate,
+          ntnNumber: fullInv.ntnNumber || null,
+          clientPoNumber: fullInv.clientPoNumber || null,
+          adjustmentType: 'advance',
+          advance: 0,
+          previousBalance: fullInv.previousBalance ?? null,
+          notes: fullInv.notes || null,
+          items: (fullInv.items || []).map(it => ({
+            grNumber: it.grNumber || null,
+            description: it.description,
+            quantity: it.quantity,
+            rate: it.rate
+          }))
+        })
+      ),
+      finalize(() => {
+        this.reversingPaidId = null;
+        this.cdr.markForCheck();
+        this.cdr.detectChanges();
+      })
+    ).subscribe({
+      next: (updated) => {
+        this.invoices = this.invoices.map(item =>
+          item.id === inv.id
+            ? { ...item, advance: updated?.advance ?? 0, balance: updated?.balance ?? item.total }
+            : item
+        );
+        this.reversingPaidId = null;
+        this.toastService.success(`Invoice ${inv.invoiceNumber} reversed to Unpaid.`, 'Payment Reversed');
+        this.cdr.markForCheck();
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Failed to reverse invoice payment:', err);
+        this.reversingPaidId = null;
+        const msg = err?.error?.detail || err?.error?.title || 'Could not reverse invoice payment.';
+        this.toastService.error(msg, 'Reverse Failed');
+        this.cdr.markForCheck();
+        this.cdr.detectChanges();
       }
     });
   }
