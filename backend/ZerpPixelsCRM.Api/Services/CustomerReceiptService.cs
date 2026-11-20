@@ -13,7 +13,13 @@ public class CustomerReceiptService : ICustomerReceiptService
         "Cash in Hand",
         "Bank Transfer",
         "ZEROPIXEL - Bank Islami",
-        "Naveed Ahmad - HBL"
+        "Naveed Ahmad - HBL",
+        "AJV - Adj. Journal Voucher",
+        "BPV - Bank Payment Voucher",
+        "BRV - Bank Receipt Voucher",
+        "CPS - Cash Payments Suppliers",
+        "CPV - Cash Payment Voucher",
+        "CRV - Cash Receipt Voucher"
     };
 
     private readonly ICustomerReceiptRepository _receiptRepo;
