@@ -27,6 +27,41 @@
       <strong>Duplicate Reference:</strong> {{ serverConflictMessage }}
     </div>
 
+    <!-- LINKED PRODUCTION JOB SHEET ESTIMATE BANNER -->
+    <div
+      *ngIf="linkedJobSheet"
+      style="margin-bottom: 1rem; padding: 0.9rem 1.15rem; border-radius: 12px; border: 1.5px solid #bae6fd; background: linear-gradient(135deg, #f0f9ff 0%, #ffffff 100%); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;"
+    >
+      <div>
+        <div style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #0369a1;">
+          Linked Production Job Sheet — {{ linkedJobSheet.jobCard }}
+        </div>
+        <div style="font-size: 0.9rem; color: #0f172a; margin-top: 0.15rem;">
+          <strong>{{ linkedJobSheet.stage }}</strong>
+          <span *ngIf="linkedJobSheet.clientName"> · Client: <strong>{{ linkedJobSheet.clientName }}</strong></span>
+          <span *ngIf="linkedJobSheet.jobName"> · {{ linkedJobSheet.jobName }}</span>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+        <div style="text-align: right;">
+          <div style="font-size: 0.7rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Job Sheet Estimate</div>
+          <div style="font-size: 0.98rem; font-weight: 800; color: #0f172a;">Rs. {{ linkedJobSheet.estimatedAmount | number:'1.2-2' }}</div>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 0.7rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Difference (vs Actual)</div>
+          <div
+            style="font-size: 0.98rem; font-weight: 800;"
+            [style.color]="jobSheetVariance > 0 ? '#dc2626' : '#059669'"
+          >
+            {{ jobSheetVariance > 0 ? '+' : '' }}Rs. {{ jobSheetVariance | number:'1.2-2' }}
+            <span style="font-size: 0.72rem; font-weight: 700;">
+              ({{ jobSheetVariance > 0 ? 'Over Estimate' : (jobSheetVariance < 0 ? 'Saved' : 'Exact Match') }})
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- MAIN FORM -->
     <form [formGroup]="billForm" (ngSubmit)="saveBill()">
       <!-- SECTION A: BILL INFORMATION -->

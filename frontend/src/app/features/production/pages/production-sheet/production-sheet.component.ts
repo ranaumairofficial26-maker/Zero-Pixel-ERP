@@ -1,9 +1,22 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
+import { Router, RouterModule } from '@angular/router';
+import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ProductionJobSheetService, ProductionJobSheet } from '../../services/production-job-sheet.service';
+import { PrintingCalculatorService } from '../../../printing-intelligence/services/printing-calculator.service';
+import { PrintingMaterial, PrintingMachineRate, CostCategory } from '../../../printing-intelligence/models/printing-calculator.model';
+import { SupplierService } from '../../../procurement/services/supplier.service';
+import { SupplierListItem } from '../../../procurement/models/supplier.model';
+
+interface JobCostStageRow {
+  key: string;
+  label: string;
+  detail: string;
+  cost: number;
+  manualOverride: boolean;
+  supplierId: number | null;
+}
 
 /**
  * Custom validator to ensure completion date is not earlier than start date
@@ -25,7 +38,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-production-sheet',
   standalone: true,
-  imports: [CommonModule, RouterModule, ReactiveFormsModule],
+  imports: [CommonModule, RouterModule, FormsModule, ReactiveFormsModule],
   template: `
     <div class="production-sheet-wrapper">
       
@@ -516,6 +529,90 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   class="form-control"
                   placeholder="Enter authorized person's name"
                 />
+              </div>
+            </div>
+          </section>
+
+          <!-- INTERNAL COST & SUPPLIER BREAKDOWN (ADMIN ONLY — HIDDEN ON PRINT) -->
+          <section class="form-card internal-cost-section no-print">
+            <div class="card-section-header" style="justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+              <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <span class="section-badge" style="background: #fef3c7; color: #b45309;">Rs</span>
+                <div>
+                  <h2 class="section-title">Internal Production Cost &amp; Supplier Assignment</h2>
+                  <p class="section-desc">Auto-calculated from Printing Masters. Assign suppliers &amp; create Supplier Bills directly — hidden when printing for operator.</p>
+                </div>
+              </div>
+              <span class="admin-only-pill">Admin Only · Hidden on Print</span>
+            </div>
+
+            <div class="internal-cost-table-wrap">
+              <table class="internal-cost-table">
+                <thead>
+                  <tr>
+                    <th>Production Stage</th>
+                    <th>Selected Spec</th>
+                    <th style="width: 165px; text-align: right;">Estimated Cost (PKR)</th>
+                    <th style="width: 240px;">Assigned Supplier</th>
+                    <th style="width: 155px; text-align: right;">Supplier Bill</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let row of costStages">
+                    <td class="stage-name">{{ row.label }}</td>
+                    <td class="stage-detail">{{ row.detail }}</td>
+                    <td style="text-align: right;">
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        class="cost-num-input"
+                        [(ngModel)]="row.cost"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="onManualCostChange(row)"
+                      />
+                    </td>
+                    <td>
+                      <select
+                        class="cost-sup-select"
+                        [(ngModel)]="row.supplierId"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="persistCostAssignments()"
+                      >
+                        <option [ngValue]="null">In-House / No Supplier</option>
+                        <option *ngFor="let sup of activeSuppliers" [ngValue]="sup.id">
+                          {{ sup.supplierName }}
+                        </option>
+                      </select>
+                    </td>
+                    <td style="text-align: right;">
+                      <button
+                        type="button"
+                        class="btn-create-stage-bill"
+                        (click)="createSupplierBillForStage(row)"
+                        [disabled]="row.cost <= 0"
+                        title="Open Create Supplier Bill pre-filled with this job sheet stage"
+                      >
+                        Create Bill →
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="internal-cost-summary">
+              <div class="ics-item">
+                <span>Total Estimated Job Cost</span>
+                <strong>Rs. {{ totalEstimatedJobCost | number:'1.2-2' }}</strong>
+              </div>
+              <div class="ics-item">
+                <span>Per Piece Cost</span>
+                <strong>Rs. {{ perPieceEstimatedCost | number:'1.2-2' }}</strong>
+              </div>
+              <div class="ics-item">
+                <span>Assigned to Suppliers</span>
+                <strong style="color: #0369a1;">Rs. {{ totalSupplierAssignedCost | number:'1.2-2' }}</strong>
               </div>
             </div>
           </section>
@@ -1703,6 +1800,178 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
     }
 
     /* ==========================================================================
+       INTERNAL COST & SUPPLIER ASSIGNMENT (ADMIN ONLY — HIDDEN ON PRINT)
+       ========================================================================== */
+    .internal-cost-section {
+      border: 1.5px solid #fde68a;
+      background: linear-gradient(180deg, #fffbeb 0%, #ffffff 42px);
+    }
+
+    .admin-only-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+    }
+
+    .internal-cost-table-wrap {
+      overflow-x: auto;
+      margin-top: 0.75rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background: #ffffff;
+    }
+
+    .internal-cost-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+
+      thead th {
+        background: #f8fafc;
+        color: #475569;
+        font-weight: 700;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 0.65rem 0.85rem;
+        text-align: left;
+        border-bottom: 1px solid #e2e8f0;
+      }
+
+      tbody td {
+        padding: 0.6rem 0.85rem;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+        color: #0f172a;
+      }
+
+      tbody tr:last-child td {
+        border-bottom: none;
+      }
+
+      tbody tr:hover {
+        background: #f8fafc;
+      }
+
+      .stage-name {
+        font-weight: 700;
+        color: #1e293b;
+        white-space: nowrap;
+      }
+
+      .stage-detail {
+        color: #64748b;
+        font-size: 0.82rem;
+      }
+    }
+
+    .cost-num-input {
+      width: 135px;
+      padding: 0.42rem 0.6rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-align: right;
+      color: #0f172a;
+      background: #ffffff;
+
+      &:focus {
+        outline: none;
+        border-color: #0284c7;
+        box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+      }
+    }
+
+    .cost-sup-select {
+      width: 100%;
+      padding: 0.42rem 0.6rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 0.84rem;
+      color: #0f172a;
+      background: #ffffff;
+
+      &:focus {
+        outline: none;
+        border-color: #0284c7;
+        box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+      }
+    }
+
+    .btn-create-stage-bill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.42rem 0.85rem;
+      border-radius: 7px;
+      border: 1px solid #0284c7;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, opacity 0.15s ease;
+
+      &:hover:not(:disabled) {
+        background: #0369a1;
+      }
+
+      &:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+        background: #94a3b8;
+        border-color: #94a3b8;
+      }
+    }
+
+    .internal-cost-summary {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.85rem;
+      margin-top: 1rem;
+    }
+
+    .ics-item {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+
+      span {
+        font-size: 0.76rem;
+        font-weight: 600;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+
+      strong {
+        font-size: 1.15rem;
+        font-weight: 800;
+        color: #0f172a;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .internal-cost-summary {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ==========================================================================
        DARK MODE OVERRIDES (SCREEN ONLY - NEVER AFFECTS PRINT)
        ========================================================================== */
         /* ==========================================================================
@@ -1871,6 +2140,9 @@ export class ProductionSheetComponent implements OnInit {
   private fb = inject(FormBuilder);
   private toast = inject(ToastService);
   private sheetService = inject(ProductionJobSheetService);
+  private calcService = inject(PrintingCalculatorService);
+  private supplierService = inject(SupplierService);
+  private router = inject(Router);
 
   // Printing colors 1 to 10
   printingColorsOptions: string[] = [
@@ -1891,6 +2163,22 @@ export class ProductionSheetComponent implements OnInit {
   currentSheetId = signal<number | null>(null);
   isSaving = signal<boolean>(false);
   showLivePreview = signal<boolean>(false);
+
+  // Internal Costing & Supplier Assignment (Admin Only — hidden on print)
+  activeSuppliers: SupplierListItem[] = [];
+  private materials: PrintingMaterial[] = [];
+  private machineRates: PrintingMachineRate[] = [];
+  private costCategories: CostCategory[] = [];
+
+  costStages: JobCostStageRow[] = [
+    { key: 'paper', label: 'Paper / Stock', detail: 'Not selected', cost: 0, manualOverride: false, supplierId: null },
+    { key: 'printing', label: 'Printing & Plates', detail: 'Not selected', cost: 0, manualOverride: false, supplierId: null },
+    { key: 'lamination', label: 'Lamination', detail: 'Not selected', cost: 0, manualOverride: false, supplierId: null },
+    { key: 'dieCutting', label: 'Die Cutting', detail: 'Not selected', cost: 0, manualOverride: false, supplierId: null },
+    { key: 'binding', label: 'Binding', detail: 'Not selected', cost: 0, manualOverride: false, supplierId: null },
+    { key: 'uvCoating', label: 'UV Coating', detail: 'Not selected', cost: 0, manualOverride: false, supplierId: null },
+    { key: 'packing', label: 'Packing & Delivery', detail: 'Not selected', cost: 0, manualOverride: false, supplierId: null }
+  ];
 
   // Formatted dates
   currentDateFormatted: string = '';
@@ -1948,8 +2236,275 @@ export class ProductionSheetComponent implements OnInit {
       validators: [dateOrderValidator]
     });
 
-    // Load saved sheets from database
+    // Live auto-calculation whenever production specs change
+    this.jobSheetForm.valueChanges.subscribe(() => {
+      this.recalculateCostStages();
+    });
+
+    // Load master rates, active suppliers & saved sheets
+    this.loadCostMasterData();
     this.loadSavedSheets();
+  }
+
+  private loadCostMasterData(): void {
+    this.calcService.getMaterials().subscribe({
+      next: (list) => {
+        this.materials = (list || []).filter(m => m.isActive);
+        this.recalculateCostStages();
+      },
+      error: () => {}
+    });
+
+    this.calcService.getMachineRates().subscribe({
+      next: (list) => {
+        this.machineRates = (list || []).filter(r => r.isActive);
+        this.recalculateCostStages();
+      },
+      error: () => {}
+    });
+
+    this.calcService.getCostCategories().subscribe({
+      next: (list) => {
+        this.costCategories = (list || []).filter(c => c.isActive);
+        this.recalculateCostStages();
+      },
+      error: () => {}
+    });
+
+    this.supplierService.getSuppliers('', 1, 200).subscribe({
+      next: (res) => {
+        this.activeSuppliers = (res?.items || []).filter(s => s.status === 'Active');
+      },
+      error: () => {}
+    });
+  }
+
+  private isStageSelected(val?: string | null): boolean {
+    if (!val) return false;
+    const norm = val.trim().toLowerCase();
+    return norm.length > 0 && norm !== 'none' && norm !== 'no' && norm !== 'n/a';
+  }
+
+  private lookupCategoryCost(keywords: string[], selectedValue: string | null | undefined, qty: number, fallbackPer1000: number): number {
+    if (!this.isStageSelected(selectedValue)) return 0;
+
+    const matched = this.costCategories.find(c => {
+      const name = (c.categoryName || '').toLowerCase();
+      return keywords.some(k => name.includes(k));
+    });
+
+    const blocks = Math.max(1, Math.ceil(Math.max(1, qty) / 1000));
+
+    if (matched && matched.defaultRate && matched.defaultRate > 0) {
+      const method = (matched.defaultCalculationMethod || '').toLowerCase();
+      if (method === 'perpiece' || method === 'persheet') {
+        return Math.round(matched.defaultRate * Math.max(1, qty));
+      }
+      if (method === 'fixedamount' || method === 'manualamount') {
+        return Math.round(matched.defaultRate);
+      }
+      return Math.round(matched.defaultRate * blocks);
+    }
+
+    return qty > 0 ? Math.round(fallbackPer1000 * blocks) : 0;
+  }
+
+  recalculateCostStages(): void {
+    if (!this.jobSheetForm) return;
+    const v = this.jobSheetForm.value;
+    const qty = Math.max(0, Number(v.quantity) || 0);
+
+    // 1. Paper / Stock
+    const paperSpec = [v.paperType, v.gsm ? `${v.gsm} GSM` : '', v.paperSize].filter(Boolean).join(' · ') || 'Not selected';
+    let paperCost = 0;
+    if (qty > 0 && (v.paperType || v.gsm)) {
+      const paperNorm = (v.paperType || '').toLowerCase();
+      const matchedMat = this.materials.find(m =>
+        paperNorm && m.materialName.toLowerCase().includes(paperNorm)
+      ) || this.materials.find(m =>
+        paperNorm && paperNorm.includes(m.materialName.toLowerCase())
+      ) || this.materials[0];
+
+      let perSheet = 0;
+      if (matchedMat) {
+        if (matchedMat.pricingMethod === 'PacketPrice' && matchedMat.packetPrice && matchedMat.sheetsPerPacket) {
+          perSheet = matchedMat.packetPrice / matchedMat.sheetsPerPacket;
+        } else {
+          const len = matchedMat.defaultLength || 23;
+          const wid = matchedMat.defaultWidth || 36;
+          const gsmVal = Number(v.gsm) || matchedMat.defaultGsm || 130;
+          const conv = matchedMat.defaultConversionFactor || 15500;
+          const rateKg = matchedMat.defaultRatePerKg || 350;
+          const rimSheets = matchedMat.defaultSheetsPerRim || 500;
+          perSheet = ((len * wid * gsmVal) / conv) * rateKg / rimSheets;
+        }
+      } else {
+        const gsmVal = Number(v.gsm) || 130;
+        perSheet = ((23 * 36 * gsmVal) / 15500) * 350 / 500;
+      }
+      paperCost = Math.round(perSheet * qty);
+    }
+
+    // 2. Printing & Plates
+    const methodLabel = v.printingMethod === 'Other' ? v.printingMethodOther : v.printingMethod;
+    const printingSpec = [methodLabel, v.printingMachine, v.printingColors, v.printingSide].filter(Boolean).join(' · ') || 'Not selected';
+    let printingCost = 0;
+    if (qty > 0 && (v.printingMachine || v.printingColors || methodLabel)) {
+      const colorMatch = (v.printingColors || '').match(/\d+/);
+      const colors = colorMatch ? Math.max(1, Number(colorMatch[0])) : 4;
+      const sideNorm = (v.printingSide || '').toLowerCase();
+      const sideMult = (sideNorm.includes('double') || sideNorm.includes('both') || sideNorm.includes('2')) ? 2 : 1;
+      const machineNorm = (v.printingMachine || '').toLowerCase();
+
+      const matchedRate = this.machineRates.find(r =>
+        machineNorm && r.machineName.toLowerCase().includes(machineNorm)
+      ) || this.machineRates.find(r =>
+        machineNorm && machineNorm.includes(r.machineName.toLowerCase())
+      ) || this.machineRates[0];
+
+      const blocks = Math.max(1, Math.ceil(qty / 1000));
+      if (matchedRate) {
+        const plateCost = (colors >= 4 && matchedRate.platePerSet > 0)
+          ? matchedRate.platePerSet * sideMult
+          : (matchedRate.printingPlate || 0) * colors * sideMult;
+        const runCost = (colors >= 4 && matchedRate.printPerSet > 0)
+          ? matchedRate.printPerSet * blocks * sideMult
+          : (matchedRate.printPerPlate || 0) * colors * blocks * sideMult;
+        printingCost = Math.round(plateCost + runCost);
+      }
+    }
+
+    // 3. Finishing Stages
+    const lamVal = v.lamination === 'Other' ? v.laminationOther : v.lamination;
+    const bindVal = v.binding === 'Other' ? v.bindingOther : v.binding;
+
+    const computedMap: Record<string, { detail: string; cost: number }> = {
+      paper: { detail: paperSpec, cost: paperCost },
+      printing: { detail: printingSpec, cost: printingCost },
+      lamination: {
+        detail: this.isStageSelected(lamVal) ? lamVal : 'Not selected',
+        cost: this.lookupCategoryCost(['lamination', 'gloss', 'matte'], lamVal, qty, 1500)
+      },
+      dieCutting: {
+        detail: this.isStageSelected(v.dieCutting) ? v.dieCutting : 'Not selected',
+        cost: this.lookupCategoryCost(['die', 'cutting', 'creasing'], v.dieCutting, qty, 1200)
+      },
+      binding: {
+        detail: this.isStageSelected(bindVal) ? bindVal : 'Not selected',
+        cost: this.lookupCategoryCost(['binding', 'stitch', 'pasting', 'folding'], bindVal, qty, 1500)
+      },
+      uvCoating: {
+        detail: this.isStageSelected(v.uvCoating) ? v.uvCoating : 'Not selected',
+        cost: this.lookupCategoryCost(['uv', 'varnish', 'coating', 'spot'], v.uvCoating, qty, 1800)
+      },
+      packing: {
+        detail: this.isStageSelected(v.packing) ? v.packing : 'Not selected',
+        cost: this.lookupCategoryCost(['pack', 'carton', 'delivery', 'transport'], v.packing, qty, 800)
+      }
+    };
+
+    for (const row of this.costStages) {
+      const next = computedMap[row.key];
+      if (!next) continue;
+      row.detail = next.detail;
+      if (!row.manualOverride) {
+        row.cost = next.cost;
+      }
+    }
+  }
+
+  onManualCostChange(row: JobCostStageRow): void {
+    row.manualOverride = true;
+    row.cost = Math.max(0, Number(row.cost) || 0);
+    this.persistCostAssignments();
+  }
+
+  private getCostStorageKey(jobCardNumber?: string | null): string | null {
+    const jc = (jobCardNumber || this.jobSheetForm?.get('jobCardNumber')?.value || '').trim();
+    return jc ? `zp_jobsheet_costs_${jc}` : null;
+  }
+
+  persistCostAssignments(jobCardNumber?: string | null): void {
+    const key = this.getCostStorageKey(jobCardNumber);
+    if (!key) return;
+    try {
+      const payload = this.costStages.map(r => ({
+        key: r.key,
+        cost: r.cost,
+        manualOverride: r.manualOverride,
+        supplierId: r.supplierId
+      }));
+      localStorage.setItem(key, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  private restoreCostAssignments(jobCardNumber?: string | null): void {
+    const key = this.getCostStorageKey(jobCardNumber);
+    this.resetCostStageOverrides();
+    if (!key) {
+      this.recalculateCostStages();
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const saved = JSON.parse(raw) as Array<{ key: string; cost: number; manualOverride: boolean; supplierId: number | null }>;
+        for (const item of saved) {
+          const row = this.costStages.find(r => r.key === item.key);
+          if (row) {
+            row.supplierId = item.supplierId ?? null;
+            row.manualOverride = !!item.manualOverride;
+            if (row.manualOverride) {
+              row.cost = Math.max(0, Number(item.cost) || 0);
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed cache
+    }
+    this.recalculateCostStages();
+  }
+
+  private resetCostStageOverrides(): void {
+    for (const row of this.costStages) {
+      row.manualOverride = false;
+      row.supplierId = null;
+      row.cost = 0;
+    }
+  }
+
+  createSupplierBillForStage(row: JobCostStageRow): void {
+    this.persistCostAssignments();
+    const v = this.jobSheetForm.value;
+    this.router.navigate(['/admin/procurement/supplier-bills/create'], {
+      queryParams: {
+        supplierId: row.supplierId || '',
+        jobCard: (v.jobCardNumber || '').trim(),
+        clientName: (v.customerName || '').trim(),
+        jobName: (v.jobName || '').trim(),
+        stage: row.label,
+        amount: Math.round((Number(row.cost) || 0) * 100) / 100
+      }
+    });
+  }
+
+  get totalEstimatedJobCost(): number {
+    return this.costStages.reduce((sum, r) => sum + (Number(r.cost) || 0), 0);
+  }
+
+  get perPieceEstimatedCost(): number {
+    const qty = Number(this.jobSheetForm?.get('quantity')?.value) || 0;
+    if (qty <= 0) return 0;
+    return this.totalEstimatedJobCost / qty;
+  }
+
+  get totalSupplierAssignedCost(): number {
+    return this.costStages
+      .filter(r => r.supplierId !== null && r.supplierId !== undefined)
+      .reduce((sum, r) => sum + (Number(r.cost) || 0), 0);
   }
 
   get formVal() {
@@ -2063,6 +2618,7 @@ export class ProductionSheetComponent implements OnInit {
       authorizedBy: s.authorizedBy || ''
     });
 
+    this.restoreCostAssignments(s.jobCardNumber);
     this.toast.info(`Loaded sheet #${s.jobCardNumber} from database`);
   }
 
@@ -2071,9 +2627,11 @@ export class ProductionSheetComponent implements OnInit {
    */
   startNewSheet(): void {
     this.currentSheetId.set(null);
+    this.resetCostStageOverrides();
     this.jobSheetForm.reset({
       jobDate: this.currentDateFormatted
     });
+    this.recalculateCostStages();
     this.toast.info('New Job Sheet started');
   }
 
@@ -2123,6 +2681,7 @@ export class ProductionSheetComponent implements OnInit {
       next: (saved) => {
         this.isSaving.set(false);
         this.currentSheetId.set(saved.id ?? null);
+        this.persistCostAssignments(saved.jobCardNumber);
         this.toast.success(`Job Sheet #${saved.jobCardNumber} saved successfully to database!`);
         this.loadSavedSheets();
         if (onSuccess) {

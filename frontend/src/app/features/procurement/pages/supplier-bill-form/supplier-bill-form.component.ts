@@ -35,6 +35,16 @@ export class SupplierBillFormComponent implements OnInit {
   errorMessage: string | null = null;
   serverConflictMessage: string | null = null;
 
+  // Linked Production Job Sheet context (optional pre-fill from Job Sheet)
+  linkedJobSheet: {
+    jobCard: string;
+    clientName: string;
+    jobName: string;
+    stage: string;
+    estimatedAmount: number;
+    supplierId: number | null;
+  } | null = null;
+
   constructor(
     private fb: FormBuilder,
     private route: ActivatedRoute,
@@ -56,7 +66,55 @@ export class SupplierBillFormComponent implements OnInit {
       this.loadBillForEdit(this.billId);
     } else {
       this.loadNextInternalBillNumber();
+      this.applyJobSheetQueryParams();
     }
+  }
+
+  private applyJobSheetQueryParams(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    const jobCard = qp.get('jobCard');
+    const stage = qp.get('stage');
+    if (!jobCard && !stage) return;
+
+    const clientName = qp.get('clientName') || '';
+    const jobName = qp.get('jobName') || '';
+    const amount = Math.max(0, Math.round((Number(qp.get('amount')) || 0) * 100) / 100);
+    const supplierIdParam = Number(qp.get('supplierId') || 0);
+
+    this.linkedJobSheet = {
+      jobCard: jobCard || 'Job Sheet',
+      clientName,
+      jobName,
+      stage: stage || 'Production Stage',
+      estimatedAmount: amount,
+      supplierId: supplierIdParam > 0 ? supplierIdParam : null
+    };
+
+    const descParts = [
+      jobCard ? `Job Card: ${jobCard}` : '',
+      clientName ? `Client: ${clientName}` : '',
+      jobName ? `Job: ${jobName}` : '',
+      stage ? `Stage: ${stage}` : ''
+    ].filter(Boolean);
+
+    this.billForm.patchValue({
+      description: descParts.join(' | ')
+    });
+
+    const itemDesc = [
+      stage || 'Production Cost',
+      jobName ? `— ${jobName}` : '',
+      jobCard ? `(${jobCard}${clientName ? ' / ' + clientName : ''})` : ''
+    ].filter(Boolean).join(' ');
+
+    this.items.clear();
+    this.addItem(itemDesc, 1, amount);
+    this.cdr.markForCheck();
+  }
+
+  get jobSheetVariance(): number {
+    if (!this.linkedJobSheet) return 0;
+    return Math.round((this.totalBillAmount - this.linkedJobSheet.estimatedAmount) * 100) / 100;
   }
 
   private initForm(): void {
@@ -143,6 +201,11 @@ export class SupplierBillFormComponent implements OnInit {
         if (this.selectedSupplier) {
           const match = this.suppliers.find((s) => s.id === this.selectedSupplier?.id);
           if (match) this.selectedSupplier = match;
+        } else if (this.linkedJobSheet?.supplierId) {
+          const preSup = this.suppliers.find((s) => s.id === this.linkedJobSheet?.supplierId);
+          if (preSup) {
+            this.selectSupplier(preSup);
+          }
         }
         this.cdr.markForCheck();
       },
