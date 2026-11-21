@@ -116,6 +116,39 @@ interface DeletedReceipt {
           </tbody>
         </table>
       </div>
+
+      <!-- Styled Confirmation Modal Popup -->
+      <div class="confirm-backdrop" *ngIf="confirmModal" (click)="closeConfirmModal()">
+        <div class="confirm-card" (click)="$event.stopPropagation()">
+          <div class="confirm-icon" [class.restore]="confirmModal.kind === 'restore'" [class.danger]="confirmModal.kind === 'delete'">
+            <svg *ngIf="confirmModal.kind === 'restore'" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <svg *ngIf="confirmModal.kind === 'delete'" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+            </svg>
+          </div>
+          <h3 class="confirm-title">{{ confirmModal.title }}</h3>
+          <p class="confirm-desc">{{ confirmModal.message }}</p>
+          <div class="confirm-actions">
+            <button type="button" class="btn-modal-cancel" (click)="closeConfirmModal()">Cancel</button>
+            <button
+              type="button"
+              class="btn-modal-confirm"
+              [class.restore]="confirmModal.kind === 'restore'"
+              [class.danger]="confirmModal.kind === 'delete'"
+              (click)="executeConfirmModal()"
+            >
+              {{ confirmModal.confirmLabel }}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   `,
   styles: [`
@@ -135,9 +168,144 @@ interface DeletedReceipt {
     .num { text-align: right; white-space: nowrap; }
     .act { text-align: right; white-space: nowrap; }
     .inv { color: #0284c7; font-weight: 600; }
-    .link { background: none; border: none; color: #0284c7; cursor: pointer; font-size: .85rem; margin-left: .9rem; padding: 0; }
-    .link.danger { color: #dc2626; }
-    .link:disabled { opacity: .5; cursor: default; }
+    .link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.36rem 0.78rem;
+      margin-left: 0.45rem;
+      border-radius: 7px;
+      border: 1px solid #bae6fd;
+      background: #f0f9ff;
+      color: #0369a1;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .link:hover:not(:disabled) {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+    }
+    .link.danger {
+      background: #fff1f2;
+      border-color: #fecdd3;
+      color: #be123c;
+    }
+    .link.danger:hover:not(:disabled) {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #ffffff;
+    }
+    .link:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Styled Confirmation Modal Popup */
+    .confirm-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1050;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      animation: fadeBackdrop 0.16s ease-out;
+    }
+    .confirm-card {
+      width: 100%;
+      max-width: 410px;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 1.75rem 1.5rem 1.4rem;
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22);
+      border: 1px solid #e2e8f0;
+      text-align: center;
+      animation: popCard 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .confirm-icon {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 1rem;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .confirm-icon.restore {
+      background: #e0f2fe;
+      color: #0284c7;
+      border: 1.5px solid #bae6fd;
+    }
+    .confirm-icon.danger {
+      background: #fff1f2;
+      color: #e11d48;
+      border: 1.5px solid #fecdd3;
+    }
+    .confirm-title {
+      margin: 0 0 0.45rem;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .confirm-desc {
+      margin: 0 0 1.4rem;
+      font-size: 0.875rem;
+      line-height: 1.55;
+      color: #475569;
+    }
+    .confirm-actions {
+      display: flex;
+      gap: 0.65rem;
+      justify-content: center;
+    }
+    .btn-modal-cancel,
+    .btn-modal-confirm {
+      flex: 1;
+      padding: 0.65rem 1rem;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-modal-cancel {
+      background: #f8fafc;
+      color: #334155;
+      border: 1.5px solid #cbd5e1;
+    }
+    .btn-modal-cancel:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+    .btn-modal-confirm {
+      border: none;
+      color: #ffffff;
+    }
+    .btn-modal-confirm.restore {
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);
+    }
+    .btn-modal-confirm.danger {
+      background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+      box-shadow: 0 4px 12px rgba(225, 29, 72, 0.28);
+    }
+    .btn-modal-confirm:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+    @keyframes fadeBackdrop {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes popCard {
+      from { opacity: 0; transform: scale(0.94) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
   `]
 })
 export class InvoiceBackupComponent implements OnInit {
@@ -151,6 +319,23 @@ export class InvoiceBackupComponent implements OnInit {
   loading = true;
   search = '';
   busyId: number | null = null;
+  confirmModal: {
+    kind: 'restore' | 'delete';
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  } | null = null;
+
+  closeConfirmModal(): void {
+    this.confirmModal = null;
+  }
+
+  executeConfirmModal(): void {
+    const action = this.confirmModal?.onConfirm;
+    this.confirmModal = null;
+    if (action) action();
+  }
 
   private get apiUrl(): string {
     const base = (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
@@ -190,71 +375,98 @@ export class InvoiceBackupComponent implements OnInit {
   }
 
   restore(d: DeletedInvoice): void {
-    if (!window.confirm(`Restore ${d.invoiceNumber} back to Invoices?`)) return;
-    this.busyId = d.id;
-    this.http.post(`${this.apiUrl}/${d.id}/restore`, {}).subscribe({
-      next: () => {
-        this.busyId = null;
-        this.toast.success(`${d.invoiceNumber} has been restored to Invoices.`, 'Invoice Restored');
-        this.load();
-      },
-      error: (err) => {
-        this.busyId = null;
-        this.toast.error(err?.error?.detail || 'Unable to restore invoice.', 'Restore Failed');
-        this.cdr.detectChanges();
+    this.confirmModal = {
+      kind: 'restore',
+      title: 'Restore Invoice?',
+      message: `Are you sure you want to restore ${d.invoiceNumber} (${d.customerName}) back to Invoices?`,
+      confirmLabel: 'Yes, Restore',
+      onConfirm: () => {
+        this.busyId = d.id;
+        this.http.post(`${this.apiUrl}/${d.id}/restore`, {}).subscribe({
+          next: () => {
+            this.busyId = null;
+            this.toast.success(`${d.invoiceNumber} has been restored to Invoices.`, 'Invoice Restored');
+            this.load();
+          },
+          error: (err) => {
+            this.busyId = null;
+            this.toast.error(err?.error?.detail || 'Unable to restore invoice.', 'Restore Failed');
+            this.cdr.detectChanges();
+          }
+        });
       }
-    });
+    };
   }
 
   remove(d: DeletedInvoice): void {
-    if (!window.confirm(`Permanently delete ${d.invoiceNumber}? This cannot be undone.`)) return;
-    this.busyId = d.id;
-    this.http.delete(`${this.apiUrl}/${d.id}`).subscribe({
-      next: () => {
-        this.busyId = null;
-        this.toast.success(`${d.invoiceNumber} has been permanently deleted.`, 'Deleted');
-        this.load();
-      },
-      error: (err) => {
-        this.busyId = null;
-        this.toast.error(err?.error?.detail || 'Unable to delete backup entry.', 'Delete Failed');
-        this.cdr.detectChanges();
+    this.confirmModal = {
+      kind: 'delete',
+      title: 'Delete Invoice Permanently?',
+      message: `Are you sure you want to permanently delete ${d.invoiceNumber}? This action cannot be undone.`,
+      confirmLabel: 'Yes, Delete Permanently',
+      onConfirm: () => {
+        this.busyId = d.id;
+        this.http.delete(`${this.apiUrl}/${d.id}`).subscribe({
+          next: () => {
+            this.busyId = null;
+            this.toast.success(`${d.invoiceNumber} has been permanently deleted.`, 'Deleted');
+            this.load();
+          },
+          error: (err) => {
+            this.busyId = null;
+            this.toast.error(err?.error?.detail || 'Unable to delete backup entry.', 'Delete Failed');
+            this.cdr.detectChanges();
+          }
+        });
       }
-    });
+    };
   }
 
-
   restoreReceipt(r: DeletedReceipt): void {
-    if (!window.confirm(`Restore ${r.receiptNumber} back to Receipts?`)) return;
-    this.busyId = r.id;
-    this.http.post(`${this.apiUrl}/receipts/${r.id}/restore`, {}).subscribe({
-      next: () => {
-        this.busyId = null;
-        this.toast.success(`${r.receiptNumber} has been restored to Receipts.`, 'Receipt Restored');
-        this.load();
-      },
-      error: (err) => {
-        this.busyId = null;
-        this.toast.error(err?.error?.detail || 'Unable to restore receipt.', 'Restore Failed');
-        this.cdr.detectChanges();
+    this.confirmModal = {
+      kind: 'restore',
+      title: 'Restore Receipt?',
+      message: `Are you sure you want to restore ${r.receiptNumber} (${r.customerName}) back to Customer Receipts?`,
+      confirmLabel: 'Yes, Restore',
+      onConfirm: () => {
+        this.busyId = r.id;
+        this.http.post(`${this.apiUrl}/receipts/${r.id}/restore`, {}).subscribe({
+          next: () => {
+            this.busyId = null;
+            this.toast.success(`${r.receiptNumber} has been restored to Receipts.`, 'Receipt Restored');
+            this.load();
+          },
+          error: (err) => {
+            this.busyId = null;
+            this.toast.error(err?.error?.detail || 'Unable to restore receipt.', 'Restore Failed');
+            this.cdr.detectChanges();
+          }
+        });
       }
-    });
+    };
   }
 
   removeReceipt(r: DeletedReceipt): void {
-    if (!window.confirm(`Permanently delete ${r.receiptNumber}? This cannot be undone.`)) return;
-    this.busyId = r.id;
-    this.http.delete(`${this.apiUrl}/receipts/${r.id}`).subscribe({
-      next: () => {
-        this.busyId = null;
-        this.toast.success(`${r.receiptNumber} has been permanently deleted.`, 'Deleted');
-        this.load();
-      },
-      error: (err) => {
-        this.busyId = null;
-        this.toast.error(err?.error?.detail || 'Unable to delete backup entry.', 'Delete Failed');
-        this.cdr.detectChanges();
+    this.confirmModal = {
+      kind: 'delete',
+      title: 'Delete Receipt Permanently?',
+      message: `Are you sure you want to permanently delete ${r.receiptNumber}? This action cannot be undone.`,
+      confirmLabel: 'Yes, Delete Permanently',
+      onConfirm: () => {
+        this.busyId = r.id;
+        this.http.delete(`${this.apiUrl}/receipts/${r.id}`).subscribe({
+          next: () => {
+            this.busyId = null;
+            this.toast.success(`${r.receiptNumber} has been permanently deleted.`, 'Deleted');
+            this.load();
+          },
+          error: (err) => {
+            this.busyId = null;
+            this.toast.error(err?.error?.detail || 'Unable to delete backup entry.', 'Delete Failed');
+            this.cdr.detectChanges();
+          }
+        });
       }
-    });
+    };
   }
 }

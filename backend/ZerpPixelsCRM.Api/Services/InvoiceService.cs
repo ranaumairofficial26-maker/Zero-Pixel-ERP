@@ -11,17 +11,20 @@ public class InvoiceService : IInvoiceService
     private readonly IClientRepository _clientRepository;
     private readonly InvoicePdfService _invoicePdfService;
     private readonly ILogger<InvoiceService> _logger;
+    private readonly IAccountingPostingService? _accountingService;
 
     public InvoiceService(
         IInvoiceRepository invoiceRepository,
         IClientRepository clientRepository,
         InvoicePdfService invoicePdfService,
-        ILogger<InvoiceService> logger)
+        ILogger<InvoiceService> logger,
+        IAccountingPostingService? accountingService = null)
     {
         _invoiceRepository = invoiceRepository;
         _clientRepository = clientRepository;
         _invoicePdfService = invoicePdfService;
         _logger = logger;
+        _accountingService = accountingService;
     }
 
     public async Task<PaginatedInvoicesResponse> GetInvoicesAsync(string? search = null, string? period = null, DateTime? fromDate = null, DateTime? toDate = null, int page = 1, int pageSize = 10)
@@ -184,6 +187,11 @@ public class InvoiceService : IInvoiceService
         var created = await _invoiceRepository.AddAsync(invoice);
         _logger.LogInformation("Created Invoice {InvoiceNumber} for Customer {CustomerId} ({CustomerName}). Total: {Total}",
             created.InvoiceNumber, created.CustomerId, created.CustomerName, created.Total);
+
+        if (_accountingService != null)
+        {
+            await _accountingService.PostSalesInvoiceAsync(created.Id, "System");
+        }
 
         return MapToDto(created);
     }

@@ -13,19 +13,22 @@ public class SupplierPaymentService : ISupplierPaymentService
     private readonly IValidator<CreateSupplierPaymentRequest> _createValidator;
     private readonly IValidator<UpdateSupplierPaymentRequest> _updateValidator;
     private readonly IValidator<ReverseSupplierPaymentRequest> _reverseValidator;
+    private readonly IAccountingPostingService? _accountingService;
 
     public SupplierPaymentService(
         ISupplierPaymentRepository paymentRepo,
         ISupplierRepository supplierRepo,
         IValidator<CreateSupplierPaymentRequest> createValidator,
         IValidator<UpdateSupplierPaymentRequest> updateValidator,
-        IValidator<ReverseSupplierPaymentRequest> reverseValidator)
+        IValidator<ReverseSupplierPaymentRequest> reverseValidator,
+        IAccountingPostingService? accountingService = null)
     {
         _paymentRepo = paymentRepo;
         _supplierRepo = supplierRepo;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
         _reverseValidator = reverseValidator;
+        _accountingService = accountingService;
     }
 
     public async Task<PaginatedSupplierPaymentsResponse> GetSupplierPaymentsAsync(string? search = null, int page = 1, int pageSize = 10)
@@ -111,6 +114,10 @@ public class SupplierPaymentService : ISupplierPaymentService
         };
 
         var saved = await _paymentRepo.AddPaymentAtomicAsync(entity);
+        if (_accountingService != null)
+        {
+            await _accountingService.PostSupplierPaymentAsync(saved.Id, createdBy);
+        }
         return MapToDto(saved);
     }
 
@@ -150,6 +157,10 @@ public class SupplierPaymentService : ISupplierPaymentService
         }
 
         var reversed = await _paymentRepo.ReversePaymentAtomicAsync(id, request.ReversalReason, reversedBy);
+        if (reversed != null && _accountingService != null)
+        {
+            await _accountingService.ReverseSupplierPaymentAsync(reversed.Id, request.ReversalReason, reversedBy);
+        }
         return reversed == null ? null : MapToDto(reversed);
     }
 

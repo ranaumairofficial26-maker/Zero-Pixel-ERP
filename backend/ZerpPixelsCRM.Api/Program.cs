@@ -79,6 +79,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IPrintingOrderService, PrintingOrderService>();
 builder.Services.AddScoped<IProductionService, ProductionService>();
 builder.Services.AddScoped<IProductionJobSheetService, ProductionJobSheetService>();
+builder.Services.AddScoped<IAccountingPostingService, AccountingPostingService>();
 builder.Services.AddScoped<IQuotationService, QuotationService>();
 builder.Services.AddScoped<IPrintingCalculatorService, PrintingCalculatorService>();
 builder.Services.AddScoped<IInvoiceService, InvoiceService>();
@@ -277,6 +278,9 @@ using (var scope = app.Services.CreateScope())
 
         var jobSheetService = services.GetRequiredService<IProductionJobSheetService>();
         await jobSheetService.SeedDefaultRatesAsync();
+
+        var accountingService = services.GetRequiredService<IAccountingPostingService>();
+        await accountingService.SeedChartOfAccountsAsync();
     }
     catch (Exception ex)
     {

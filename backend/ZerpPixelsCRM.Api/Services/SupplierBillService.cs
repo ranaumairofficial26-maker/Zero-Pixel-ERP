@@ -14,6 +14,7 @@ public class SupplierBillService : ISupplierBillService
     private readonly ISupplierPaymentRepository _paymentRepo;
     private readonly IValidator<CreateSupplierBillRequest> _createValidator;
     private readonly IValidator<UpdateSupplierBillRequest> _updateValidator;
+    private readonly IAccountingPostingService? _accountingService;
 
     public SupplierBillService(
         ISupplierBillRepository billRepo,
@@ -21,7 +22,8 @@ public class SupplierBillService : ISupplierBillService
         IPurchaseOrderRepository poRepo,
         ISupplierPaymentRepository paymentRepo,
         IValidator<CreateSupplierBillRequest> createValidator,
-        IValidator<UpdateSupplierBillRequest> updateValidator)
+        IValidator<UpdateSupplierBillRequest> updateValidator,
+        IAccountingPostingService? accountingService = null)
     {
         _billRepo = billRepo;
         _supplierRepo = supplierRepo;
@@ -29,6 +31,7 @@ public class SupplierBillService : ISupplierBillService
         _paymentRepo = paymentRepo;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
+        _accountingService = accountingService;
     }
 
     public async Task<PaginatedSupplierBillsResponse> GetSupplierBillsAsync(string? search = null, string? status = null, int page = 1, int pageSize = 10)
@@ -256,6 +259,10 @@ public class SupplierBillService : ISupplierBillService
         };
 
         var saved = await _billRepo.AddAsync(bill);
+        if (_accountingService != null)
+        {
+            await _accountingService.PostSupplierBillAsync(saved.Id, "System");
+        }
         var reloaded = await _billRepo.GetByIdAsync(saved.Id);
         return MapToDto(reloaded ?? saved);
     }
@@ -361,7 +368,12 @@ public class SupplierBillService : ISupplierBillService
             throw new InvalidOperationException("Bills with recorded payments cannot be cancelled without an appropriate payment reversal process.");
         }
 
-        return await _billRepo.CancelAsync(id);
+        var cancelled = await _billRepo.CancelAsync(id);
+        if (cancelled && _accountingService != null)
+        {
+            await _accountingService.ReverseSupplierBillAsync(id, $"Supplier bill {bill.InternalBillNumber} cancelled", "System");
+        }
+        return cancelled;
     }
 
     private static string DeriveStatus(decimal totalAmount, decimal paidAmount, DateTime dueDate, bool isCancelled)

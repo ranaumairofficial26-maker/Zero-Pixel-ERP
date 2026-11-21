@@ -18,13 +18,16 @@ public class CustomerReceiptService : ICustomerReceiptService
 
     private readonly ICustomerReceiptRepository _receiptRepo;
     private readonly IFinanceCustomerService _customerService;
+    private readonly IAccountingPostingService? _accountingService;
 
     public CustomerReceiptService(
         ICustomerReceiptRepository receiptRepo,
-        IFinanceCustomerService customerService)
+        IFinanceCustomerService customerService,
+        IAccountingPostingService? accountingService = null)
     {
         _receiptRepo = receiptRepo;
         _customerService = customerService;
+        _accountingService = accountingService;
     }
 
     public async Task<FinanceReceiptsListResponse> GetReceiptsAsync(
@@ -180,6 +183,11 @@ public class CustomerReceiptService : ICustomerReceiptService
             throw new ArgumentException("Total allocated amount must equal the receipt amount.");
 
         var created = await _receiptRepo.CreateReceiptAtomicAsync(request, createdBy, ct);
+        if (_accountingService != null)
+        {
+            await _accountingService.PostCustomerReceiptAsync(created.Id, createdBy, ct);
+            created.AccountingIntegrationStatus = "Posted";
+        }
         return MapToDetailDto(created);
     }
 
@@ -197,6 +205,11 @@ public class CustomerReceiptService : ICustomerReceiptService
             throw new ArgumentException("Reversal reason is required (minimum 3 characters).");
 
         var reversed = await _receiptRepo.ReverseReceiptAtomicAsync(id, request.ReversalReason, reversedBy, ct);
+        if (reversed != null && _accountingService != null)
+        {
+            await _accountingService.ReverseCustomerReceiptAsync(reversed.Id, request.ReversalReason, reversedBy, ct);
+            reversed.AccountingIntegrationStatus = "Reversed";
+        }
         return reversed == null ? null : MapToDetailDto(reversed);
     }
 
