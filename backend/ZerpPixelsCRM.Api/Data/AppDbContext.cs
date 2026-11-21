@@ -21,6 +21,7 @@ public class AppDbContext : DbContext
     public DbSet<ProductionJob> ProductionJobs => Set<ProductionJob>();
     public DbSet<ProductionJobItem> ProductionJobItems => Set<ProductionJobItem>();
     public DbSet<ProductionJobSheet> ProductionJobSheets => Set<ProductionJobSheet>();
+    public DbSet<ProductionProcessRate> ProductionProcessRates => Set<ProductionProcessRate>();
     public DbSet<PrintingCategory> PrintingCategories => Set<PrintingCategory>();
     public DbSet<PrintingItem> PrintingItems => Set<PrintingItem>();
     public DbSet<PaperSize> PaperSizes => Set<PaperSize>();
@@ -800,8 +801,30 @@ public class AppDbContext : DbContext
             entity.Property(e => e.SpecialInstructions).HasColumnName("special_instructions").HasColumnType("text");
             entity.Property(e => e.ProductionSupervisor).HasColumnName("production_supervisor").HasMaxLength(100);
             entity.Property(e => e.AuthorizedBy).HasColumnName("authorized_by").HasMaxLength(100);
+            entity.Property(e => e.CostSnapshotJson).HasColumnName("cost_snapshot_json").HasColumnType("text");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz");
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamptz");
+        });
+
+        modelBuilder.Entity<ProductionProcessRate>(entity =>
+        {
+            entity.ToTable("production_process_rates");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("rate_id").UseIdentityAlwaysColumn();
+            entity.Property(e => e.Process).HasColumnName("process").HasMaxLength(60).IsRequired();
+            entity.Property(e => e.OptionKey).HasColumnName("option_key").HasMaxLength(80).IsRequired();
+            entity.Property(e => e.OptionLabel).HasColumnName("option_label").HasMaxLength(120).IsRequired();
+            entity.Property(e => e.Price).HasColumnName("price").HasColumnType("numeric(18,2)").IsRequired();
+            entity.Property(e => e.Currency).HasColumnName("currency").HasMaxLength(10).HasDefaultValue("PKR").IsRequired();
+            entity.Property(e => e.PricingUnit).HasColumnName("pricing_unit").HasMaxLength(60).IsRequired();
+            entity.Property(e => e.MinimumCharge).HasColumnName("minimum_charge").HasColumnType("numeric(18,2)").HasDefaultValue(0m);
+            entity.Property(e => e.EffectiveDate).HasColumnName("effective_date").HasColumnType("timestamptz");
+            entity.Property(e => e.RateSource).HasColumnName("rate_source").HasMaxLength(120).HasDefaultValue("Default ERP Estimate (Editable)").IsRequired();
+            entity.Property(e => e.LastUpdated).HasColumnName("last_updated").HasColumnType("timestamptz");
+            entity.Property(e => e.IsActive).HasColumnName("is_active").HasDefaultValue(true);
+            entity.Property(e => e.DisplayOrder).HasColumnName("display_order").HasDefaultValue(0);
+
+            entity.HasIndex(e => new { e.Process, e.OptionKey }).IsUnique();
         });
 
         // 19. Configure Invoice entity

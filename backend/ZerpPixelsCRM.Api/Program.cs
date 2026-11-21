@@ -63,6 +63,7 @@ builder.Services.AddScoped<IQuotationRepository, QuotationRepository>();
 builder.Services.AddScoped<IPrintingOrderRepository, PrintingOrderRepository>();
 builder.Services.AddScoped<IProductionJobRepository, ProductionJobRepository>();
 builder.Services.AddScoped<IProductionJobSheetRepository, ProductionJobSheetRepository>();
+builder.Services.AddScoped<IProductionProcessRateRepository, ProductionProcessRateRepository>();
 builder.Services.AddScoped<IPrintingCalculatorRepository, PrintingCalculatorRepository>();
 builder.Services.AddScoped<IInvoiceRepository, InvoiceRepository>();
 builder.Services.AddScoped<ISupplierRepository, SupplierRepository>();
@@ -273,6 +274,9 @@ using (var scope = app.Services.CreateScope())
 
         var printingSeeder = services.GetRequiredService<PrintingIntelligenceSeeder>();
         await printingSeeder.SeedAllAsync();
+
+        var jobSheetService = services.GetRequiredService<IProductionJobSheetService>();
+        await jobSheetService.SeedDefaultRatesAsync();
     }
     catch (Exception ex)
     {

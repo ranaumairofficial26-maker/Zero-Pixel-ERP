@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Interfaces;
@@ -20,6 +21,39 @@ public class ProductionJobSheetsController : ControllerBase
     {
         var list = await _service.GetAllAsync(search);
         return Ok(list);
+    }
+
+    [HttpGet("rates")]
+    public async Task<ActionResult<List<ProductionProcessRateDto>>> GetRates([FromQuery] bool includeInactive = false)
+    {
+        var rates = await _service.GetProcessRatesAsync(!includeInactive);
+        return Ok(rates);
+    }
+
+    [Authorize]
+    [HttpPut("rates/{id:long}")]
+    public async Task<ActionResult<ProductionProcessRateDto>> UpdateRate(long id, [FromBody] UpdateProductionProcessRateDto dto)
+    {
+        try
+        {
+            var updated = await _service.UpdateProcessRateAsync(id, dto);
+            return Ok(updated);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("calculate-cost")]
+    public async Task<ActionResult<CalculateJobSheetCostResponseDto>> CalculateCost([FromBody] CalculateJobSheetCostRequestDto request)
+    {
+        var result = await _service.CalculateJobCostAsync(request);
+        return Ok(result);
     }
 
     [HttpGet("{id:long}")]
@@ -47,8 +81,15 @@ public class ProductionJobSheetsController : ControllerBase
         if (dto.Quantity <= 0)
             return BadRequest(new { message = "Quantity must be greater than zero." });
 
-        var created = await _service.SaveAsync(dto);
-        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        try
+        {
+            var created = await _service.SaveAsync(dto);
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpPut("{id:long}")]
@@ -63,6 +104,10 @@ public class ProductionJobSheetsController : ControllerBase
         {
             return NotFound(new { message = ex.Message });
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpDelete("{id:long}")]
@@ -75,4 +120,3 @@ public class ProductionJobSheetsController : ControllerBase
         return NoContent();
     }
 }
-

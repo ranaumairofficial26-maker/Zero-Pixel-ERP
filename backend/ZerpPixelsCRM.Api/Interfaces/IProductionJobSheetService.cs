@@ -8,5 +8,10 @@ public interface IProductionJobSheetService
     Task<ProductionJobSheetDto?> GetByIdAsync(long id);
     Task<ProductionJobSheetDto> SaveAsync(SaveProductionJobSheetDto dto, long? id = null);
     Task<bool> DeleteAsync(long id);
-}
 
+    // Rate Master & Server-Side Cost Calculation
+    Task SeedDefaultRatesAsync();
+    Task<List<ProductionProcessRateDto>> GetProcessRatesAsync(bool activeOnly = true);
+    Task<ProductionProcessRateDto> UpdateProcessRateAsync(long id, UpdateProductionProcessRateDto dto);
+    Task<CalculateJobSheetCostResponseDto> CalculateJobCostAsync(CalculateJobSheetCostRequestDto request);
+}

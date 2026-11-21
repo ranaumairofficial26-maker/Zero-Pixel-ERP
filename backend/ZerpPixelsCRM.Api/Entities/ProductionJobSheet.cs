@@ -127,6 +127,10 @@ public class ProductionJobSheet
     [Column("authorized_by")]
     public string? AuthorizedBy { get; set; }
 
+    // Internal Admin-Only Costing, Extended Specs & Historical Rate Snapshot (JSON)
+    [Column("cost_snapshot_json")]
+    public string? CostSnapshotJson { get; set; }
+
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
