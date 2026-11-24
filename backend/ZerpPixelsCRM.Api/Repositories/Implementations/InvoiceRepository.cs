@@ -133,6 +133,7 @@ public class InvoiceRepository : IInvoiceRepository
         var prefix = $"INV-{now:yyyyMM}-";
 
         var existingNumbers = await _context.Invoices
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(i => i.InvoiceNumber.StartsWith(prefix))
             .Select(i => i.InvoiceNumber)

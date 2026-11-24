@@ -27,8 +27,9 @@ export interface ActivityNotification {
   providedIn: 'root'
 })
 export class ActivityNotificationService {
-  private readonly STORAGE_KEY = 'zp_erp_activity_notifications_v1';
+  private readonly STORAGE_PREFIX = 'zp_erp_activity_notifications_v2_';
   private readonly MAX_ITEMS = 300;
+  private activeUserKey = this.resolveCurrentUserKey();
 
   notifications = signal<ActivityNotification[]>(this.loadFromStorage());
   unreadCount = computed(() => this.notifications().filter(n => !n.read).length);
@@ -36,17 +37,42 @@ export class ActivityNotificationService {
   constructor() {
     if (typeof window !== 'undefined') {
       window.addEventListener('storage', (event: StorageEvent) => {
-        if (event.key === this.STORAGE_KEY) {
+        if (event.key === this.getStorageKey()) {
           this.notifications.set(this.loadFromStorage());
         }
       });
     }
   }
 
+  private resolveCurrentUserKey(): string {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return 'anon';
+      const raw = window.localStorage.getItem('zeropixel_admin_user');
+      if (!raw) return 'anon';
+      const parsed = JSON.parse(raw);
+      return (parsed?.email || 'anon').toString().trim().toLowerCase();
+    } catch {
+      return 'anon';
+    }
+  }
+
+  private getStorageKey(): string {
+    return `${this.STORAGE_PREFIX}${this.activeUserKey || 'anon'}`;
+  }
+
+  switchUserSession(email?: string | null): void {
+    this.activeUserKey = email ? email.trim().toLowerCase() : 'anon';
+    if (!email) {
+      this.notifications.set([]);
+    } else {
+      this.notifications.set(this.loadFromStorage());
+    }
+  }
+
   private loadFromStorage(): ActivityNotification[] {
     try {
       if (typeof window === 'undefined' || !window.localStorage) return [];
-      const raw = window.localStorage.getItem(this.STORAGE_KEY);
+      const raw = window.localStorage.getItem(this.getStorageKey());
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
@@ -58,7 +84,7 @@ export class ActivityNotificationService {
   private saveToStorage(list: ActivityNotification[]): void {
     try {
       if (typeof window === 'undefined' || !window.localStorage) return;
-      window.localStorage.setItem(this.STORAGE_KEY, JSON.stringify(list));
+      window.localStorage.setItem(this.getStorageKey(), JSON.stringify(list));
     } catch {
       // Ignore storage quota errors
     }
@@ -147,6 +173,12 @@ export class ActivityNotificationService {
   private classifyModule(path: string): { module: string; entityLabel: string } {
     if (path.includes('/auth/login')) return { module: 'Auth', entityLabel: 'Session' };
     if (path.includes('/admin/settings')) return { module: 'Settings', entityLabel: 'Admin Settings' };
+    if (path.includes('/finance/accounting/journals')) {
+      return { module: 'Accounting', entityLabel: 'Journal Entry' };
+    }
+    if (path.includes('/finance/accounting/accounts')) {
+      return { module: 'Accounting', entityLabel: 'Chart of Account' };
+    }
     if (path.includes('/invoice-backup')) return { module: 'Backup', entityLabel: 'Backup Record' };
     if (path.includes('/invoices') || path.includes('/finance/sales/invoices')) {
       return { module: 'Invoices', entityLabel: 'Invoice' };
@@ -184,6 +216,7 @@ export class ActivityNotificationService {
     if (path.includes('/reverse-paid') || path.includes('/reverse')) {
       return { action: 'Reversed', title: `Reversed ${entityLabel}` };
     }
+    if (path.includes('/post')) return { action: 'Updated', title: `Posted ${entityLabel}` };
     if (path.includes('/restore')) return { action: 'Updated', title: `Restored ${entityLabel}` };
     if (path.includes('/opening-balance')) return { action: 'Updated', title: 'Updated Customer Opening Balance' };
     if (path.includes('/convert')) return { action: 'Created', title: `Converted ${entityLabel}` };
@@ -203,6 +236,9 @@ export class ActivityNotificationService {
     const parts: string[] = [];
 
     const ref =
+      res.journalReference ||
+      req.reference ||
+      res.code ||
       res.invoiceNumber ||
       req.invoiceNumber ||
       res.quotationNumber ||
@@ -219,6 +255,10 @@ export class ActivityNotificationService {
     if (ref) parts.push(String(ref));
 
     const name =
+      res.description ||
+      req.description ||
+      res.name ||
+      req.name ||
       res.customerName ||
       req.customerName ||
       res.companyName ||
@@ -234,6 +274,7 @@ export class ActivityNotificationService {
     if (name) parts.push(String(name));
 
     const rawAmount =
+      res.totalDebit ??
       res.total ??
       req.total ??
       res.amount ??

@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
+import { adminGuard } from './core/auth/admin.guard';
 
 export const routes: Routes = [
   {
@@ -10,6 +11,7 @@ export const routes: Routes = [
     path: 'admin',
     loadComponent: () => import('./layout/admin-layout/admin-layout.component').then(m => m.AdminLayoutComponent),
     canActivate: [authGuard],
+    canActivateChild: [authGuard],
     children: [
       {
         path: '',
@@ -20,10 +22,6 @@ export const routes: Routes = [
         path: 'dashboard',
         loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent)
       },
-     ///{
-     ///  path: 'setting',
-     ///  loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent)
-     ///},
       {
         path: 'customers',
         loadComponent: () => import('./features/customers/pages/customer-list/customer-list.component').then(m => m.CustomerListComponent)
@@ -173,6 +171,12 @@ export const routes: Routes = [
       {
         path: 'finance-department',
         loadChildren: () => import('./features/finance-department/finance-department.routes').then(m => m.FINANCE_DEPARTMENT_ROUTES)
+      },
+      {
+        path: 'user-monitoring',
+        canActivate: [adminGuard],
+        canActivateChild: [adminGuard],
+        loadChildren: () => import('./features/user-monitoring/user-monitoring.routes').then(m => m.USER_MONITORING_ROUTES)
       },
       {
         path: 'notifications',

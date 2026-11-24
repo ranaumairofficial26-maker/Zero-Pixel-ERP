@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { RouterModule, Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs';
 import { ActivityNotificationService } from '../../core/services/activity-notification.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { ErpModuleKey } from '../../core/auth/auth.model';
 
 @Component({
   selector: 'app-sidebar',
@@ -17,8 +19,17 @@ import { ActivityNotificationService } from '../../core/services/activity-notifi
 export class SidebarComponent implements OnInit {
   private router = inject(Router);
   private activityService = inject(ActivityNotificationService);
+  private authService = inject(AuthService);
 
   unreadNotificationsCount = this.activityService.unreadCount;
+
+  hasModule(key: ErpModuleKey): boolean {
+    return this.authService.hasModuleAccess(key);
+  }
+
+  isAdmin(): boolean {
+    return this.authService.isAdmin();
+  }
 
   @Input() isOpen: boolean = false;
   @Output() closeRequested = new EventEmitter<void>();
@@ -30,13 +41,15 @@ export class SidebarComponent implements OnInit {
   financeDepartmentExpanded = signal<boolean>(false);
   financeSalesExpanded = signal<boolean>(false);
   financePurchasesExpanded = signal<boolean>(false);
-  financeInventoryExpanded = signal<boolean>(false);
-  financePayrollHrExpanded = signal<boolean>(false);
   financeAccountingReportsExpanded = signal<boolean>(false);
-  financeSystemExpanded = signal<boolean>(false);
+  userMonitoringExpanded = signal<boolean>(false);
 
   ngOnInit(): void {
     this.syncActiveDropdowns();
+    // Refresh latest module permissions from backend on session load
+    if (this.authService.isAuthenticated()) {
+      this.authService.getAdminProfile().subscribe({ error: () => {} });
+    }
     this.router.events.pipe(
       filter(e => e instanceof NavigationEnd)
     ).subscribe(() => {
@@ -66,17 +79,11 @@ export class SidebarComponent implements OnInit {
     if (this.isFinancePurchasesRouteActive()) {
       this.financePurchasesExpanded.set(true);
     }
-    if (this.isFinanceInventoryRouteActive()) {
-      this.financeInventoryExpanded.set(true);
-    }
-    if (this.isFinancePayrollHrRouteActive()) {
-      this.financePayrollHrExpanded.set(true);
-    }
     if (this.isFinanceAccountingReportsRouteActive()) {
       this.financeAccountingReportsExpanded.set(true);
     }
-    if (this.isFinanceSystemRouteActive()) {
-      this.financeSystemExpanded.set(true);
+    if (this.isUserMonitoringRouteActive()) {
+      this.userMonitoringExpanded.set(true);
     }
   }
 
@@ -108,20 +115,12 @@ export class SidebarComponent implements OnInit {
     this.financePurchasesExpanded.update(v => !v);
   }
 
-  toggleFinanceInventory(): void {
-    this.financeInventoryExpanded.update(v => !v);
-  }
-
-  toggleFinancePayrollHr(): void {
-    this.financePayrollHrExpanded.update(v => !v);
-  }
-
   toggleFinanceAccountingReports(): void {
     this.financeAccountingReportsExpanded.update(v => !v);
   }
 
-  toggleFinanceSystem(): void {
-    this.financeSystemExpanded.update(v => !v);
+  toggleUserMonitoring(): void {
+    this.userMonitoringExpanded.update(v => !v);
   }
 
   isSalesRouteActive(): boolean {
@@ -153,20 +152,12 @@ export class SidebarComponent implements OnInit {
     return this.router.url.startsWith('/admin/finance-department/purchases');
   }
 
-  isFinanceInventoryRouteActive(): boolean {
-    return this.router.url.startsWith('/admin/finance-department/inventory');
-  }
-
-  isFinancePayrollHrRouteActive(): boolean {
-    return this.router.url.startsWith('/admin/finance-department/payroll-hr');
-  }
-
   isFinanceAccountingReportsRouteActive(): boolean {
     return this.router.url.startsWith('/admin/finance-department/accounting-reports');
   }
 
-  isFinanceSystemRouteActive(): boolean {
-    return this.router.url.startsWith('/admin/finance-department/system');
+  isUserMonitoringRouteActive(): boolean {
+    return this.router.url.startsWith('/admin/user-monitoring');
   }
 
   isRouteActive(routePath: string): boolean {

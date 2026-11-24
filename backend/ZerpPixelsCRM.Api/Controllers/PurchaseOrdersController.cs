@@ -2,11 +2,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Interfaces;
+using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Controllers;
 
 [ApiController]
 [Authorize]
+[RequireModule("procurement")]
 [Route("api/purchase-orders")]
 public class PurchaseOrdersController : ControllerBase
 {

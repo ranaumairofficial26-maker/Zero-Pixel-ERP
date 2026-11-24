@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace ZerpPixelsCRM.Api.Entities;
 
 [Table("printing_orders")]
-public class PrintingOrder
+public class PrintingOrder : IOwnedEntity
 {
     [Key]
     [Column("order_id")]
@@ -86,6 +86,12 @@ public class PrintingOrder
     [MaxLength(100)]
     [Column("confirmed_by")]
     public string? ConfirmedBy { get; set; }
+
+    [Column("created_by_user_id")]
+    public long? CreatedByUserId { get; set; }
+
+    [Column("assigned_to_user_id")]
+    public long? AssignedToUserId { get; set; }
 
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

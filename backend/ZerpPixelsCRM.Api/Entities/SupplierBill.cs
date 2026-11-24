@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace ZerpPixelsCRM.Api.Entities;
 
 [Table("supplier_bills")]
-public class SupplierBill
+public class SupplierBill : IOwnedEntity
 {
     [Key]
     [Column("id")]
@@ -48,6 +48,12 @@ public class SupplierBill
     [MaxLength(30)]
     [Column("status")]
     public string Status { get; set; } = "Unpaid"; // Unpaid | Partially Paid | Paid | Overdue | Cancelled
+
+    [Column("created_by_user_id")]
+    public long? CreatedByUserId { get; set; }
+
+    [Column("assigned_to_user_id")]
+    public long? AssignedToUserId { get; set; }
 
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

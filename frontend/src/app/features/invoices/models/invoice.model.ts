@@ -29,6 +29,7 @@ export interface Invoice {
   // Financials
   total: number;
   advance: number;
+  advanceReceived?: number;
   adjustmentType?: InvoiceAdjustmentType;
   adjustmentRate?: number | null;
   balance: number;
@@ -51,11 +52,14 @@ export interface InvoiceListItem {
   contactNumber: string;
   total: number;
   advance: number;
+  advanceReceived?: number;
   adjustmentType?: InvoiceAdjustmentType;
   adjustmentRate?: number | null;
   balance: number;
   previousBalance?: number | null;
   totalBalance?: number;
+  isOpeningBalance?: boolean;
+  notes?: string | null;
   itemCount: number;
   createdAt: string;
 }
@@ -74,6 +78,7 @@ export interface CreateInvoiceRequest {
   ntnNumber?: string | null;
   clientPoNumber?: string | null;
   advance: number;
+  advanceReceived?: number;
   adjustmentType?: InvoiceAdjustmentType;
   adjustmentRate?: number | null;
   previousBalance?: number | null;
@@ -92,6 +97,7 @@ export interface UpdateInvoiceRequest {
   ntnNumber?: string | null;
   clientPoNumber?: string | null;
   advance: number;
+  advanceReceived?: number;
   adjustmentType?: InvoiceAdjustmentType;
   adjustmentRate?: number | null;
   previousBalance?: number | null;

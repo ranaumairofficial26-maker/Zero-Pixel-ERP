@@ -66,6 +66,7 @@ public class ProductionJobRepository : Repository<ProductionJob>, IProductionJob
         var prefix = $"JOB-{code}-{year}-";
 
         var existingNumbers = await _dbSet
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(j => j.JobNumber.StartsWith(prefix))
             .Select(j => j.JobNumber)

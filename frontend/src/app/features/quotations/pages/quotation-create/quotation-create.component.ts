@@ -990,6 +990,84 @@ import { Customer } from '../../../customers/models/customer.model';
       text-align: center;
       padding: 10px;
     }
+    @media (max-width: 1024px) {
+      .quotation-form-grid {
+        grid-template-columns: 1fr;
+      }
+      .fields-grid-4 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    @media (max-width: 768px) {
+      .quotation-form-page {
+        zoom: 1;
+      }
+      .form-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 14px 16px;
+      }
+      .header-actions {
+        flex-wrap: wrap;
+        width: 100%;
+      }
+      .header-actions .btn-cancel,
+      .header-actions .btn-save-draft,
+      .header-actions .btn-finalize {
+        flex: 1 1 auto;
+        text-align: center;
+        justify-content: center;
+      }
+      .top-mode-selector-bar {
+        width: 100%;
+        display: flex;
+        box-sizing: border-box;
+      }
+      .mode-btn {
+        flex: 1;
+        padding: 8px 10px;
+        font-size: 12px;
+      }
+      .production-type-card {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .prod-type-select-main {
+        width: 100%;
+      }
+      .form-card {
+        padding: 14px;
+      }
+      .card-heading-split {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+      .btn-add-item {
+        width: 100%;
+        justify-content: center;
+      }
+      .fields-grid-4,
+      .fields-grid-3,
+      .fields-grid-2,
+      .specs-grid,
+      .pricing-row {
+        grid-template-columns: 1fr;
+      }
+      .span-2,
+      .span-3 {
+        grid-column: span 1;
+      }
+      .item-block-header {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .discount-inputs,
+      .tax-inputs {
+        flex-wrap: wrap;
+      }
+    }
   `]
 })
 export class QuotationCreateComponent implements OnInit {

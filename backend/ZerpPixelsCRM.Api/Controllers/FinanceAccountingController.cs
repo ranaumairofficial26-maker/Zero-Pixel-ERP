@@ -3,11 +3,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Interfaces;
+using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Controllers;
 
 [ApiController]
 [Authorize]
+[RequireModule("finance")]
 [Route("api/finance/accounting")]
 public class FinanceAccountingController : ControllerBase
 {

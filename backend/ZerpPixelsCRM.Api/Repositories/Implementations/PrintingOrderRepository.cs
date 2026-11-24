@@ -41,6 +41,7 @@ public class PrintingOrderRepository : Repository<PrintingOrder>, IPrintingOrder
         var prefix = $"PO-{year}-";
 
         var existingNumbers = await _dbSet
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(o => o.OrderNumber.StartsWith(prefix))
             .Select(o => o.OrderNumber)

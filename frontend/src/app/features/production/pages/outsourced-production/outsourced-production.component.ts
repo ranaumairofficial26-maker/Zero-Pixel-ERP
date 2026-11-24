@@ -800,6 +800,67 @@ import { ToastService } from '../../../../core/services/toast.service';
       cursor: pointer;
     }
 
+    @media (max-width: 768px) {
+      .page-header {
+        padding: 14px 16px;
+      }
+      .title {
+        font-size: 18px;
+      }
+      .toolbar-card {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px;
+      }
+      .status-tabs {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        padding-bottom: 4px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .tab-btn {
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .search-box {
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .table-container {
+        -webkit-overflow-scrolling: touch;
+      }
+      .data-table {
+        min-width: 780px;
+      }
+      .loading-state,
+      .empty-state {
+        padding: 28px 16px;
+      }
+      .modal-backdrop {
+        padding: 12px;
+      }
+      .modal-dialog {
+        max-height: 90vh;
+        overflow-y: auto;
+      }
+      .modal-header,
+      .modal-body,
+      .modal-footer {
+        padding: 14px 16px;
+      }
+      .fields-grid-2 {
+        grid-template-columns: 1fr;
+      }
+      .modal-footer {
+        flex-wrap: wrap;
+      }
+      .modal-footer .btn-cancel,
+      .modal-footer .btn-save {
+        flex: 1 1 auto;
+        text-align: center;
+      }
+    }
+
     /* Dark Mode Support */
       `]
 })

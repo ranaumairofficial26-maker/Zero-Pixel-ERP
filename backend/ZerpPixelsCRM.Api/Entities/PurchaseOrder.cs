@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace ZerpPixelsCRM.Api.Entities;
 
 [Table("purchase_orders")]
-public class PurchaseOrder
+public class PurchaseOrder : IOwnedEntity
 {
     [Key]
     [Column("id")]
@@ -35,6 +35,12 @@ public class PurchaseOrder
 
     [Column("total_amount")]
     public decimal TotalAmount { get; set; }
+
+    [Column("created_by_user_id")]
+    public long? CreatedByUserId { get; set; }
+
+    [Column("assigned_to_user_id")]
+    public long? AssignedToUserId { get; set; }
 
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

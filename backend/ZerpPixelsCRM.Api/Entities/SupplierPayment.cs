@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace ZerpPixelsCRM.Api.Entities;
 
 [Table("supplier_payments")]
-public class SupplierPayment
+public class SupplierPayment : IOwnedEntity
 {
     [Key]
     [Column("id")]
@@ -76,6 +76,12 @@ public class SupplierPayment
     [MaxLength(100)]
     [Column("idempotency_key")]
     public string? IdempotencyKey { get; set; }
+
+    [Column("created_by_user_id")]
+    public long? CreatedByUserId { get; set; }
+
+    [Column("assigned_to_user_id")]
+    public long? AssignedToUserId { get; set; }
 
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

@@ -1,4 +1,4 @@
-﻿<aside class="sidebar-wrapper">
+<aside class="sidebar-wrapper">
   <!-- Top Brand Section (Prominent Branding) -->
   <div class="brand-top">
     <img src="/zeropixel_sidebar_logo.png" alt="ZEROPIXEL - Global Perspective, Local Expertise" class="brand-logo-img" />
@@ -17,6 +17,7 @@
     <nav class="nav-tree">
       <!-- 1. Dashboard -->
       <a 
+        *ngIf="hasModule('dashboard')"
         routerLink="/admin/dashboard" 
         routerLinkActive="active" 
         class="nav-item-link"
@@ -35,6 +36,7 @@
 
       <!-- Customers (Standalone Module) -->
       <a 
+        *ngIf="hasModule('customers')"
         routerLink="/admin/customers" 
         routerLinkActive="active" 
         class="nav-item-link"
@@ -52,7 +54,7 @@
       </a>
 
       <!-- 2. Sales (Dropdown Group) -->
-      <div class="nav-group" [class.group-active]="isSalesRouteActive()">
+      <div *ngIf="hasModule('sales')" class="nav-group" [class.group-active]="isSalesRouteActive()">
         <button 
           type="button" 
           class="nav-group-header" 
@@ -100,7 +102,7 @@
       </div>
 
       <!-- 3. Production (Dropdown Group) -->
-      <div class="nav-group" [class.group-active]="isProductionRouteActive()">
+      <div *ngIf="hasModule('production')" class="nav-group" [class.group-active]="isProductionRouteActive()">
         <button 
           type="button" 
           class="nav-group-header" 
@@ -163,6 +165,7 @@
 
       <!-- Production Job Sheet (Separate Standalone Menu Item) -->
       <a 
+        *ngIf="hasModule('production')"
         routerLink="/admin/production-sheet" 
         routerLinkActive="active" 
         class="nav-item-link"
@@ -179,7 +182,7 @@
       </a>
 
       <!-- 4. Printing Intelligence (Dropdown Group) -->
-      <div class="nav-group" [class.group-active]="isPrintingIntelligenceRouteActive()">
+      <div *ngIf="hasModule('printing_intelligence')" class="nav-group" [class.group-active]="isPrintingIntelligenceRouteActive()">
         <button 
           type="button" 
           class="nav-group-header" 
@@ -230,7 +233,7 @@
       </div>
 
       <!-- 5. Procurement (Dropdown Group) -->
-      <div class="nav-group" [class.group-active]="isProcurementRouteActive()">
+      <div *ngIf="hasModule('procurement')" class="nav-group" [class.group-active]="isProcurementRouteActive()">
         <button 
           type="button" 
           class="nav-group-header" 
@@ -309,6 +312,7 @@
 
       <!-- 6. Invoices (Separate Standalone Menu Item) -->
       <a 
+        *ngIf="hasModule('invoices')"
         routerLink="/admin/invoices" 
         routerLinkActive="active" 
         class="nav-item-link"
@@ -327,7 +331,7 @@
       </a>
 
       <!-- 7. Finance Department (Dropdown Group with Nested Subsections) -->
-      <div class="nav-group" [class.group-active]="isFinanceDepartmentRouteActive()">
+      <div *ngIf="hasModule('finance')" class="nav-group" [class.group-active]="isFinanceDepartmentRouteActive()">
         <button
           type="button"
           class="nav-group-header"
@@ -457,81 +461,6 @@
             </div>
           </div>
 
-          <!-- Subsection 4: Payroll & HR -->
-          <div class="nested-nav-group" [class.nested-group-active]="isFinancePayrollHrRouteActive()">
-            <button
-              type="button"
-              class="nested-group-header"
-              [class.expanded]="financePayrollHrExpanded()"
-              (click)="toggleFinancePayrollHr()"
-              title="Payroll & HR"
-            >
-              <span class="submenu-bullet"></span>
-              <span class="submenu-label">Payroll & HR</span>
-              <span class="dropdown-chevron" [class.rotated]="financePayrollHrExpanded()">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </span>
-            </button>
-            <div class="nested-submenu" *ngIf="financePayrollHrExpanded()">
-              <a
-                routerLink="/admin/finance-department/payroll-hr/employees"
-                routerLinkActive="sub-active"
-                class="submenu-link"
-                title="Employees"
-              >
-                <span class="submenu-bullet"></span>
-                <span class="submenu-label">Employees</span>
-              </a>
-              <a
-                routerLink="/admin/finance-department/payroll-hr/leave"
-                routerLinkActive="sub-active"
-                class="submenu-link"
-                title="Leave"
-              >
-                <span class="submenu-bullet"></span>
-                <span class="submenu-label">Leave</span>
-              </a>
-              <a
-                routerLink="/admin/finance-department/payroll-hr/attendance"
-                routerLinkActive="sub-active"
-                class="submenu-link"
-                title="Attendance"
-              >
-                <span class="submenu-bullet"></span>
-                <span class="submenu-label">Attendance</span>
-              </a>
-              <a
-                routerLink="/admin/finance-department/payroll-hr/payroll-runs"
-                routerLinkActive="sub-active"
-                class="submenu-link"
-                title="Payroll Runs"
-              >
-                <span class="submenu-bullet"></span>
-                <span class="submenu-label">Payroll Runs</span>
-              </a>
-              <a
-                routerLink="/admin/finance-department/payroll-hr/employee-loans"
-                routerLinkActive="sub-active"
-                class="submenu-link"
-                title="Employee Loans"
-              >
-                <span class="submenu-bullet"></span>
-                <span class="submenu-label">Employee Loans</span>
-              </a>
-              <a
-                routerLink="/admin/finance-department/payroll-hr/tax-slabs"
-                routerLinkActive="sub-active"
-                class="submenu-link"
-                title="Tax Slabs"
-              >
-                <span class="submenu-bullet"></span>
-                <span class="submenu-label">Tax Slabs</span>
-              </a>
-            </div>
-          </div>
-
           <!-- Subsection 5: Accounting & Reports -->
           <div class="nested-nav-group" [class.nested-group-active]="isFinanceAccountingReportsRouteActive()">
             <button
@@ -588,60 +517,77 @@
               </a>
             </div>
           </div>
+        </div>
+      </div>
 
-          <!-- Subsection 6: System -->
-          <div class="nested-nav-group" [class.nested-group-active]="isFinanceSystemRouteActive()">
-            <button
-              type="button"
-              class="nested-group-header"
-              [class.expanded]="financeSystemExpanded()"
-              (click)="toggleFinanceSystem()"
-              title="System"
-            >
-              <span class="submenu-bullet"></span>
-              <span class="submenu-label">System</span>
-              <span class="dropdown-chevron" [class.rotated]="financeSystemExpanded()">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </span>
-            </button>
-            <div class="nested-submenu" *ngIf="financeSystemExpanded()">
-              <a
-                routerLink="/admin/finance-department/system/approvals"
-                routerLinkActive="sub-active"
-                class="submenu-link"
-                title="Approvals"
-              >
-                <span class="submenu-bullet"></span>
-                <span class="submenu-label">Approvals</span>
-              </a>
-              <a
-                routerLink="/admin/finance-department/system/activity-log"
-                routerLinkActive="sub-active"
-                class="submenu-link"
-                title="Activity Log"
-              >
-                <span class="submenu-bullet"></span>
-                <span class="submenu-label">Activity Log</span>
-              </a>
-              <a
-                routerLink="/admin/finance-department/system/settings-backup"
-                routerLinkActive="sub-active"
-                class="submenu-link"
-                title="Settings & Backup"
-              >
-                <span class="submenu-bullet"></span>
-                <span class="submenu-label">Settings & Backup</span>
-              </a>
-            </div>
-          </div>
+      <!-- 8. User Monitoring & Data (Super Admin Only) -->
+      <div *ngIf="isAdmin()" class="nav-group" [class.group-active]="isUserMonitoringRouteActive()">
+        <button
+          type="button"
+          class="nav-group-header"
+          [class.expanded]="userMonitoringExpanded()"
+          (click)="toggleUserMonitoring()"
+          title="User Monitoring & Data"
+        >
+          <span class="item-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <circle cx="12" cy="10" r="3"></circle>
+              <path d="M7 18a5 5 0 0 1 10 0"></path>
+            </svg>
+          </span>
+          <span class="item-label">User Monitoring &amp; Data</span>
+          <span class="dropdown-chevron" [class.rotated]="userMonitoringExpanded()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </span>
+        </button>
+
+        <div class="nav-submenu" *ngIf="userMonitoringExpanded()">
+          <a
+            routerLink="/admin/user-monitoring/users"
+            routerLinkActive="sub-active"
+            class="submenu-link"
+            title="All Users"
+          >
+            <span class="submenu-bullet"></span>
+            <span class="submenu-label">All Users</span>
+          </a>
+          <a
+            routerLink="/admin/user-monitoring/data-explorer"
+            routerLinkActive="sub-active"
+            class="submenu-link"
+            title="User Data Explorer"
+          >
+            <span class="submenu-bullet"></span>
+            <span class="submenu-label">User Data Explorer</span>
+          </a>
+          <a
+            routerLink="/admin/user-monitoring/activity-history"
+            routerLinkActive="sub-active"
+            class="submenu-link"
+            title="User Activity History"
+          >
+            <span class="submenu-bullet"></span>
+            <span class="submenu-label">User Activity History</span>
+          </a>
+          <a
+            routerLink="/admin/user-monitoring/performance"
+            routerLinkActive="sub-active"
+            class="submenu-link"
+            title="User Performance"
+          >
+            <span class="submenu-bullet"></span>
+            <span class="submenu-label">User Performance</span>
+          </a>
         </div>
       </div>
 
       <!-- 8. Settings (Placed near bottom of sidebar) -->
       <div class="nav-bottom-section">
         <a 
+          *ngIf="hasModule('backup')"
           routerLink="/admin/invoice-backup" 
           routerLinkActive="active" 
           class="nav-item-link"
@@ -657,6 +603,7 @@
           <span class="item-label">Backup</span>
         </a>
         <a 
+          *ngIf="hasModule('notifications')"
           routerLink="/admin/notifications" 
           routerLinkActive="active" 
           class="nav-item-link"

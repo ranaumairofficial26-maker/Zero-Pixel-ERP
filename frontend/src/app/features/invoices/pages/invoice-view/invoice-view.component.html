@@ -198,6 +198,11 @@
               <span class="s-val">Rs. {{ invoice.advance | number:'1.2-2' }}</span>
             </div>
 
+            <div class="s-totals-row advance-row" *ngIf="(invoice.advanceReceived || 0) > 0">
+              <span class="s-label">ADVANCE RECEIVED:</span>
+              <span class="s-val">Rs. {{ invoice.advanceReceived | number:'1.2-2' }}</span>
+            </div>
+
             <div class="s-totals-row balance-row">
               <span class="s-label">BALANCE:</span>
               <strong class="s-val balance-text">Rs. {{ invoice.balance | number:'1.2-2' }}</strong>

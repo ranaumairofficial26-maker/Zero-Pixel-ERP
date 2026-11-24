@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace ZerpPixelsCRM.Api.Entities;
 
 [Table("production_job_sheets")]
-public class ProductionJobSheet
+public class ProductionJobSheet : IOwnedEntity
 {
     [Key]
     [Column("id")]
@@ -130,6 +130,12 @@ public class ProductionJobSheet
     // Internal Admin-Only Costing, Extended Specs & Historical Rate Snapshot (JSON)
     [Column("cost_snapshot_json")]
     public string? CostSnapshotJson { get; set; }
+
+    [Column("created_by_user_id")]
+    public long? CreatedByUserId { get; set; }
+
+    [Column("assigned_to_user_id")]
+    public long? AssignedToUserId { get; set; }
 
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace ZerpPixelsCRM.Api.Entities;
 
 [Table("quotations")]
-public class Quotation
+public class Quotation : IOwnedEntity
 {
     [Key]
     [Column("quotation_id")]
@@ -49,6 +49,12 @@ public class Quotation
     [MaxLength(3)]
     [Column("currency")]
     public string Currency { get; set; } = "PKR";
+
+    [Column("created_by_user_id")]
+    public long? CreatedByUserId { get; set; }
+
+    [Column("assigned_to_user_id")]
+    public long? AssignedToUserId { get; set; }
 
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

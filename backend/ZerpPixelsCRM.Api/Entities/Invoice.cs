@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace ZerpPixelsCRM.Api.Entities;
 
 [Table("invoices")]
-public class Invoice
+public class Invoice : IOwnedEntity
 {
     [Key]
     [Column("id")]
@@ -58,6 +58,9 @@ public class Invoice
     [Column("advance")]
     public decimal Advance { get; set; }
 
+    [Column("advance_received")]
+    public decimal AdvanceReceived { get; set; } = 0;
+
     [MaxLength(30)]
     [Column("adjustment_type")]
     public string AdjustmentType { get; set; } = "advance";
@@ -73,6 +76,12 @@ public class Invoice
 
     [Column("notes")]
     public string? Notes { get; set; }
+
+    [Column("created_by_user_id")]
+    public long? CreatedByUserId { get; set; }
+
+    [Column("assigned_to_user_id")]
+    public long? AssignedToUserId { get; set; }
 
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

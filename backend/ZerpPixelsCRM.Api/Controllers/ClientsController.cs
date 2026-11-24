@@ -2,11 +2,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Interfaces;
+using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Controllers;
 
 [ApiController]
 [Authorize]
+[RequireModule("customers", "sales", "production", "invoices", "finance", "dashboard")]
 [Route("api/[controller]")]
 public class ClientsController : ControllerBase
 {
@@ -53,7 +55,7 @@ public class ClientsController : ControllerBase
                 Instance = HttpContext.Request.Path
             });
         }
-
+        
         return Ok(client);
     }
 

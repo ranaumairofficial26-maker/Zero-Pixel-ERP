@@ -884,6 +884,65 @@ import { QuotationApprovalDialogComponent } from '../../components/quotation-app
         grid-template-columns: repeat(3, 1fr);
       }
     }
+    @media (max-width: 768px) {
+      .page-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 14px 16px;
+      }
+      .btn-create {
+        width: 100%;
+        justify-content: center;
+        box-sizing: border-box;
+      }
+      .summary-cards-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      .toolbar-section {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px;
+      }
+      .search-box {
+        max-width: 100%;
+        width: 100%;
+      }
+      .filters-group {
+        flex-wrap: wrap;
+        width: 100%;
+      }
+      .filter-select {
+        flex: 1 1 calc(50% - 4px);
+        min-width: 130px;
+      }
+      .table-responsive {
+        -webkit-overflow-scrolling: touch;
+      }
+      .data-table {
+        min-width: 820px;
+      }
+      .pagination-footer {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 12px;
+      }
+      .page-size-selector,
+      .pagination-controls {
+        justify-content: space-between;
+        width: 100%;
+      }
+    }
+    @media (max-width: 480px) {
+      .summary-cards-grid {
+        grid-template-columns: 1fr;
+      }
+      .filter-select {
+        flex: 1 1 100%;
+      }
+    }
 
     /* ========================================================
        DARK MODE OVERRIDES (FULL COMPREHENSIVE COVERAGE)

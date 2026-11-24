@@ -2,12 +2,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Interfaces;
+using ZerpPixelsCRM.Api.Security;
 using ZerpPixelsCRM.Api.Services;
 
 namespace ZerpPixelsCRM.Api.Controllers;
 
 [ApiController]
 [Authorize]
+[RequireModule("finance")]
 [Route("api/finance/suppliers")]
 public class FinanceSuppliersController : ControllerBase
 {

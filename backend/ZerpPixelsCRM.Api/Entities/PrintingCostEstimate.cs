@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace ZerpPixelsCRM.Api.Entities;
 
 [Table("printing_cost_estimates")]
-public class PrintingCostEstimate
+public class PrintingCostEstimate : IOwnedEntity
 {
     [Key]
     [Column("estimate_id")]
@@ -93,6 +93,12 @@ public class PrintingCostEstimate
     [Column("status")]
     [MaxLength(50)]
     public string Status { get; set; } = "Draft"; // Draft, Approved, Linked, Archived
+
+    [Column("created_by_user_id")]
+    public long? CreatedByUserId { get; set; }
+
+    [Column("assigned_to_user_id")]
+    public long? AssignedToUserId { get; set; }
 
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

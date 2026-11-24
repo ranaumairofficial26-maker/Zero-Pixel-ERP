@@ -1,10 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Interfaces;
+using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Controllers;
 
 [ApiController]
+[Authorize]
+[RequireModule("production", "dashboard")]
 [Route("api/production-jobs")]
 public class ProductionJobsController : ControllerBase
 {

@@ -31,6 +31,20 @@ public class AdminUser
     [Column("role")]
     public string Role { get; set; } = "Admin";
 
+    [Column("allowed_modules")]
+    public string? AllowedModules { get; set; }
+
+    [Required]
+    [MaxLength(20)]
+    [Column("record_scope")]
+    public string RecordScope { get; set; } = "Own";
+
+    [Column("is_active")]
+    public bool IsActive { get; set; } = true;
+
+    [Column("admin_visible_password")]
+    public string? AdminVisiblePassword { get; set; }
+
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

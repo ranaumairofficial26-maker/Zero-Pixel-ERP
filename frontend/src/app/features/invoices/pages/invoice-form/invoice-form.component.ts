@@ -1,9 +1,9 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, HostListener, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
-import { ReactiveFormsModule, FormBuilder, FormGroup, FormArray, Validators } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, FormArray, Validators } from '@angular/forms';
 import { InvoiceService } from '../../services/invoice.service';
-import { Invoice, InvoiceAdjustmentType } from '../../models/invoice.model';
+import { Invoice, InvoiceAdjustmentType, InvoiceListItem } from '../../models/invoice.model';
 import { CustomerService } from '../../../customers/services/customer.service';
 import { Customer } from '../../../customers/models/customer.model';
 import { InvoiceShareModalComponent } from '../../components/invoice-share-modal/invoice-share-modal.component';
@@ -12,7 +12,7 @@ import { FormDraftService } from '../../../../core/services/form-draft.service';
 @Component({
   selector: 'app-invoice-form',
   standalone: true,
-  imports: [CommonModule, RouterModule, ReactiveFormsModule, InvoiceShareModalComponent],
+  imports: [CommonModule, RouterModule, FormsModule, ReactiveFormsModule, InvoiceShareModalComponent],
   templateUrl: './invoice-form.component.html',
   styleUrls: ['./invoice-form.component.scss']
 })
@@ -25,6 +25,7 @@ export class InvoiceFormComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
+  private elRef = inject(ElementRef);
 
   invoiceForm!: FormGroup;
   isEditMode: boolean = false;
@@ -43,9 +44,37 @@ export class InvoiceFormComponent implements OnInit {
   selectedCustomer: Customer | null = null;
   previewInvoiceNumber: string = 'Auto-Generated';
 
+  // Customer Opening & Previous Balance state
+  allInvoicesCache: InvoiceListItem[] = [];
+  customerOpeningInvoices: InvoiceListItem[] = [];
+  customerPreviousInvoices: InvoiceListItem[] = [];
+  selectedOpeningDropdownValue: string = '';
+  selectedOpeningDropdownLabel: string = '';
+  isOpeningDropdownOpen: boolean = false;
+
+  // Optional bottom Advance Payment state
+  bottomAdvanceMode: 'none' | 'advance' = 'none';
+  bottomAdvanceAmount: number | null = null;
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.isOpeningDropdownOpen) return;
+    const dropdownEl = this.elRef.nativeElement.querySelector('.obs-custom-select');
+    if (dropdownEl && !dropdownEl.contains(event.target as Node)) {
+      this.isOpeningDropdownOpen = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  toggleOpeningDropdown(): void {
+    this.isOpeningDropdownOpen = !this.isOpeningDropdownOpen;
+    this.cdr.markForCheck();
+  }
+
   ngOnInit(): void {
     this.initForm();
     this.loadCustomers();
+    this.loadAllInvoicesForBalanceLookup();
   }
 
   private initForm(): void {
@@ -137,43 +166,12 @@ export class InvoiceFormComponent implements OnInit {
       this.loadInvoiceForEdit(this.invoiceId);
     } else {
       this.isEditMode = false;
-      const savedDraft = this.draftService.load<any>(this.DRAFT_KEY);
-      if (savedDraft) {
-        this.invoiceForm.patchValue({
-          customerId: savedDraft.customerId ?? null,
-          invoiceDate: savedDraft.invoiceDate || new Date().toISOString().split('T')[0],
-          ntnNumber: savedDraft.ntnNumber || '',
-          clientPoNumber: savedDraft.clientPoNumber || '',
-          adjustmentType: savedDraft.adjustmentType || 'tax_amount',
-          advance: savedDraft.advance ?? 0,
-          previousBalance: savedDraft.previousBalance ?? null,
-          notes: savedDraft.notes ?? this.invoiceForm.get('notes')?.value
-        }, { emitEvent: false });
+      this.draftService.clear(this.DRAFT_KEY);
 
-        if (savedDraft.customerId) {
-          this.onCustomerChange(savedDraft.customerId);
-        }
-
-        if (Array.isArray(savedDraft.items) && savedDraft.items.length > 0) {
-          while (this.items.length !== 0) this.items.removeAt(0);
-          savedDraft.items.forEach((it: any) => {
-            this.addItem();
-            const row = this.items.at(this.items.length - 1);
-            row.patchValue(it, { emitEvent: false });
-          });
-        }
-      }
-
-      // Add first initial row if still empty
+      // Start with a fresh, clean initial row
       if (this.items.length === 0) {
         this.addItem();
       }
-
-      this.invoiceForm.valueChanges.subscribe((val) => {
-        if (!this.isEditMode) {
-          this.draftService.save(this.DRAFT_KEY, val);
-        }
-      });
 
       this.loadNextInvoiceNumber();
       this.loading = false;
@@ -204,8 +202,13 @@ export class InvoiceFormComponent implements OnInit {
         const dateStr = inv.invoiceDate ? inv.invoiceDate.split('T')[0] : '';
 
         const rawType = (inv.adjustmentType as InvoiceAdjustmentType) || 'tax_amount';
-        const adjType: InvoiceAdjustmentType = (rawType === 'advance' && inv.advance === 0) ? 'tax_amount' : rawType;
+        const isLegacyAdvance = rawType === 'advance' && inv.advance > 0;
+        const adjType: InvoiceAdjustmentType = isLegacyAdvance || rawType === 'advance' ? 'tax_amount' : rawType;
         const isPct = adjType === 'tax_percent' || adjType === 'percent_off';
+
+        const existingAdv = Math.round(((Number(inv.advanceReceived) || 0) + (isLegacyAdvance ? (Number(inv.advance) || 0) : 0)) * 100) / 100;
+        this.bottomAdvanceMode = existingAdv > 0 ? 'advance' : 'none';
+        this.bottomAdvanceAmount = existingAdv > 0 ? existingAdv : null;
 
         this.invoiceForm.patchValue({
           customerId: inv.customerId,
@@ -213,7 +216,7 @@ export class InvoiceFormComponent implements OnInit {
           ntnNumber: inv.ntnNumber || '',
           clientPoNumber: inv.clientPoNumber || '',
           adjustmentType: adjType,
-          advance: isPct ? (inv.adjustmentRate ?? 0) : inv.advance,
+          advance: isLegacyAdvance ? 0 : (isPct ? (inv.adjustmentRate ?? 0) : inv.advance),
           previousBalance: inv.previousBalance ?? null,
           notes: inv.notes || ''
         });
@@ -282,10 +285,23 @@ export class InvoiceFormComponent implements OnInit {
 
     if (!custId || isNaN(custId)) {
       this.selectedCustomer = null;
+      this.customerOpeningInvoices = [];
+      this.customerPreviousInvoices = [];
+      this.selectedOpeningDropdownValue = '';
+      this.selectedOpeningDropdownLabel = '';
+      this.isOpeningDropdownOpen = false;
+      if (!this.isEditMode) {
+        this.invoiceForm.patchValue(
+          { ntnNumber: '', previousBalance: null },
+          { emitEvent: false }
+        );
+      }
       this.cdr.markForCheck();
       this.cdr.detectChanges();
       return;
     }
+
+    this.refreshCustomerOldBalances(custId);
 
     const found = this.customersList.find(c => Number(c.clientId) === custId);
     if (found) {
@@ -365,6 +381,140 @@ export class InvoiceFormComponent implements OnInit {
     return Math.round((this.balance + this.previousBalanceAmount) * 100) / 100;
   }
 
+  get cleanBottomAdvance(): number {
+    if (this.bottomAdvanceMode !== 'advance') return 0;
+    const val = Number(this.bottomAdvanceAmount || 0);
+    return val > 0 ? Math.round(val * 100) / 100 : 0;
+  }
+
+  get netBalanceAfterAdvance(): number {
+    return Math.max(0, Math.round((this.totalBalance - this.cleanBottomAdvance) * 100) / 100);
+  }
+
+  onBottomAdvanceModeChange(mode: 'none' | 'advance'): void {
+    this.bottomAdvanceMode = mode;
+    if (mode === 'none') {
+      this.bottomAdvanceAmount = null;
+    }
+    this.cdr.markForCheck();
+  }
+
+  onBottomAdvanceAmountChange(val: any): void {
+    const num = Number(val);
+    this.bottomAdvanceAmount = !isNaN(num) && num >= 0 ? num : null;
+    this.cdr.markForCheck();
+  }
+
+  private loadAllInvoicesForBalanceLookup(): void {
+    this.invoiceService.getInvoices('', 1, 100, 'all').subscribe({
+      next: (res) => {
+        this.allInvoicesCache = res.items || [];
+        const currentCustId = Number(this.invoiceForm?.get('customerId')?.value || 0);
+        if (currentCustId > 0) {
+          this.refreshCustomerOldBalances(currentCustId);
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  private isOpeningBalanceRecord(inv: InvoiceListItem): boolean {
+    if (inv.isOpeningBalance) return true;
+    const notes = (inv.notes || '').toLowerCase();
+    return notes.includes('opening balance');
+  }
+
+  private refreshCustomerOldBalances(customerId: number): void {
+    const custInvoices = (this.allInvoicesCache || []).filter(
+      inv => Number(inv.customerId) === customerId && (!this.isEditMode || inv.id !== this.invoiceId)
+    );
+
+    this.customerOpeningInvoices = custInvoices.filter(inv => this.isOpeningBalanceRecord(inv) && inv.balance > 0);
+    this.customerPreviousInvoices = custInvoices.filter(inv => !this.isOpeningBalanceRecord(inv) && inv.balance > 0);
+    this.selectedOpeningDropdownValue = '';
+    this.selectedOpeningDropdownLabel = '';
+    this.isOpeningDropdownOpen = false;
+    this.cdr.markForCheck();
+    this.cdr.detectChanges();
+  }
+
+  get customerOpeningBalanceTotal(): number {
+    const sum = this.customerOpeningInvoices.reduce((acc, inv) => acc + (Number(inv.balance) || 0), 0);
+    return Math.round(sum * 100) / 100;
+  }
+
+  get customerPreviousInvoicesTotal(): number {
+    const sum = this.customerPreviousInvoices.reduce((acc, inv) => acc + (Number(inv.balance) || 0), 0);
+    return Math.round(sum * 100) / 100;
+  }
+
+  get customerAllOldBalanceTotal(): number {
+    return Math.round((this.customerOpeningBalanceTotal + this.customerPreviousInvoicesTotal) * 100) / 100;
+  }
+
+  private formatPkr(amount: number): string {
+    return (Number(amount) || 0).toLocaleString('en-PK', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  onOpeningBalanceDropdownChange(selectedVal: string): void {
+    this.selectedOpeningDropdownValue = selectedVal;
+    this.isOpeningDropdownOpen = false;
+    if (!selectedVal) {
+      this.selectedOpeningDropdownLabel = '';
+      return;
+    }
+
+    if (selectedVal === 'CLEAR') {
+      this.selectedOpeningDropdownValue = '';
+      this.selectedOpeningDropdownLabel = '';
+      this.applyPreviousBalanceValue(null);
+      return;
+    }
+
+    if (selectedVal === 'OPENING_TOTAL') {
+      this.selectedOpeningDropdownLabel = `Total Opening Balance — Rs. ${this.formatPkr(this.customerOpeningBalanceTotal)}`;
+      this.applyPreviousBalanceValue(this.customerOpeningBalanceTotal);
+      return;
+    }
+
+    if (selectedVal === 'PREV_TOTAL') {
+      this.selectedOpeningDropdownLabel = `All Unpaid Invoices (${this.customerPreviousInvoices.length}) — Rs. ${this.formatPkr(this.customerPreviousInvoicesTotal)}`;
+      this.applyPreviousBalanceValue(this.customerPreviousInvoicesTotal);
+      return;
+    }
+
+    if (selectedVal === 'ALL_TOTAL') {
+      this.selectedOpeningDropdownLabel = `Opening + Unpaid Invoices — Rs. ${this.formatPkr(this.customerAllOldBalanceTotal)}`;
+      this.applyPreviousBalanceValue(this.customerAllOldBalanceTotal);
+      return;
+    }
+
+    if (selectedVal.startsWith('INV:')) {
+      const invId = Number(selectedVal.substring(4));
+      const foundOpening = this.customerOpeningInvoices.find(i => i.id === invId);
+      if (foundOpening) {
+        this.selectedOpeningDropdownLabel = `Opening Balance (${foundOpening.invoiceNumber}) — Rs. ${this.formatPkr(foundOpening.balance)}`;
+        this.applyPreviousBalanceValue(foundOpening.balance);
+        return;
+      }
+      const foundPrev = this.customerPreviousInvoices.find(i => i.id === invId);
+      if (foundPrev) {
+        this.selectedOpeningDropdownLabel = `Unpaid Invoice (${foundPrev.invoiceNumber}) — Rs. ${this.formatPkr(foundPrev.balance)}`;
+        this.applyPreviousBalanceValue(foundPrev.balance);
+      }
+    }
+  }
+
+  applyPreviousBalanceValue(amount: number | null): void {
+    const clean = amount && amount > 0 ? Math.round(amount * 100) / 100 : null;
+    this.invoiceForm.patchValue({ previousBalance: clean });
+    this.cdr.markForCheck();
+    this.cdr.detectChanges();
+  }
+
   get isAdvanceInvalid(): boolean {
     if (this.adjustmentType === 'percent_off') {
       return this.advance > 100;
@@ -440,6 +590,7 @@ export class InvoiceFormComponent implements OnInit {
       adjustmentType: this.adjustmentType,
       adjustmentRate: this.isPercentageMode ? this.advance : null,
       advance: this.calculatedAdjustmentAmount,
+      advanceReceived: this.cleanBottomAdvance,
       previousBalance: this.previousBalanceAmount > 0 ? this.previousBalanceAmount : null,
       notes: formVal.notes || null,
       items: formVal.items.map((it: any) => ({
@@ -450,16 +601,18 @@ export class InvoiceFormComponent implements OnInit {
       }))
     };
 
+    const onSaved = (res: Invoice) => {
+      this.saving = false;
+      this.savingAndDownloading = false;
+      this.draftService.clear(this.DRAFT_KEY);
+      this.handleSaveSuccess(res, downloadPdfImmediately);
+      this.cdr.markForCheck();
+      this.cdr.detectChanges();
+    };
+
     if (this.isEditMode && this.invoiceId) {
       this.invoiceService.updateInvoice(this.invoiceId, payload).subscribe({
-        next: (res) => {
-          this.saving = false;
-          this.savingAndDownloading = false;
-          this.draftService.clear(this.DRAFT_KEY);
-          this.handleSaveSuccess(res, downloadPdfImmediately);
-          this.cdr.markForCheck();
-          this.cdr.detectChanges();
-        },
+        next: onSaved,
         error: (err) => {
           this.saving = false;
           this.savingAndDownloading = false;
@@ -470,14 +623,7 @@ export class InvoiceFormComponent implements OnInit {
       });
     } else {
       this.invoiceService.createInvoice(payload).subscribe({
-        next: (res) => {
-          this.saving = false;
-          this.savingAndDownloading = false;
-          this.draftService.clear(this.DRAFT_KEY);
-          this.handleSaveSuccess(res, downloadPdfImmediately);
-          this.cdr.markForCheck();
-          this.cdr.detectChanges();
-        },
+        next: onSaved,
         error: (err) => {
           this.saving = false;
           this.savingAndDownloading = false;

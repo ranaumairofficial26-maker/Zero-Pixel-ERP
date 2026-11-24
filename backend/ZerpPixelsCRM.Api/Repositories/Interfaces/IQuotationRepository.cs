@@ -25,13 +25,7 @@ public interface IQuotationRepository : IRepository<Quotation>
 
     Task<QuotationRevision?> GetRevisionWithDetailsAsync(long revisionId);
 
-    Task<QuotationRevision?> GetLatestRevisionAsync(long quotationId);
-
     Task<string> GenerateNextQuotationNumberAsync();
-
-    Task AddRevisionAsync(QuotationRevision revision);
-
-    Task AddItemsAsync(IEnumerable<QuotationItem> items);
 
     void RemoveItems(IEnumerable<QuotationItem> items);
 

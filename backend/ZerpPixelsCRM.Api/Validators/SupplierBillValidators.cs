@@ -1,5 +1,5 @@
 using FluentValidation;
-using ZerpPixelsCRM.Api.DTOs;
+using ZerpPixelsCRM.Api.DTOs;  
 
 namespace ZerpPixelsCRM.Api.Validators;
 

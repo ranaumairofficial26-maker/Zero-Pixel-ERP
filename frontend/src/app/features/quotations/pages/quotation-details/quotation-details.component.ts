@@ -916,6 +916,57 @@ import { QuotationApprovalDialogComponent } from '../../components/quotation-app
       display: inline-block;
       margin-top: 2px;
     }
+    @media (max-width: 1024px) {
+      .details-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 768px) {
+      .details-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 14px 16px;
+      }
+      .title-row {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .header-actions {
+        flex-wrap: wrap;
+        width: 100%;
+      }
+      .header-actions .btn-action,
+      .header-actions .btn-primary {
+        flex: 1 1 auto;
+        justify-content: center;
+        text-align: center;
+      }
+      .cards-duo {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+      .info-card {
+        padding: 14px;
+      }
+      .table-responsive {
+        -webkit-overflow-scrolling: touch;
+      }
+      .items-table {
+        min-width: 640px;
+      }
+      .financials-bar {
+        flex-direction: column;
+        gap: 14px;
+        padding: 14px;
+      }
+      .notes-preview {
+        max-width: 100%;
+      }
+      .calc-box {
+        width: 100%;
+      }
+    }
   `]
 })
 export class QuotationDetailsComponent implements OnInit {

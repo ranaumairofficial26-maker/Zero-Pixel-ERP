@@ -3,12 +3,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Interfaces;
+using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Controllers;
 
 [ApiController]
 [Route("api/printing-calculator")]
 [Authorize]
+[RequireModule("printing_intelligence")]
 public class PrintingCalculatorController : ControllerBase
 {
     private readonly IPrintingCalculatorService _printingCalculatorService;

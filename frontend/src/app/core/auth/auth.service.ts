@@ -1,8 +1,11 @@
-import { Injectable, signal, inject } from '@angular/core';
+import { Injectable, Injector, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
+import { ActivityNotificationService } from '../services/activity-notification.service';
+import { FormDraftService } from '../services/form-draft.service';
+import { FinanceAccountingStoreService } from '../../features/finance-department/services/finance-accounting-store.service';
 import {
   AuthResponse,
   LoginRequest,
@@ -10,7 +13,12 @@ import {
   AdminProfileResponse,
   UpdateAdminProfileRequest,
   ChangeAdminPasswordRequest,
-  ChangePasswordResponse
+  ChangePasswordResponse,
+  ManagedUser,
+  CreateManagedUserRequest,
+  UpdateManagedUserRequest,
+  ERP_MODULES,
+  ErpModuleKey
 } from './auth.model';
 
 @Injectable({
@@ -19,6 +27,7 @@ import {
 export class AuthService {
   private http = inject(HttpClient);
   private router = inject(Router);
+  private injector = inject(Injector);
 
   private readonly TOKEN_KEY = 'zeropixel_admin_token';
   private readonly USER_KEY = 'zeropixel_admin_user';
@@ -89,11 +98,84 @@ export class AuthService {
     );
   }
 
+  // ==================== USER & MODULE PERMISSIONS MANAGEMENT ====================
+
+  getManagedUsers(): Observable<ManagedUser[]> {
+    return this.http.get<ManagedUser[]>(`${this.baseUrl}/admin/settings/users`);
+  }
+
+  createManagedUser(payload: CreateManagedUserRequest): Observable<ManagedUser> {
+    return this.http.post<ManagedUser>(`${this.baseUrl}/admin/settings/users`, payload);
+  }
+
+  updateManagedUser(id: number, payload: UpdateManagedUserRequest): Observable<ManagedUser> {
+    return this.http.put<ManagedUser>(`${this.baseUrl}/admin/settings/users/${id}`, payload);
+  }
+
+  deleteManagedUser(id: number): Observable<{ success: boolean; message: string }> {
+    return this.http.delete<{ success: boolean; message: string }>(`${this.baseUrl}/admin/settings/users/${id}`);
+  }
+
+  // ==================== MODULE ACCESS HELPERS ====================
+
+  isAdmin(): boolean {
+    const user = this.currentUser();
+    if (!user) return false;
+    return (user.role || '').trim().toLowerCase() === 'admin';
+  }
+
+  hasModuleAccess(moduleKey: ErpModuleKey | string): boolean {
+    const user = this.currentUser();
+    if (!user) return false;
+    if (this.isAdmin()) return true;
+    const mods = user.allowedModules;
+    if (!Array.isArray(mods)) return true; // Backwards-compatible fallback if old session has no field
+    return mods.includes(moduleKey.toLowerCase());
+  }
+
+  getModuleForUrl(url: string): ErpModuleKey | 'settings' | null {
+    const clean = (url || '').split('?')[0].toLowerCase();
+    if (clean.startsWith('/admin/settings')) return 'settings';
+    if (clean.startsWith('/admin/finance-department')) return 'finance';
+    if (clean.startsWith('/admin/invoices')) return 'invoices';
+    if (clean.startsWith('/admin/invoice-backup')) return 'backup';
+    if (clean.startsWith('/admin/notifications')) return 'notifications';
+    if (clean.startsWith('/admin/dashboard')) return 'dashboard';
+    if (clean.startsWith('/admin/customers')) return 'customers';
+    if (clean.startsWith('/admin/quotations')) return 'sales';
+    if (clean.startsWith('/admin/production')) return 'production';
+    if (clean.startsWith('/admin/printing-intelligence')) return 'printing_intelligence';
+    if (clean.startsWith('/admin/procurement')) return 'procurement';
+    return null;
+  }
+
+  canAccessUrl(url: string): boolean {
+    if (this.isAdmin()) return true;
+    const mod = this.getModuleForUrl(url);
+    if (!mod || mod === 'settings') return true;
+    return this.hasModuleAccess(mod);
+  }
+
+  getDefaultRoute(): string {
+    if (this.isAdmin()) return '/admin/dashboard';
+    const user = this.currentUser();
+    const mods = user?.allowedModules;
+    if (Array.isArray(mods) && mods.length > 0) {
+      if (mods.includes('dashboard')) return '/admin/dashboard';
+      if (mods.includes('finance')) return '/admin/finance-department/dashboard';
+      for (const def of ERP_MODULES) {
+        if (mods.includes(def.key)) return def.defaultRoute;
+      }
+    }
+    return '/admin/settings';
+  }
+
   logout(returnUrl?: string): void {
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.USER_KEY);
     this.token.set(null);
     this.currentUser.set(null);
+    this.clearUserScopedCaches(null);
     if (returnUrl && returnUrl !== '/' && !returnUrl.startsWith('/login')) {
       this.router.navigate(['/login'], { queryParams: { returnUrl } });
     } else {
@@ -124,15 +206,30 @@ export class AuthService {
   }
 
   private setSession(authResult: AuthResponse): void {
+    this.clearUserScopedCaches(authResult.email);
     localStorage.setItem(this.TOKEN_KEY, authResult.token);
     const user: AdminUser = {
       email: authResult.email,
       fullName: authResult.fullName,
-      role: authResult.role
+      role: authResult.role,
+      allowedModules: authResult.allowedModules ?? null,
+      recordScope: authResult.recordScope ?? 'Own'
     };
     localStorage.setItem(this.USER_KEY, JSON.stringify(user));
     this.token.set(authResult.token);
     this.currentUser.set(user);
+  }
+
+  private clearUserScopedCaches(nextUserEmail: string | null): void {
+    try {
+      this.injector.get(FinanceAccountingStoreService).reset();
+    } catch {}
+    try {
+      this.injector.get(FormDraftService).clearAll();
+    } catch {}
+    try {
+      this.injector.get(ActivityNotificationService).switchUserSession(nextUserEmail);
+    } catch {}
   }
 
   private syncUserFromProfile(profile: AdminProfileResponse): void {
@@ -143,7 +240,9 @@ export class AuthService {
     const updatedUser: AdminUser = {
       email: profile.email,
       fullName: profile.adminName || profile.fullName,
-      role: profile.role || 'Admin'
+      role: profile.role || 'Admin',
+      allowedModules: profile.allowedModules ?? null,
+      recordScope: profile.recordScope ?? 'Own'
     };
     localStorage.setItem(this.USER_KEY, JSON.stringify(updatedUser));
     this.currentUser.set(updatedUser);

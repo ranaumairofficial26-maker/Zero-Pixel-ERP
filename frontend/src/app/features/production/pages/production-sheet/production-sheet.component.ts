@@ -10,7 +10,7 @@ import {
   ProductionProcessRate
 } from '../../services/production-job-sheet.service';
 import { PrintingCalculatorService } from '../../../printing-intelligence/services/printing-calculator.service';
-import { PrintingMaterial, PrintingMachineRate, CostCategory, PaperSize } from '../../../printing-intelligence/models/printing-calculator.model';
+import { PrintingMaterial, PrintingMachineRate, PaperSize } from '../../../printing-intelligence/models/printing-calculator.model';
 import { SupplierService } from '../../../procurement/services/supplier.service';
 import { SupplierListItem } from '../../../procurement/models/supplier.model';
 import { CustomerService } from '../../../customers/services/customer.service';
@@ -2587,8 +2587,156 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       }
     }
 
-    @media (max-width: 768px) {
-      .internal-cost-summary {
+    @media screen and (max-width: 768px) {
+      .production-sheet-wrapper {
+        padding: 14px 12px 32px 12px;
+      }
+      .page-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+      }
+      .page-title {
+        font-size: 22px;
+      }
+      .header-right-actions {
+        width: 100%;
+        flex-wrap: wrap;
+      }
+      .btn-preview-toggle,
+      .btn-new {
+        flex: 1 1 auto;
+        justify-content: center;
+        text-align: center;
+      }
+      .saved-sheets-bar {
+        padding: 12px;
+      }
+      .saved-field {
+        flex-direction: column;
+        align-items: stretch;
+        flex: 1 1 100%;
+        gap: 8px;
+      }
+      .saved-dropdown {
+        width: 100%;
+      }
+      .saved-meta {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .form-section {
+        padding: 16px 14px;
+      }
+      .section-header {
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .internal-cost-summary,
+      .kpi-5-grid,
+      .margin-controls-grid,
+      .inline-sub-row,
+      .inline-sub-grid-3,
+      .inline-sub-grid-4 {
+        grid-template-columns: 1fr;
+      }
+      .labour-opt-row {
+        flex-wrap: wrap;
+      }
+      .internal-cost-table-wrap,
+      .rm-table-wrap {
+        -webkit-overflow-scrolling: touch;
+      }
+      .internal-cost-table {
+        min-width: 620px;
+      }
+      .rm-table {
+        min-width: 520px;
+      }
+      .job-supplier-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .job-supplier-field {
+        min-width: 100%;
+        width: 100%;
+      }
+      .btn-create-job-bill {
+        width: 100%;
+        justify-content: center;
+      }
+      .form-actions-bar {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 14px;
+        gap: 10px;
+      }
+      .form-actions-bar > .btn {
+        width: 100%;
+        justify-content: center;
+      }
+      .form-actions-bar .actions-right {
+        flex-direction: column;
+        width: 100%;
+        gap: 10px;
+      }
+      .form-actions-bar .actions-right .btn {
+        width: 100%;
+        justify-content: center;
+      }
+      .live-preview-section {
+        padding: 14px 10px;
+        margin-top: 20px;
+      }
+      .live-preview-section .preview-notice-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        text-align: center;
+      }
+      .live-preview-section .btn-print-direct {
+        width: 100%;
+      }
+      .live-preview-section .job-ticket-sheet {
+        padding: 14px 12px;
+        overflow-x: auto;
+      }
+      .live-preview-section .sheet-doc-header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .live-preview-section .brand-block .sheet-logo-img {
+        width: 100%;
+        max-width: 240px;
+      }
+      .live-preview-section .ticket-title-block {
+        text-align: left;
+        width: 100%;
+      }
+      .live-preview-section .ticket-summary-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .live-preview-section .info-columns-grid {
+        grid-template-columns: 1fr;
+      }
+      .live-preview-section .specs-table-section {
+        overflow-x: auto;
+      }
+      .live-preview-section .sheet-data-table {
+        min-width: 560px;
+      }
+      .live-preview-section .sheet-signoff-section {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .live-preview-section .sheet-bottom-bar {
+        flex-direction: column;
+        gap: 4px;
+      }
+    }
+    @media screen and (max-width: 480px) {
+      .live-preview-section .ticket-summary-grid,
+      .live-preview-section .sheet-signoff-section {
         grid-template-columns: 1fr;
       }
     }
@@ -2797,7 +2945,6 @@ export class ProductionSheetComponent implements OnInit {
   materials: PrintingMaterial[] = [];
   machineRates: PrintingMachineRate[] = [];
   processRates: ProductionProcessRate[] = [];
-  private costCategories: CostCategory[] = [];
 
   // Dropdown UI selections (supports Master list + '__CUSTOM__' walk-in/manual entry)
   selectedCustomerOption: string = '';
@@ -2962,14 +3109,6 @@ export class ProductionSheetComponent implements OnInit {
       next: (list) => {
         this.machineRates = (list || []).filter(r => r.isActive);
         this.syncDropdownStatesFromForm();
-        this.recalculateCostStages();
-      },
-      error: () => {}
-    });
-
-    this.calcService.getCostCategories().subscribe({
-      next: (list) => {
-        this.costCategories = (list || []).filter(c => c.isActive);
         this.recalculateCostStages();
       },
       error: () => {}
@@ -3206,36 +3345,6 @@ export class ProductionSheetComponent implements OnInit {
       }
     }
     return `JOB-${year}-${String(maxNum + 1).padStart(3, '0')}`;
-  }
-
-  private isStageSelected(val?: string | null): boolean {
-    if (!val) return false;
-    const norm = val.trim().toLowerCase();
-    return norm.length > 0 && norm !== 'none' && norm !== 'no' && norm !== 'n/a';
-  }
-
-  private lookupCategoryCost(keywords: string[], selectedValue: string | null | undefined, qty: number, fallbackPer1000: number): number {
-    if (!this.isStageSelected(selectedValue)) return 0;
-
-    const matched = this.costCategories.find(c => {
-      const name = (c.categoryName || '').toLowerCase();
-      return keywords.some(k => name.includes(k));
-    });
-
-    const blocks = Math.max(1, Math.ceil(Math.max(1, qty) / 1000));
-
-    if (matched && matched.defaultRate && matched.defaultRate > 0) {
-      const method = (matched.defaultCalculationMethod || '').toLowerCase();
-      if (method === 'perpiece' || method === 'persheet') {
-        return Math.round(matched.defaultRate * Math.max(1, qty));
-      }
-      if (method === 'fixedamount' || method === 'manualamount') {
-        return Math.round(matched.defaultRate);
-      }
-      return Math.round(matched.defaultRate * blocks);
-    }
-
-    return qty > 0 ? Math.round(fallbackPer1000 * blocks) : 0;
   }
 
   recalculateCostStages(): void {

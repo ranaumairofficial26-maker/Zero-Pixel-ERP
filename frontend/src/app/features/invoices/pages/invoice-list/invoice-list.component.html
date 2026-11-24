@@ -219,7 +219,7 @@
               Rs. {{ inv.total | number:'1.2-2' }}
             </td>
             <td style="text-align: right;" class="money-cell advance-money">
-              Rs. {{ inv.advance | number:'1.2-2' }}
+              Rs. {{ getActualAdvance(inv) | number:'1.2-2' }}
             </td>
             <td style="text-align: right;" class="money-cell balance-money" [class.has-balance]="(inv.balance + (inv.previousBalance || 0)) > 0">
               Rs. {{ (inv.balance + (inv.previousBalance || 0)) | number:'1.2-2' }}
@@ -526,9 +526,23 @@
           <select [(ngModel)]="openingCustomerId" [disabled]="loadingCustomers || savingOpeningBalance">
             <option [ngValue]="null">{{ loadingCustomers ? 'Loading customers...' : '-- Select Customer --' }}</option>
             <option *ngFor="let c of customersList" [ngValue]="c.clientId">
-              {{ c.companyName }} ({{ c.contactPerson }})
+              {{ c.companyName }} {{ c.contactPerson ? '(' + c.contactPerson + ')' : '' }}
+              {{ getCustomerOldBalanceTotal(c.clientId) > 0
+                  ? ' — Opening Bal: Rs. ' + (getCustomerOpeningBalanceTotal(c.clientId) | number:'1.2-2') + ' | Total Old Bal: Rs. ' + (getCustomerOldBalanceTotal(c.clientId) | number:'1.2-2')
+                  : ' — (Rs. 0.00)' }}
             </option>
           </select>
+
+          <div *ngIf="openingCustomerId" style="margin-top: 8px; padding: 8px 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.78rem; color: #334155;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+              <span>Existing Opening Balance: <strong>Rs. {{ getCustomerOpeningBalanceTotal(openingCustomerId) | number:'1.2-2' }}</strong></span>
+              <span>Total Previous Balance: <strong>Rs. {{ getCustomerOldBalanceTotal(openingCustomerId) | number:'1.2-2' }}</strong></span>
+            </div>
+            <div *ngFor="let rec of getSelectedOpeningCustomerRecords()" style="display: flex; justify-content: space-between; font-size: 0.73rem; color: #64748b; border-top: 1px dashed #e2e8f0; padding-top: 3px; margin-top: 3px;">
+              <span>{{ rec.isOpeningBalance ? 'Opening Balance' : 'Prev Invoice' }} &bull; {{ rec.invoiceNumber }} ({{ rec.invoiceDate | date:'dd MMM yyyy' }})</span>
+              <strong style="color: #0f172a;">Rs. {{ rec.balance | number:'1.2-2' }}</strong>
+            </div>
+          </div>
         </div>
 
         <div class="opening-row">

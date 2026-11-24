@@ -45,10 +45,16 @@ public class InvoiceService : IInvoiceService
             ContactNumber = i.ContactNumber,
             Total = i.Total,
             Advance = i.Advance,
+            AdvanceReceived = i.AdvanceReceived,
             AdjustmentType = string.IsNullOrWhiteSpace(i.AdjustmentType) ? "advance" : i.AdjustmentType,
             AdjustmentRate = i.AdjustmentRate,
             Balance = i.Balance,
             PreviousBalance = i.PreviousBalance,
+            IsOpeningBalance = i.Items.Any(it =>
+                string.Equals(it.GrNumber, "OPENING", StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(it.Description) && it.Description.StartsWith("Opening Balance", StringComparison.OrdinalIgnoreCase))) ||
+                (!string.IsNullOrWhiteSpace(i.Notes) && i.Notes.Contains("Opening Balance", StringComparison.OrdinalIgnoreCase)),
+            Notes = i.Notes,
             ItemCount = i.Items.Count,
             CreatedAt = i.CreatedAt
         }).ToList();
@@ -63,14 +69,6 @@ public class InvoiceService : IInvoiceService
             TotalCount = totalCount,
             TotalPages = totalPages
         };
-    }
-
-    public async Task<InvoiceDto?> GetInvoiceByIdAsync(long id)
-    {
-        var invoice = await _invoiceRepository.GetByIdAsync(id);
-        if (invoice == null) return null;
-
-        return MapToDto(invoice);
     }
 
     public async Task<InvoiceDto?> GetInvoiceByIdOrNumberAsync(string idOrNumber)
@@ -150,8 +148,10 @@ public class InvoiceService : IInvoiceService
         runningTotal = Math.Round(runningTotal, 2);
 
         // 3. Validate Adjustment & Calculate Balance
-        var (normalizedType, adjustmentAmount, calculatedRate, balance) =
+        var (normalizedType, adjustmentAmount, calculatedRate, balanceAfterAdj) =
             CalculateAdjustmentAndBalance(runningTotal, dto.AdjustmentType, dto.AdjustmentRate, dto.Advance);
+        var advReceived = dto.AdvanceReceived > 0 ? Math.Round(dto.AdvanceReceived, 2) : 0m;
+        var balance = Math.Max(0m, Math.Round(balanceAfterAdj - advReceived, 2));
 
         // 4. Build Customer Snapshot from existing customer master
         var customerName = !string.IsNullOrWhiteSpace(client.CompanyName)
@@ -176,6 +176,7 @@ public class InvoiceService : IInvoiceService
             // Financials
             Total = runningTotal,
             Advance = adjustmentAmount,
+            AdvanceReceived = advReceived,
             AdjustmentType = normalizedType,
             AdjustmentRate = calculatedRate,
             Balance = balance,
@@ -253,8 +254,10 @@ public class InvoiceService : IInvoiceService
 
         runningTotal = Math.Round(runningTotal, 2);
 
-        var (normalizedType, adjustmentAmount, calculatedRate, balance) =
+        var (normalizedType, adjustmentAmount, calculatedRate, balanceAfterAdj) =
             CalculateAdjustmentAndBalance(runningTotal, dto.AdjustmentType, dto.AdjustmentRate, dto.Advance);
+        var advReceived = dto.AdvanceReceived > 0 ? Math.Round(dto.AdvanceReceived, 2) : 0m;
+        var balance = Math.Max(0m, Math.Round(balanceAfterAdj - advReceived, 2));
 
         // Update details (preserving InvoiceNumber and CreatedAt)
         existing.InvoiceDate = dto.InvoiceDate == default ? existing.InvoiceDate : dto.InvoiceDate;
@@ -273,6 +276,7 @@ public class InvoiceService : IInvoiceService
 
         existing.Total = runningTotal;
         existing.Advance = adjustmentAmount;
+        existing.AdvanceReceived = advReceived;
         existing.AdjustmentType = normalizedType;
         existing.AdjustmentRate = calculatedRate;
         existing.Balance = balance;
@@ -373,6 +377,7 @@ public class InvoiceService : IInvoiceService
             BillingAddress = invoice.BillingAddress,
             Total = invoice.Total,
             Advance = invoice.Advance,
+            AdvanceReceived = invoice.AdvanceReceived,
             AdjustmentType = string.IsNullOrWhiteSpace(invoice.AdjustmentType) ? "advance" : invoice.AdjustmentType,
             AdjustmentRate = invoice.AdjustmentRate,
             Balance = invoice.Balance,

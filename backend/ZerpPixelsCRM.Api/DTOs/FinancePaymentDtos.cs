@@ -19,7 +19,6 @@ public class FinancePaymentSummaryDto
 
     public int ReversedPaymentTransactions { get; set; }
     public decimal ReversedPaymentsAmount { get; set; }
-
     public string ScopeNote { get; set; } = string.Empty;
 }
 

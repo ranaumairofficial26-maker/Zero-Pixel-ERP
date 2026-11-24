@@ -43,4 +43,22 @@ export class FormDraftService {
       // Ignore
     }
   }
+
+  clearAll(): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const toRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(this.prefix)) {
+          toRemove.push(k);
+        }
+      }
+      for (const k of toRemove) {
+        localStorage.removeItem(k);
+      }
+    } catch {
+      // Ignore
+    }
+  }
 }

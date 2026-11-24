@@ -12,6 +12,7 @@ using ZerpPixelsCRM.Api.Interfaces;
 using ZerpPixelsCRM.Api.Middleware;
 using ZerpPixelsCRM.Api.Repositories.Implementations;
 using ZerpPixelsCRM.Api.Repositories.Interfaces;
+using ZerpPixelsCRM.Api.Security;
 using ZerpPixelsCRM.Api.Services;
 using ZerpPixelsCRM.Api.Validators;
 
@@ -34,6 +35,8 @@ else if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCOR
 }
 
 // 1. Add Controllers with FluentValidation
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
 builder.Services.AddControllers();
 builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateClientRequestValidator>();
@@ -305,6 +308,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseAuthentication();
+app.UseMiddleware<UserPermissionHydrationMiddleware>();
 app.UseAuthorization();
 
 var liveHealthHandler = () => Results.Ok(new { status = "Healthy", timestamp = DateTime.UtcNow });

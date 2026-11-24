@@ -17,30 +17,30 @@
   } @else {
     @let d = data()!;
 
-    <!-- Section 1: Cash Balance and Bank Balance -->
+    <!-- Section 1: Cash Balance and Bank Balance (Live from General Ledger 1000 & 1010) -->
     <section class="fd-section fd-row fd-row-2">
       <div class="fd-metric">
-        <div class="metric-label">Cash Balance</div>
+        <div class="metric-label">Cash Balance (1000 — Cash in Hand)</div>
         @if (isAvailable(d.cashBalance)) {
           <div class="metric-value">{{ formatAmount(d.cashBalance.value) }}</div>
         } @else {
-          <div class="metric-na">Not Available</div>
+          <div class="metric-value">{{ formatAmount(glCashBalance()) }}</div>
         }
-        @if (d.cashBalance.message) { <div class="metric-note">{{ d.cashBalance.message }}</div> }
+        <div class="metric-note">Live balance from General Ledger Cash Account</div>
       </div>
 
       <div class="fd-metric">
-        <div class="metric-label">Bank Balance</div>
+        <div class="metric-label">Bank Balance (1010 — Bank Account)</div>
         @if (isAvailable(d.bankBalance)) {
           <div class="metric-value">{{ formatAmount(d.bankBalance.value) }}</div>
         } @else {
-          <div class="metric-na">Not Available</div>
+          <div class="metric-value">{{ formatAmount(glBankBalance()) }}</div>
         }
-        @if (d.bankBalance.message) { <div class="metric-note">{{ d.bankBalance.message }}</div> }
+        <div class="metric-note">Live balance from General Ledger Bank Account</div>
       </div>
     </section>
 
-    <!-- Section 2: AR, AP, Inventory Valuation -->
+    <!-- Section 2: AR, AP, General Ledger Status -->
     <section class="fd-section fd-row fd-row-3">
       <div class="fd-metric">
         <div class="metric-label">Accounts Receivable</div>
@@ -73,119 +73,117 @@
       </div>
 
       <div class="fd-metric">
-        <div class="metric-label">Inventory Valuation</div>
-        @if (isAvailable(d.inventoryValuation)) {
-          <div class="metric-value">{{ formatAmount(d.inventoryValuation.value) }}</div>
-        } @else {
-          <div class="metric-na">Not Available</div>
-        }
-        @if (d.inventoryValuation.message) { <div class="metric-note">{{ d.inventoryValuation.message }}</div> }
+        <div class="metric-label">General Ledger Journals</div>
+        <div class="metric-sub">Posted Entries &amp; Trial Balance</div>
+        <div class="metric-value">{{ postedJournalCount() }} Posted</div>
+        <div class="metric-note">
+          {{ isTrialBalanced() ? '✓ Trial Balance Balanced' : '⚠ Trial Balance Out of Balance' }}
+          @if (draftJournalCount() > 0) { &bull; {{ draftJournalCount() }} Draft(s) }
+        </div>
       </div>
     </section>
 
-    <!-- Section 3: Current Month Profit & Loss -->
+    <!-- Section 3: Profit & Loss Summary (Live from General Ledger) -->
     <section class="fd-section">
       <div class="section-head">
-        <h2 class="section-title">Current Month Profit &amp; Loss</h2>
-        <span class="section-period">{{ d.monthlyProfitLoss.periodLabel }}</span>
+        <h2 class="section-title">Profit &amp; Loss Overview</h2>
+        <span class="section-period">Live from Posted Journals</span>
       </div>
 
-      @if (d.monthlyProfitLoss.status === 'Available'
-           && d.monthlyProfitLoss.monthlyIncome !== null
-           && d.monthlyProfitLoss.monthlyExpenses !== null
-           && d.monthlyProfitLoss.monthlyNetProfitLoss !== null) {
-        @let pl = d.monthlyProfitLoss;
-        <div class="fd-row fd-row-3 pl-row">
-          <div class="fd-metric">
-            <div class="metric-label">Total Income</div>
-            <div class="metric-value">{{ formatAmount(pl.monthlyIncome) }}</div>
-          </div>
-          <div class="fd-metric">
-            <div class="metric-label">Total Expenses</div>
-            <div class="metric-value">{{ formatAmount(pl.monthlyExpenses) }}</div>
-          </div>
-          <div class="fd-metric">
-            <div class="metric-label">
-              @if ((pl.monthlyNetProfitLoss ?? 0) > 0) { Net Profit }
-              @else if ((pl.monthlyNetProfitLoss ?? 0) < 0) { Net Loss }
-              @else { Net Profit / Loss }
-            </div>
-            <div class="metric-value"
-                 [class.positive]="(pl.monthlyNetProfitLoss ?? 0) > 0"
-                 [class.negative]="(pl.monthlyNetProfitLoss ?? 0) < 0">
-              {{ formatAmount(pl.monthlyNetProfitLoss) }}
-            </div>
-            @if (pl.monthlyNetProfitLoss === 0) { <div class="metric-note">Break-Even</div> }
-          </div>
-        </div>
+      @let inc = (d.monthlyProfitLoss.status === 'Available' && d.monthlyProfitLoss.monthlyIncome !== null) ? d.monthlyProfitLoss.monthlyIncome : glTotalIncome();
+      @let exp = (d.monthlyProfitLoss.status === 'Available' && d.monthlyProfitLoss.monthlyExpenses !== null) ? d.monthlyProfitLoss.monthlyExpenses : glTotalExpenses();
+      @let net = (d.monthlyProfitLoss.status === 'Available' && d.monthlyProfitLoss.monthlyNetProfitLoss !== null) ? d.monthlyProfitLoss.monthlyNetProfitLoss : glNetProfit();
 
-        <div class="pl-bars" aria-hidden="true">
-          <div class="bar-line">
-            <span class="bar-label">Income</span>
-            <span class="bar-track"><span class="bar-fill income" [style.width.%]="barWidth(pl.monthlyIncome, pl.monthlyExpenses)"></span></span>
-          </div>
-          <div class="bar-line">
-            <span class="bar-label">Expenses</span>
-            <span class="bar-track"><span class="bar-fill expense" [style.width.%]="barWidth(pl.monthlyExpenses, pl.monthlyIncome)"></span></span>
-          </div>
+      <div class="fd-row fd-row-3 pl-row">
+        <div class="fd-metric">
+          <div class="metric-label">Total Income / Revenue</div>
+          <div class="metric-value">{{ formatAmount(inc) }}</div>
         </div>
-      } @else {
-        <div class="fd-row fd-row-3 pl-row">
-          <div class="fd-metric">
-            <div class="metric-label">Total Income</div>
-            <div class="metric-na">Not Available</div>
-          </div>
-          <div class="fd-metric">
-            <div class="metric-label">Total Expenses</div>
-            <div class="metric-na">Not Available</div>
-          </div>
-          <div class="fd-metric">
-            <div class="metric-label">Net Profit / Loss</div>
-            <div class="metric-na">Not Available</div>
-          </div>
+        <div class="fd-metric">
+          <div class="metric-label">Total Expenses</div>
+          <div class="metric-value">{{ formatAmount(exp) }}</div>
         </div>
-        @if (d.monthlyProfitLoss.message) { <div class="metric-note pl-note">{{ d.monthlyProfitLoss.message }}</div> }
-      }
+        <div class="fd-metric">
+          <div class="metric-label">
+            @if (net > 0) { Net Profit }
+            @else if (net < 0) { Net Loss }
+            @else { Net Profit / Loss }
+          </div>
+          <div class="metric-value"
+               [class.positive]="net > 0"
+               [class.negative]="net < 0">
+            {{ formatAmount(net) }}
+          </div>
+          @if (net === 0) { <div class="metric-note">Break-Even</div> }
+        </div>
+      </div>
+
+      <div class="pl-bars" aria-hidden="true">
+        <div class="bar-line">
+          <span class="bar-label">Income</span>
+          <span class="bar-track"><span class="bar-fill income" [style.width.%]="barWidth(inc, exp)"></span></span>
+        </div>
+        <div class="bar-line">
+          <span class="bar-label">Expenses</span>
+          <span class="bar-track"><span class="bar-fill expense" [style.width.%]="barWidth(exp, inc)"></span></span>
+        </div>
+      </div>
     </section>
 
-    <!-- Section 4: Low Stock Alerts -->
+    <!-- Section 4: Active Finance Modules Quick Access -->
     <section class="fd-section">
       <div class="section-head">
-        <h2 class="section-title">Low Stock Alerts</h2>
+        <h2 class="section-title">Finance Modules Quick Access</h2>
+        <span class="section-period">All Live Modules</span>
       </div>
 
-      @if (d.lowStockAlerts.status === 'Available') {
-        @if (d.lowStockAlerts.items.length === 0) {
-          <div class="fd-empty">No Low Stock Alerts</div>
-        } @else {
-          <div class="table-wrap">
-            <table class="fd-table">
-              <thead>
-                <tr>
-                  <th>Item / Material Name</th>
-                  <th class="num">Available Stock</th>
-                  <th class="num">Reorder Level</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (item of d.lowStockAlerts.items; track item.itemName) {
-                  <tr>
-                    <td>{{ item.itemName }}</td>
-                    <td class="num">{{ item.availableStock | number:'1.0-3' }} {{ item.unit }}</td>
-                    <td class="num">{{ item.reorderLevel | number:'1.0-3' }} {{ item.unit }}</td>
-                    <td>
-                      <span class="chip" [class.st-bad]="item.status === 'Out of Stock'" [class.st-warn]="item.status === 'Low Stock'">{{ item.status }}</span>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      } @else {
-        <div class="fd-empty">{{ d.lowStockAlerts.message || 'Inventory integration pending.' }}</div>
-      }
+      <div class="fd-modules-grid">
+        <a routerLink="/admin/finance-department/sales/customers" class="fd-mod-card">
+          <span class="mod-cat sales">Sales</span>
+          <strong>Customers &amp; Khata</strong>
+          <span>Receivables, ledger statements &amp; PDF</span>
+        </a>
+        <a routerLink="/admin/finance-department/sales/invoices" class="fd-mod-card">
+          <span class="mod-cat sales">Sales</span>
+          <strong>Sales Invoices</strong>
+          <span>Track paid, partial &amp; unpaid bills</span>
+        </a>
+        <a routerLink="/admin/finance-department/sales/receipts" class="fd-mod-card">
+          <span class="mod-cat sales">Sales</span>
+          <strong>Customer Receipts</strong>
+          <span>Record payments &amp; allocate invoices</span>
+        </a>
+        <a routerLink="/admin/finance-department/purchases/suppliers" class="fd-mod-card">
+          <span class="mod-cat purch">Purchases</span>
+          <strong>Suppliers &amp; Payables</strong>
+          <span>Vendor balances &amp; statements</span>
+        </a>
+        <a routerLink="/admin/finance-department/purchases/bills" class="fd-mod-card">
+          <span class="mod-cat purch">Purchases</span>
+          <strong>Purchase Bills</strong>
+          <span>Supplier bills &amp; aging tracking</span>
+        </a>
+        <a routerLink="/admin/finance-department/purchases/payments" class="fd-mod-card">
+          <span class="mod-cat purch">Purchases</span>
+          <strong>Supplier Payments</strong>
+          <span>Record vendor payouts &amp; vouchers</span>
+        </a>
+        <a routerLink="/admin/finance-department/accounting-reports/chart-of-accounts" class="fd-mod-card">
+          <span class="mod-cat acc">Accounting</span>
+          <strong>Chart of Accounts ({{ accountingStore.accounts().length }})</strong>
+          <span>Live balances &amp; account ledgers</span>
+        </a>
+        <a routerLink="/admin/finance-department/accounting-reports/journal" class="fd-mod-card">
+          <span class="mod-cat acc">Accounting</span>
+          <strong>Journal &amp; General Ledger</strong>
+          <span>Auto &amp; manual double-entry vouchers</span>
+        </a>
+        <a routerLink="/admin/finance-department/accounting-reports/reports" class="fd-mod-card">
+          <span class="mod-cat acc">Reports</span>
+          <strong>Financial Reports</strong>
+          <span>Trial Balance, P&amp;L &amp; Balance Sheet</span>
+        </a>
+      </div>
     </section>
 
     <!-- Section 5: Recent Transactions -->

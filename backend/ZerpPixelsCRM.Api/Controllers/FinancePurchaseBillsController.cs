@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Interfaces;
+using ZerpPixelsCRM.Api.Security;
 using ZerpPixelsCRM.Api.Services;
 
 namespace ZerpPixelsCRM.Api.Controllers;
@@ -9,6 +10,7 @@ namespace ZerpPixelsCRM.Api.Controllers;
 [ApiController]
 [Route("api/finance/purchase-bills")]
 [Authorize]
+[RequireModule("finance")]
 public class FinancePurchaseBillsController : ControllerBase
 {
     private readonly IFinancePurchaseBillService _financeBillService;

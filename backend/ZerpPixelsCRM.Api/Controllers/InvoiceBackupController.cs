@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ZerpPixelsCRM.Api.Security;
 using ZerpPixelsCRM.Api.Services;
 
 namespace ZerpPixelsCRM.Api.Controllers;
 
 [ApiController]
 [Authorize]
+[RequireModule("backup", "invoices", "finance")]
 [Route("api/invoice-backup")]
 public class InvoiceBackupController : ControllerBase
 {

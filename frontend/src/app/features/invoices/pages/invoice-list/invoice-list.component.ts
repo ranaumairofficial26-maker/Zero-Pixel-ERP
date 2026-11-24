@@ -50,6 +50,7 @@ export class InvoiceListComponent implements OnInit {
   savingOpeningBalance = false;
   loadingCustomers = false;
   customersList: Customer[] = [];
+  allInvoicesForOpening: InvoiceListItem[] = [];
   openingCustomerId: number | null = null;
   openingDate: string = new Date().toISOString().split('T')[0];
   openingAmount: number | null = null;
@@ -241,11 +242,18 @@ export class InvoiceListComponent implements OnInit {
     });
   }
 
+  getActualAdvance(inv: InvoiceListItem): number {
+    const type = (inv.adjustmentType || 'advance').toLowerCase();
+    const legacyAdv = type === 'advance' ? (Number(inv.advance) || 0) : 0;
+    const directAdv = Number(inv.advanceReceived) || 0;
+    return Math.round((legacyAdv + directAdv) * 100) / 100;
+  }
+
   getStatusBadge(inv: InvoiceListItem): { label: string; class: string } {
     if (inv.balance <= 0) {
       return { label: 'Paid', class: 'status-paid' };
     }
-    if (inv.advance > 0 && inv.balance > 0) {
+    if (this.getActualAdvance(inv) > 0 && inv.balance > 0) {
       return { label: 'Partial', class: 'status-partial' };
     }
     return { label: 'Unpaid', class: 'status-unpaid' };
@@ -302,7 +310,7 @@ export class InvoiceListComponent implements OnInit {
 
   openReverseModal(inv: InvoiceListItem): void {
     if (this.reversingPaidId !== null || this.markingPaidId !== null) return;
-    if (inv.balance > 0 && inv.advance <= 0) return;
+    if (inv.balance > 0 && this.getActualAdvance(inv) <= 0) return;
     this.invoiceToReverse = inv;
     this.cdr.markForCheck();
     this.cdr.detectChanges();
@@ -378,6 +386,15 @@ export class InvoiceListComponent implements OnInit {
     this.openingAmount = null;
     this.openingNotes = 'Opening Balance brought forward (Prior to ERP)';
 
+    this.invoiceService.getInvoices('', 1, 100, 'all').subscribe({
+      next: (res) => {
+        this.allInvoicesForOpening = res.items || [];
+        this.cdr.markForCheck();
+        this.cdr.detectChanges();
+      },
+      error: () => {}
+    });
+
     if (this.customersList.length === 0) {
       this.loadingCustomers = true;
       this.customerService.getCustomers('', 'active', 1, 200).subscribe({
@@ -404,6 +421,35 @@ export class InvoiceListComponent implements OnInit {
     this.showOpeningBalanceModal = false;
     this.cdr.markForCheck();
     this.cdr.detectChanges();
+  }
+
+  private isOpeningRecord(inv: InvoiceListItem): boolean {
+    if (inv.isOpeningBalance) return true;
+    return (inv.notes || '').toLowerCase().includes('opening balance');
+  }
+
+  getCustomerOpeningBalanceTotal(customerId: number | null): number {
+    if (!customerId) return 0;
+    const list = this.allInvoicesForOpening.length > 0 ? this.allInvoicesForOpening : this.invoices;
+    const sum = list
+      .filter(i => Number(i.customerId) === Number(customerId) && this.isOpeningRecord(i) && i.balance > 0)
+      .reduce((acc, i) => acc + (Number(i.balance) || 0), 0);
+    return Math.round(sum * 100) / 100;
+  }
+
+  getCustomerOldBalanceTotal(customerId: number | null): number {
+    if (!customerId) return 0;
+    const list = this.allInvoicesForOpening.length > 0 ? this.allInvoicesForOpening : this.invoices;
+    const sum = list
+      .filter(i => Number(i.customerId) === Number(customerId) && i.balance > 0)
+      .reduce((acc, i) => acc + (Number(i.balance) || 0), 0);
+    return Math.round(sum * 100) / 100;
+  }
+
+  getSelectedOpeningCustomerRecords(): InvoiceListItem[] {
+    if (!this.openingCustomerId) return [];
+    const list = this.allInvoicesForOpening.length > 0 ? this.allInvoicesForOpening : this.invoices;
+    return list.filter(i => Number(i.customerId) === Number(this.openingCustomerId) && i.balance > 0);
   }
 
   saveOpeningBalance(): void {

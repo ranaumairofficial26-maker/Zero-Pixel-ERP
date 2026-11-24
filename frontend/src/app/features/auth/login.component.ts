@@ -40,8 +40,12 @@ export class LoginComponent {
       next: (res) => {
         this.isLoading.set(false);
         this.toastService.success(`Welcome back, ${res.fullName}!`, 'Login Successful');
-        const returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/admin/dashboard';
-        this.router.navigateByUrl(returnUrl);
+        const requestedUrl = this.route.snapshot.queryParams['returnUrl'];
+        const targetUrl =
+          requestedUrl && this.authService.canAccessUrl(requestedUrl)
+            ? requestedUrl
+            : this.authService.getDefaultRoute();
+        this.router.navigateByUrl(targetUrl);
       },
       error: (err) => {
         this.isLoading.set(false);

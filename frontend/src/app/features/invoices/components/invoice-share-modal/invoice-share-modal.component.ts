@@ -28,7 +28,6 @@ export interface ShareableInvoice {
     <div class="share-modal-backdrop" *ngIf="invoice" (click)="close.emit()">
       <div class="share-modal-card" (click)="$event.stopPropagation()">
         <div class="modal-top-accent"></div>
-
         <div class="modal-header">
           <div class="header-left">
             <div class="header-icon">

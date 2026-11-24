@@ -182,6 +182,29 @@ import { QuotationApprovalDialogComponent } from '../../components/quotation-app
       animation: spin 0.6s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 768px) {
+      .pdf-preview-page {
+        height: calc(100vh - 80px);
+      }
+      .preview-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 12px;
+      }
+      .toolbar-left {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .toolbar-actions {
+        flex-wrap: wrap;
+        width: 100%;
+      }
+      .toolbar-actions .btn-tool {
+        flex: 1 1 auto;
+        justify-content: center;
+      }
+    }
   `]
 })
 export class QuotationPreviewComponent implements OnInit, OnDestroy {

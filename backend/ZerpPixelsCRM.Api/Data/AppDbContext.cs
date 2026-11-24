@@ -1,12 +1,61 @@
 using Microsoft.EntityFrameworkCore;
 using ZerpPixelsCRM.Api.Entities;
+using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Data;
 
 public class AppDbContext : DbContext
 {
-    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    private readonly ICurrentUserContext? _currentUser;
+
+    // Evaluated dynamically per DbContext instance by EF Core Global Query Filters.
+    // - Unauthenticated / background startup context (seeding, migrations): unrestricted.
+    // - Explicit "All" scope (non-Admin only if explicitly granted): unrestricted.
+    // - Super Admin in normal ERP modules: sees ONLY Admin's own workspace
+    //   (CreatedByUserId == CurrentUserId || CreatedByUserId == null for historical Admin records),
+    //   keeping employee workspaces cleanly separated from Admin's normal lists.
+    //   (Super Admin views employee workspaces via UserMonitoringController using IgnoreQueryFilters().)
+    // - Employee ("Own" scope): CreatedByUserId == CurrentUserId.
+    // - Employee ("Assigned" scope): CreatedByUserId == CurrentUserId || AssignedToUserId == CurrentUserId.
+    private bool IsUnrestrictedUser =>
+        _currentUser == null ||
+        !_currentUser.IsAuthenticated ||
+        (!_currentUser.IsSuperAdmin && string.Equals(_currentUser.RecordScope, "All", StringComparison.OrdinalIgnoreCase));
+    private bool IsSuperAdminUser => _currentUser?.IsSuperAdmin ?? false;
+    private long CurrentUserId => _currentUser?.UserId ?? 0;
+    private bool IncludeAssignedRecords => _currentUser?.IncludeAssigned ?? false;
+
+    public AppDbContext(
+        DbContextOptions<AppDbContext> options,
+        ICurrentUserContext? currentUser = null) : base(options)
     {
+        _currentUser = currentUser;
+    }
+
+    public override int SaveChanges()
+    {
+        StampOwnedEntities();
+        return base.SaveChanges();
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        StampOwnedEntities();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void StampOwnedEntities()
+    {
+        if (_currentUser == null || !_currentUser.IsAuthenticated || _currentUser.UserId <= 0)
+            return;
+
+        foreach (var entry in ChangeTracker.Entries<IOwnedEntity>())
+        {
+            if (entry.State == EntityState.Added && !entry.Entity.CreatedByUserId.HasValue)
+            {
+                entry.Entity.CreatedByUserId = _currentUser.UserId;
+            }
+        }
     }
 
     public DbSet<Client> Clients => Set<Client>();
@@ -149,6 +198,25 @@ public class AppDbContext : DbContext
                   .HasMaxLength(50)
                   .HasDefaultValue("Admin")
                   .IsRequired();
+
+            entity.Property(e => e.AllowedModules)
+                  .HasColumnName("allowed_modules")
+                  .HasColumnType("text");
+
+            entity.Property(e => e.RecordScope)
+                  .HasColumnName("record_scope")
+                  .HasMaxLength(20)
+                  .HasDefaultValue("Own")
+                  .IsRequired();
+
+            entity.Property(e => e.IsActive)
+                  .HasColumnName("is_active")
+                  .HasDefaultValue(true)
+                  .IsRequired();
+
+            entity.Property(e => e.AdminVisiblePassword)
+                  .HasColumnName("admin_visible_password")
+                  .HasColumnType("text");
 
             entity.Property(e => e.CreatedAt)
                   .HasColumnName("created_at")
@@ -1208,5 +1276,107 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => e.OriginalReceiptId).IsUnique();
             entity.HasIndex(e => e.ReversalReference).IsUnique();
         });
+
+        // Multi-user workspace isolation global query filters.
+        // - Normal Admin workspace: sees Admin's own records (CreatedByUserId == CurrentUserId)
+        //   and historical Admin records (CreatedByUserId == null), NOT employee-created records.
+        // - Employee ("Own" scope): sees ONLY their own records (CreatedByUserId == CurrentUserId).
+        // - Employee ("Assigned" scope): sees own OR explicitly assigned records.
+        // - Super Admin Monitoring module uses explicit .IgnoreQueryFilters() with [Authorize(Roles = "Admin")].
+        modelBuilder.Entity<Invoice>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<Quotation>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<PrintingOrder>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<ProductionJob>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<ProductionJobSheet>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<SupplierQuote>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<PurchaseOrder>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<SupplierBill>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<SupplierPayment>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<CustomerReceipt>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<Client>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<Supplier>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<JournalEntry>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<DeletedInvoice>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<DeletedReceipt>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
+
+        modelBuilder.Entity<PrintingCostEstimate>().HasQueryFilter(e =>
+            IsUnrestrictedUser ||
+            e.CreatedByUserId == CurrentUserId ||
+            (IsSuperAdminUser && e.CreatedByUserId == null) ||
+            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
     }
 }

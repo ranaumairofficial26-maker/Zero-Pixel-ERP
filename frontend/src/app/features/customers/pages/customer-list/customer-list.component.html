@@ -96,7 +96,7 @@
       <table class="customer-table">
         <thead>
           <tr>
-            <th class="col-id">Customer ID</th>
+            <th class="col-id">Customer #</th>
             <th class="col-company">Company / Customer Name</th>
             <th class="col-contact">Contact Person</th>
             <th class="col-phone">Phone Number</th>
@@ -151,11 +151,11 @@
               </td>
             </tr>
           } @else {
-            @for (customer of customers(); track customer.clientId) {
+            @for (customer of customers(); track customer.clientId; let idx = $index) {
               <tr class="data-row" [routerLink]="['/admin/customers', customer.clientId]">
-                <!-- Customer ID -->
+                <!-- Customer Serial Number (starts at #1 per user) -->
                 <td class="col-id">
-                  <span class="id-tag">#{{ customer.clientId }}</span>
+                  <span class="id-tag">#{{ ((currentPage() - 1) * pageSize()) + idx + 1 }}</span>
                 </td>
 
                 <!-- Company / Name -->

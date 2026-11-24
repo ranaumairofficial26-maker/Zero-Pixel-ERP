@@ -348,17 +348,17 @@
           </div>
 
           <!-- OPTIONAL PREVIOUS BALANCE & TOTAL BALANCE -->
-          <div class="totals-row advance-row" style="margin-top: 8px; padding-top: 10px; border-top: 1px dashed #cbd5e1;">
-            <label for="previousBalanceInput" class="totals-label" style="font-size: 0.85rem;">
+          <div class="totals-row advance-row prev-balance-input-row">
+            <label for="previousBalanceInput" class="totals-label">
               PREVIOUS BALANCE (Optional):
             </label>
-            <div class="advance-input-group">
-              <div class="input-with-prefix">
-                <span class="prefix-tag">Rs.</span>
+            <div class="advance-input-col">
+              <div class="advance-input-wrap prev-bal-wrap">
+                <span class="input-currency">Rs.</span>
                 <input
                   id="previousBalanceInput"
                   type="number"
-                  class="form-control advance-input"
+                  class="advance-input prev-bal-input"
                   formControlName="previousBalance"
                   min="0"
                   step="0.01"
@@ -368,9 +368,250 @@
             </div>
           </div>
 
+          <!-- PREVIOUS / OPENING BALANCE DROPDOWN & OLD AMOUNTS BREAKDOWN -->
+          <div class="opening-balance-selector-box">
+            <div class="obs-top-row">
+              <label for="openingBalanceDropdown" class="obs-label">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                  <line x1="2" y1="10" x2="22" y2="10"></line>
+                </svg>
+                OPENING / PREVIOUS BALANCE
+              </label>
+              <span class="obs-current-badge" *ngIf="previousBalanceAmount > 0">
+                Applied: Rs. {{ previousBalanceAmount | number:'1.2-2' }}
+              </span>
+            </div>
+
+            <!-- Custom Styled Dropdown (Replaces Native OS Select Popup) -->
+            <div class="obs-custom-select" [class.is-open]="isOpeningDropdownOpen">
+              <button
+                type="button"
+                id="openingBalanceDropdown"
+                class="obs-trigger"
+                (click)="toggleOpeningDropdown()"
+              >
+                <span class="obs-trigger-text" [class.is-placeholder]="!selectedOpeningDropdownLabel">
+                  <ng-container *ngIf="selectedOpeningDropdownLabel; else defaultPlaceholder">
+                    {{ selectedOpeningDropdownLabel }}
+                  </ng-container>
+                  <ng-template #defaultPlaceholder>
+                    {{ !selectedCustomer
+                      ? 'Select Customer First to View Opening / Previous Balance'
+                      : (customerAllOldBalanceTotal > 0
+                          ? 'Select Opening / Previous Balance (Old Due: Rs. ' + (customerAllOldBalanceTotal | number:'1.2-2') + ')'
+                          : 'No Pending Opening / Previous Balance') }}
+                  </ng-template>
+                </span>
+                <svg class="obs-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+
+              <div class="obs-menu-panel" *ngIf="isOpeningDropdownOpen">
+                <!-- Empty state when no customer or no unpaid items -->
+                <div class="obs-menu-empty" *ngIf="!selectedCustomer">
+                  Please select a customer above to view their Opening Balance &amp; Unpaid Invoices.
+                </div>
+
+                <div class="obs-menu-empty" *ngIf="selectedCustomer && customerOpeningInvoices.length === 0 && customerPreviousInvoices.length === 0">
+                  No pending Opening Balance or Unpaid Invoices for <strong>{{ selectedCustomer.companyName }}</strong>.
+                </div>
+
+                <!-- 1. Opening Balance Group -->
+                <div class="obs-menu-group" *ngIf="customerOpeningInvoices.length > 0">
+                  <div class="obs-group-title opening-title">
+                    1. Opening Balance
+                  </div>
+
+                  <button
+                    type="button"
+                    class="obs-option-row"
+                    [class.is-selected]="selectedOpeningDropdownValue === 'OPENING_TOTAL'"
+                    (click)="onOpeningBalanceDropdownChange('OPENING_TOTAL')"
+                  >
+                    <div class="obs-opt-left">
+                      <span class="obs-entry-tag opening">Opening Total</span>
+                      <span class="obs-opt-main">All Opening Balance</span>
+                    </div>
+                    <strong class="obs-opt-amt">Rs. {{ customerOpeningBalanceTotal | number:'1.2-2' }}</strong>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="obs-option-row"
+                    *ngFor="let ob of customerOpeningInvoices"
+                    [class.is-selected]="selectedOpeningDropdownValue === 'INV:' + ob.id"
+                    (click)="onOpeningBalanceDropdownChange('INV:' + ob.id)"
+                  >
+                    <div class="obs-opt-left">
+                      <span class="obs-entry-tag opening">Opening</span>
+                      <div class="obs-opt-info">
+                        <span class="obs-opt-main">{{ ob.invoiceNumber }}</span>
+                        <span class="obs-opt-date">{{ ob.invoiceDate | date:'dd MMM yyyy' }}</span>
+                      </div>
+                    </div>
+                    <strong class="obs-opt-amt">Rs. {{ ob.balance | number:'1.2-2' }}</strong>
+                  </button>
+                </div>
+
+                <!-- 2. Unpaid Previous Invoices Group -->
+                <div class="obs-menu-group" *ngIf="customerPreviousInvoices.length > 0">
+                  <div class="obs-group-title prev-title">
+                    2. Unpaid Previous Invoices ({{ customerPreviousInvoices.length }})
+                  </div>
+
+                  <button
+                    type="button"
+                    class="obs-option-row"
+                    [class.is-selected]="selectedOpeningDropdownValue === 'PREV_TOTAL'"
+                    (click)="onOpeningBalanceDropdownChange('PREV_TOTAL')"
+                  >
+                    <div class="obs-opt-left">
+                      <span class="obs-entry-tag prev">Unpaid Total</span>
+                      <span class="obs-opt-main">All {{ customerPreviousInvoices.length }} Unpaid Invoice(s)</span>
+                    </div>
+                    <strong class="obs-opt-amt">Rs. {{ customerPreviousInvoicesTotal | number:'1.2-2' }}</strong>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="obs-option-row"
+                    *ngFor="let prev of customerPreviousInvoices"
+                    [class.is-selected]="selectedOpeningDropdownValue === 'INV:' + prev.id"
+                    (click)="onOpeningBalanceDropdownChange('INV:' + prev.id)"
+                  >
+                    <div class="obs-opt-left">
+                      <span class="obs-entry-tag prev">Unpaid</span>
+                      <div class="obs-opt-info">
+                        <span class="obs-opt-main">{{ prev.invoiceNumber }}</span>
+                        <span class="obs-opt-date">{{ prev.invoiceDate | date:'dd MMM yyyy' }}</span>
+                      </div>
+                    </div>
+                    <strong class="obs-opt-amt">Rs. {{ prev.balance | number:'1.2-2' }}</strong>
+                  </button>
+                </div>
+
+                <!-- 3. Combined Total Group -->
+                <div class="obs-menu-group" *ngIf="customerOpeningBalanceTotal > 0 && customerPreviousInvoicesTotal > 0">
+                  <div class="obs-group-title total-title">
+                    3. Combined Old Balance
+                  </div>
+                  <button
+                    type="button"
+                    class="obs-option-row obs-option-combined"
+                    [class.is-selected]="selectedOpeningDropdownValue === 'ALL_TOTAL'"
+                    (click)="onOpeningBalanceDropdownChange('ALL_TOTAL')"
+                  >
+                    <div class="obs-opt-left">
+                      <span class="obs-entry-tag total">Total Due</span>
+                      <span class="obs-opt-main">Opening + {{ customerPreviousInvoices.length }} Unpaid Invoice(s)</span>
+                    </div>
+                    <strong class="obs-opt-amt">Rs. {{ customerAllOldBalanceTotal | number:'1.2-2' }}</strong>
+                  </button>
+                </div>
+
+                <!-- Clear Action -->
+                <button
+                  type="button"
+                  class="obs-option-clear"
+                  *ngIf="previousBalanceAmount > 0"
+                  (click)="onOpeningBalanceDropdownChange('CLEAR')"
+                >
+                  Clear Previous Balance (Rs. 0.00)
+                </button>
+              </div>
+            </div>
+
+            <!-- Old Amounts Breakdown Pills for Selected Customer -->
+            <div class="obs-breakdown-card" *ngIf="selectedCustomer">
+              <div class="obs-summary-grid">
+                <div class="obs-stat obs-stat-opening" (click)="customerOpeningBalanceTotal > 0 && applyPreviousBalanceValue(customerOpeningBalanceTotal)" [class.clickable]="customerOpeningBalanceTotal > 0" [class.has-value]="customerOpeningBalanceTotal > 0" title="Click to apply Opening Balance">
+                  <span class="obs-stat-lbl">Opening Balance</span>
+                  <strong class="obs-stat-val">
+                    Rs. {{ customerOpeningBalanceTotal | number:'1.2-2' }}
+                  </strong>
+                </div>
+
+                <div class="obs-stat obs-stat-prev" (click)="customerPreviousInvoicesTotal > 0 && applyPreviousBalanceValue(customerPreviousInvoicesTotal)" [class.clickable]="customerPreviousInvoicesTotal > 0" [class.has-value]="customerPreviousInvoicesTotal > 0" title="Click to apply Previous Invoices Balance">
+                  <span class="obs-stat-lbl">Unpaid Invoices ({{ customerPreviousInvoices.length }})</span>
+                  <strong class="obs-stat-val">
+                    Rs. {{ customerPreviousInvoicesTotal | number:'1.2-2' }}
+                  </strong>
+                </div>
+              </div>
+
+              <!-- Individual Opening Balance & Unpaid Invoices List -->
+              <div class="obs-entries-list" *ngIf="customerOpeningInvoices.length > 0 || customerPreviousInvoices.length > 0">
+                <div class="obs-entry-item" *ngFor="let ob of customerOpeningInvoices" (click)="applyPreviousBalanceValue(ob.balance)">
+                  <span class="obs-entry-tag opening">Opening</span>
+                  <span class="obs-entry-ref">{{ ob.invoiceNumber }} &bull; {{ ob.invoiceDate | date:'dd MMM yyyy' }}</span>
+                  <strong class="obs-entry-amt">Rs. {{ ob.balance | number:'1.2-2' }}</strong>
+                </div>
+
+                <div class="obs-entry-item" *ngFor="let prev of customerPreviousInvoices" (click)="applyPreviousBalanceValue(prev.balance)">
+                  <span class="obs-entry-tag prev">Unpaid</span>
+                  <span class="obs-entry-ref">{{ prev.invoiceNumber }} &bull; {{ prev.invoiceDate | date:'dd MMM yyyy' }}</span>
+                  <strong class="obs-entry-amt">Rs. {{ prev.balance | number:'1.2-2' }}</strong>
+                </div>
+
+                <div class="obs-entry-item obs-entry-total" *ngIf="customerOpeningBalanceTotal > 0 && customerPreviousInvoicesTotal > 0" (click)="applyPreviousBalanceValue(customerAllOldBalanceTotal)">
+                  <span class="obs-entry-tag total">Total Due</span>
+                  <span class="obs-entry-ref">Opening + {{ customerPreviousInvoices.length }} Unpaid Invoice(s)</span>
+                  <strong class="obs-entry-amt">Rs. {{ customerAllOldBalanceTotal | number:'1.2-2' }}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="totals-row balance-row" *ngIf="previousBalanceAmount > 0">
             <span class="totals-label">TOTAL BALANCE (PKR):</span>
             <span class="totals-val balance-val">Rs. {{ totalBalance | number:'1.2-2' }}</span>
+          </div>
+
+          <!-- ADVANCE PAYMENT DROPDOWN (AT THE VERY BOTTOM) -->
+          <div class="bottom-advance-box">
+            <div class="ba-top-row">
+              <label for="bottomAdvanceMode" class="ba-label">ADVANCE PAYMENT (OPTIONAL)</label>
+              <select
+                id="bottomAdvanceMode"
+                class="ba-select"
+                [ngModel]="bottomAdvanceMode"
+                [ngModelOptions]="{standalone: true}"
+                (ngModelChange)="onBottomAdvanceModeChange($event)"
+              >
+                <option value="none">No Advance (Rs. 0.00)</option>
+                <option value="advance">Add Advance (PKR)</option>
+              </select>
+            </div>
+
+            <div class="ba-input-row" *ngIf="bottomAdvanceMode === 'advance'">
+              <div class="totals-row advance-row" style="border-bottom: none; padding-bottom: 0; width: 100%;">
+                <label for="bottomAdvanceInput" class="totals-label" style="font-size: 0.8rem;">
+                  ADVANCE (PKR):
+                </label>
+                <div class="advance-input-wrap" style="max-width: 170px;">
+                  <span class="input-currency">Rs.</span>
+                  <input
+                    id="bottomAdvanceInput"
+                    type="number"
+                    class="advance-input"
+                    [ngModel]="bottomAdvanceAmount"
+                    [ngModelOptions]="{standalone: true}"
+                    (ngModelChange)="onBottomAdvanceAmountChange($event)"
+                    min="0"
+                    [attr.max]="totalBalance"
+                    step="0.01"
+                    placeholder="0.00"
+                  />
+                </div>
+              </div>
+
+              <div class="ba-net-row" *ngIf="cleanBottomAdvance > 0">
+                <span>NET BALANCE AFTER ADVANCE:</span>
+                <strong>Rs. {{ netBalanceAfterAdvance | number:'1.2-2' }}</strong>
+              </div>
+            </div>
           </div>
 
         </div>

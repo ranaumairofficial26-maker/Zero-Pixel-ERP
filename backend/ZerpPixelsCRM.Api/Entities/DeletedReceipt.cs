@@ -6,7 +6,7 @@ namespace ZerpPixelsCRM.Api.Entities;
 
 /// <summary>Backup copy of a customer receipt that was deleted by a user.</summary>
 [Table("deleted_receipts")]
-public class DeletedReceipt
+public class DeletedReceipt : IOwnedEntity
 {
     [Key]
     [Column("id")]
@@ -44,6 +44,12 @@ public class DeletedReceipt
     [MaxLength(150)]
     [Column("deleted_by")]
     public string? DeletedBy { get; set; }
+
+    [Column("created_by_user_id")]
+    public long? CreatedByUserId { get; set; }
+
+    [Column("assigned_to_user_id")]
+    public long? AssignedToUserId { get; set; }
 
     [Column("deleted_at")]
     public DateTime DeletedAt { get; set; } = DateTime.UtcNow;

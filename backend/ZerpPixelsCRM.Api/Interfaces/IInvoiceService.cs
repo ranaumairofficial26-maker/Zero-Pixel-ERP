@@ -5,7 +5,6 @@ namespace ZerpPixelsCRM.Api.Interfaces;
 public interface IInvoiceService
 {
     Task<PaginatedInvoicesResponse> GetInvoicesAsync(string? search = null, string? period = null, DateTime? fromDate = null, DateTime? toDate = null, int page = 1, int pageSize = 10);
-    Task<InvoiceDto?> GetInvoiceByIdAsync(long id);
     Task<InvoiceDto?> GetInvoiceByIdOrNumberAsync(string idOrNumber);
     Task<string> GetNextInvoiceNumberAsync();
     Task<InvoiceDto> CreateInvoiceAsync(CreateInvoiceDto dto);

@@ -34,6 +34,9 @@ public class CreateInvoiceDto
     [Range(0, double.MaxValue, ErrorMessage = "Advance cannot be negative.")]
     public decimal Advance { get; set; } = 0;
 
+    [Range(0, double.MaxValue, ErrorMessage = "Advance received cannot be negative.")]
+    public decimal AdvanceReceived { get; set; } = 0;
+
     [MaxLength(30)]
     public string AdjustmentType { get; set; } = "advance";
 
@@ -65,6 +68,9 @@ public class UpdateInvoiceDto
 
     [Range(0, double.MaxValue, ErrorMessage = "Advance cannot be negative.")]
     public decimal Advance { get; set; } = 0;
+
+    [Range(0, double.MaxValue, ErrorMessage = "Advance received cannot be negative.")]
+    public decimal AdvanceReceived { get; set; } = 0;
 
     [MaxLength(30)]
     public string AdjustmentType { get; set; } = "advance";
@@ -113,6 +119,7 @@ public class InvoiceDto
     // Totals
     public decimal Total { get; set; }
     public decimal Advance { get; set; }
+    public decimal AdvanceReceived { get; set; }
     public string AdjustmentType { get; set; } = "advance";
     public decimal? AdjustmentRate { get; set; }
     public decimal Balance { get; set; }
@@ -137,11 +144,14 @@ public class InvoiceListDto
     public string ContactNumber { get; set; } = string.Empty;
     public decimal Total { get; set; }
     public decimal Advance { get; set; }
+    public decimal AdvanceReceived { get; set; }
     public string AdjustmentType { get; set; } = "advance";
     public decimal? AdjustmentRate { get; set; }
     public decimal Balance { get; set; }
     public decimal? PreviousBalance { get; set; }
     public decimal TotalBalance => Math.Round(Balance + (PreviousBalance ?? 0m), 2);
+    public bool IsOpeningBalance { get; set; }
+    public string? Notes { get; set; }
     public int ItemCount { get; set; }
     public DateTime CreatedAt { get; set; }
 }

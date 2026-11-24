@@ -6,7 +6,7 @@ namespace ZerpPixelsCRM.Api.Entities;
 
 /// <summary>Backup copy of an invoice that was deleted by a user. Kept until permanently removed or restored.</summary>
 [Table("deleted_invoices")]
-public class DeletedInvoice
+public class DeletedInvoice : IOwnedEntity
 {
     [Key]
     [Column("id")]
@@ -43,6 +43,12 @@ public class DeletedInvoice
     [MaxLength(150)]
     [Column("deleted_by")]
     public string? DeletedBy { get; set; }
+
+    [Column("created_by_user_id")]
+    public long? CreatedByUserId { get; set; }
+
+    [Column("assigned_to_user_id")]
+    public long? AssignedToUserId { get; set; }
 
     [Column("deleted_at")]
     public DateTime DeletedAt { get; set; } = DateTime.UtcNow;

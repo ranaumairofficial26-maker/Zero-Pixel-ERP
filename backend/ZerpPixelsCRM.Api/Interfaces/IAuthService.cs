@@ -15,4 +15,16 @@ public interface IAuthService
         long? userId,
         string? currentEmail,
         ChangeAdminPasswordRequest request);
+
+    // User & Module Permissions Management (Admin only)
+    Task<List<ManagedUserResponse>> GetAllUsersAsync();
+    Task<(bool Success, string? ErrorMessage, int StatusCode, ManagedUserResponse? User)> CreateUserAsync(
+        CreateManagedUserRequest request);
+    Task<(bool Success, string? ErrorMessage, int StatusCode, ManagedUserResponse? User)> UpdateUserAsync(
+        long userId,
+        long? actorUserId,
+        UpdateManagedUserRequest request);
+    Task<(bool Success, string? ErrorMessage, int StatusCode)> DeleteUserAsync(
+        long userId,
+        long? actorUserId);
 }

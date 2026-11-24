@@ -57,7 +57,7 @@ public class ChartOfAccount
 }
 
 [Table("journal_entries")]
-public class JournalEntry
+public class JournalEntry : IOwnedEntity
 {
     [Key]
     [Column("id")]
@@ -124,6 +124,12 @@ public class JournalEntry
     [MaxLength(150)]
     [Column("created_by")]
     public string? CreatedBy { get; set; }
+
+    [Column("created_by_user_id")]
+    public long? CreatedByUserId { get; set; }
+
+    [Column("assigned_to_user_id")]
+    public long? AssignedToUserId { get; set; }
 
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

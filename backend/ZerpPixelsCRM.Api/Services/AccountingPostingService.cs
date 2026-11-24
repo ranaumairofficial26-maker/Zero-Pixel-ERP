@@ -857,9 +857,9 @@ public class AccountingPostingService : IAccountingPostingService
     {
         var year = DateTime.UtcNow.Year;
         var prefix = $"JV-{year}-";
-        var count = await _db.JournalEntries.CountAsync(j => j.JournalReference.StartsWith(prefix), ct);
+        var count = await _db.JournalEntries.IgnoreQueryFilters().CountAsync(j => j.JournalReference.StartsWith(prefix), ct);
         var candidate = $"{prefix}{(count + 1):D4}";
-        while (await _db.JournalEntries.AnyAsync(j => j.JournalReference == candidate, ct))
+        while (await _db.JournalEntries.IgnoreQueryFilters().AnyAsync(j => j.JournalReference == candidate, ct))
         {
             count++;
             candidate = $"{prefix}{(count + 1):D4}";

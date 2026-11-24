@@ -151,6 +151,14 @@ export class FinanceAccountingStoreService {
   syncing = signal<boolean>(false);
   lastSyncedAt = signal<string | null>(null);
 
+  reset(): void {
+    this.accounts.set([]);
+    this.entries.set([]);
+    this.reconciliation.set(null);
+    this.syncing.set(false);
+    this.lastSyncedAt.set(null);
+  }
+
   private get baseUrl(): string {
     const base = (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
       ? 'http://localhost:5282/api'

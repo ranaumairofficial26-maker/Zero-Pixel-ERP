@@ -269,23 +269,13 @@ public class QuotationRepository : Repository<Quotation>, IQuotationRepository
             .FirstOrDefaultAsync(r => r.RevisionId == revisionId);
     }
 
-    public async Task<QuotationRevision?> GetLatestRevisionAsync(long quotationId)
-    {
-        return await _context.QuotationRevisions
-            .Include(r => r.Items.OrderBy(i => i.SortOrder))
-            .Include(r => r.SendLogs.OrderByDescending(s => s.CreatedAt))
-            .Include(r => r.ApprovalLogs.OrderByDescending(a => a.CreatedAt))
-            .Where(r => r.QuotationId == quotationId)
-            .OrderByDescending(r => r.RevisionNumber)
-            .FirstOrDefaultAsync();
-    }
-
     public async Task<string> GenerateNextQuotationNumberAsync()
     {
         var today = DateTime.UtcNow;
         var prefix = $"QT-{today:yyyyMMdd}-";
 
         var existingNumbers = await _context.Quotations
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(q => q.QuotationNumber.StartsWith(prefix))
             .Select(q => q.QuotationNumber)
@@ -302,16 +292,6 @@ public class QuotationRepository : Repository<Quotation>, IQuotationRepository
         }
 
         return $"{prefix}{(maxSeq + 1):D4}";
-    }
-
-    public async Task AddRevisionAsync(QuotationRevision revision)
-    {
-        await _context.QuotationRevisions.AddAsync(revision);
-    }
-
-    public async Task AddItemsAsync(IEnumerable<QuotationItem> items)
-    {
-        await _context.QuotationItems.AddRangeAsync(items);
     }
 
     public void RemoveItems(IEnumerable<QuotationItem> items)
