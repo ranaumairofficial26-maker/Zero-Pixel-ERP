@@ -129,6 +129,7 @@ public class InvoiceDto
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    public long? CreatedByUserId { get; set; }
 
     public List<InvoiceItemDto> Items { get; set; } = new();
 }

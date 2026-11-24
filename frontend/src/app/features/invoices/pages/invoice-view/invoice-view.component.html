@@ -1,5 +1,5 @@
 <div class="invoice-view-wrapper">
-  
+
   <!-- TOP CONTROLS BAR (Hidden during printing) -->
   <div class="top-actions-bar no-print">
     <div class="actions-left">
@@ -26,7 +26,8 @@
 
       <!-- SHARE BUTTON -->
       <button type="button" class="btn-share-header" (click)="openShareModal()">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
           <circle cx="18" cy="5" r="3"></circle>
           <circle cx="6" cy="12" r="3"></circle>
           <circle cx="18" cy="19" r="3"></circle>
@@ -38,7 +39,8 @@
 
       <!-- DOWNLOAD PDF BUTTON -->
       <button type="button" class="btn-pdf-header" (click)="downloadPdf()" [disabled]="isDownloadingPdf">
-        <svg *ngIf="!isDownloadingPdf" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <svg *ngIf="!isDownloadingPdf" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.2">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
           <polyline points="7 10 12 15 17 10"></polyline>
           <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -85,11 +87,36 @@
   <!-- ========================================================================= -->
   <div class="a4-sheet-container" *ngIf="invoice && !loading">
     <div class="invoice-sheet">
-      
+
       <!-- HEADER -->
       <div class="sheet-header">
         <div class="brand-col">
-          <img src="/zeropixel_logo.png?v=3" alt="Zero Pixel" class="sheet-logo-img" />
+          <ng-container *ngIf="useCustomBranding; else defaultHeaderBrand">
+            <img *ngIf="branding?.showHeaderLogo && branding?.headerLogoDataUrl" [src]="branding!.headerLogoDataUrl"
+              alt="Company Logo" [style.max-width.mm]="branding!.headerLogoDisplayWidthMm"
+              [style.max-height.mm]="branding!.headerLogoDisplayHeightMm"
+              style="object-fit: contain; display: block;" />
+            <div *ngIf="branding?.showCompanyName && branding?.companyName"
+              style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin-top: 4px;">
+              {{ branding!.companyName }}
+            </div>
+            <ng-container *ngIf="branding?.showCompanyContact">
+              <div *ngIf="branding?.companyAddress" style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">
+                {{ branding!.companyAddress }}
+              </div>
+              <div *ngIf="brandingContactLine" style="font-size: 0.78rem; color: #64748b; margin-top: 1px;">
+                {{ brandingContactLine }}
+              </div>
+              <div *ngIf="brandingRegLine"
+                style="font-size: 0.76rem; font-weight: 700; color: #334155; margin-top: 1px;">
+                {{ brandingRegLine }}
+              </div>
+            </ng-container>
+          </ng-container>
+          <ng-template #defaultHeaderBrand>
+            <img *ngIf="isAdminUser && !branding?.hasSavedProfile" src="/zeropixel_logo.png?v=3" alt="Zero Pixel"
+              class="sheet-logo-img" />
+          </ng-template>
         </div>
 
         <div class="invoice-meta-col">
@@ -173,15 +200,18 @@
 
       <!-- TOTALS & NOTES -->
       <div class="sheet-bottom-section">
-        
+
         <!-- Notes / Instructions -->
         <div class="sheet-notes-col">
           <div class="notes-heading">Payment Terms & Notes:</div>
-          <p class="notes-body" style="white-space: pre-line;" *ngIf="invoice.notes && invoice.notes !== 'Test commercial printing invoice with GR numbers.' && invoice.notes !== 'Bank Details: Title Name: ZEROPIXEL Bank: Bank Islami IBAN:PK16BKIP0201515856490001 Account # 201515856490001'; else defaultTerms">
+          <p class="notes-body" style="white-space: pre-line;"
+            *ngIf="invoice.notes && invoice.notes !== 'Test commercial printing invoice with GR numbers.' && invoice.notes !== 'Bank Details: Title Name: ZEROPIXEL Bank: Bank Islami IBAN:PK16BKIP0201515856490001 Account # 201515856490001'; else defaultTerms">
             {{ invoice.notes }}
           </p>
           <ng-template #defaultTerms>
-            <p class="notes-body">1. Please make the payment through cash/cheque in favor of ZEROPIXEL<br>2. Any discrepancy in quantity or quality must be reported within 48 hours of delivery.</p>
+            <p class="notes-body" *ngIf="isAdminUser">1. Please make the payment through cash/cheque in favor of
+              ZEROPIXEL<br>2. Any discrepancy in quantity or quality must be reported within 48 hours of delivery.</p>
+            <p class="notes-body" *ngIf="!isAdminUser">—</p>
           </ng-template>
         </div>
 
@@ -217,7 +247,8 @@
 
             <div class="s-totals-row balance-row">
               <span class="s-label">TOTAL BALANCE:</span>
-              <strong class="s-val total-balance-text">Rs. {{ (invoice.balance + (invoice.previousBalance || 0)) | number:'1.2-2' }}</strong>
+              <strong class="s-val total-balance-text">Rs. {{ (invoice.balance + (invoice.previousBalance || 0)) |
+                number:'1.2-2' }}</strong>
             </div>
           </div>
         </div>
@@ -226,9 +257,37 @@
 
       <!-- SIGN-OFF & FOOTER -->
       <div class="sheet-bottom-footer">
-        <img src="/zeropixel_stamp_bank.png" alt="ZEROPIXEL Stamp & Bank Details" class="stamp-bank-img" />
-        <div class="sheet-signature-disclaimer">
-          <strong>This signature is valid for this digitally generated invoice only and is not authorized for any other use.</strong>
+        <ng-container *ngIf="useCustomBranding; else defaultFooterBrand">
+          <div style="display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 4px;">
+            <img *ngIf="branding?.showFooterStamp && branding?.footerStampDataUrl" [src]="branding!.footerStampDataUrl"
+              alt="Company Stamp" [style.max-width.mm]="branding!.footerStampDisplayWidthMm"
+              [style.max-height.mm]="branding!.footerStampDisplayHeightMm"
+              style="object-fit: contain; display: block;" />
+            <img *ngIf="branding?.showAuthorizedSignature && branding?.signatureDataUrl"
+              [src]="branding!.signatureDataUrl" alt="Authorized Signature"
+              [style.max-width.mm]="branding!.signatureDisplayWidthMm"
+              [style.max-height.mm]="branding!.signatureDisplayHeightMm" style="object-fit: contain; display: block;" />
+          </div>
+          <div *ngIf="branding?.showAuthorizedPersonName && branding?.authorizedPersonName"
+            style="font-size: 0.84rem; font-weight: 800; color: #0f172a;">
+            {{ branding!.authorizedPersonName }}
+          </div>
+          <div *ngIf="branding?.showDesignation && branding?.authorizedPersonDesignation"
+            style="font-size: 0.76rem; color: #64748b; margin-bottom: 6px;">
+            {{ branding!.authorizedPersonDesignation }}
+          </div>
+        </ng-container>
+        <ng-template #defaultFooterBrand>
+          <img *ngIf="isAdminUser && !branding?.hasSavedProfile" src="/zeropixel_stamp_bank.png"
+            alt="ZEROPIXEL Stamp & Bank Details" class="stamp-bank-img" />
+        </ng-template>
+        <div class="sheet-signature-disclaimer"
+          *ngIf="useCustomBranding && branding?.showFooterDisclaimer && branding?.footerDisclaimer">
+          <strong>{{ branding!.footerDisclaimer }}</strong>
+        </div>
+        <div class="sheet-signature-disclaimer" *ngIf="!useCustomBranding && isAdminUser && !branding?.hasSavedProfile">
+          <strong>This signature is valid for this digitally generated invoice only and is not authorized for any other
+            use.</strong>
         </div>
       </div>
 
@@ -236,9 +295,7 @@
   </div>
 
   <!-- SHARE MODAL -->
-  <app-invoice-share-modal
-    [invoice]="showShareModal ? invoice : null"
-    (close)="closeShareModal()"
-  ></app-invoice-share-modal>
+  <app-invoice-share-modal [invoice]="showShareModal ? invoice : null"
+    (close)="closeShareModal()"></app-invoice-share-modal>
 
 </div>

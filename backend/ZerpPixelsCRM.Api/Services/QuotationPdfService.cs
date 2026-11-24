@@ -74,7 +74,7 @@ public class QuotationPdfService
         QuestPDF.Settings.License = LicenseType.Community;
     }
 
-    public byte[] GenerateQuotationPdf(Quotation quotation, QuotationRevision revision)
+    public byte[] GenerateQuotationPdf(Quotation quotation, QuotationRevision revision, CompanyBrandingProfile? branding = null)
     {
         var document = Document.Create(container =>
         {
@@ -84,37 +84,80 @@ public class QuotationPdfService
                 page.Margin(35, Unit.Point);
                 page.DefaultTextStyle(x => x.FontFamily(Fonts.Arial).FontSize(9.5f).FontColor(TextDark));
 
-                page.Header().Element(c => ComposeHeader(c, quotation, revision));
+                page.Header().Element(c => ComposeHeader(c, quotation, revision, branding));
                 page.Content().Element(c => ComposeContent(c, quotation, revision));
-                page.Footer().Element(ComposeFooter);
+                page.Footer().Element(c => ComposeFooter(c, quotation, branding));
             });
         });
 
         return document.GeneratePdf();
     }
 
-    private void ComposeHeader(IContainer container, Quotation quotation, QuotationRevision revision)
+    private void ComposeHeader(IContainer container, Quotation quotation, QuotationRevision revision, CompanyBrandingProfile? branding)
     {
+        var isAdminDoc = !quotation.CreatedByUserId.HasValue || quotation.CreatedByUserId == 1;
+        var useCustom = branding != null && branding.ApplyToQuotations;
+
         container.Column(col =>
         {
             col.Item().Row(row =>
             {
-                // Left: Company Branding
+                // Left: Workspace-Specific Company Branding
                 row.RelativeItem().Column(brandCol =>
                 {
-                    var logoBytes = GetLogoBytes();
-                    if (logoBytes != null && logoBytes.Length > 0)
+                    if (useCustom)
                     {
-                        brandCol.Item().MaxWidth(185).Image(logoBytes).UseOriginalImage();
-                    }
-                    else
-                    {
-                        brandCol.Item().Row(r =>
+                        if (branding!.ShowHeaderLogo && branding.HeaderLogoBytes != null && branding.HeaderLogoBytes.Length > 0)
                         {
-                            r.AutoItem().Text("Zero Pixel ").FontSize(20).Bold().FontColor(TextDark);
-                            r.AutoItem().Background(BrandPrimary).PaddingVertical(2).PaddingHorizontal(6).Text("ERP").FontSize(11).Bold().FontColor(Colors.White);
-                        });
-                        brandCol.Item().PaddingTop(2).Text("Global Perspective, Local Expertise").FontSize(8.5f).FontColor(TextMuted);
+                            var wMm = (float)Math.Clamp(branding.HeaderLogoDisplayWidthMm, 10m, 110m);
+                            var hMm = (float)Math.Clamp(branding.HeaderLogoDisplayHeightMm, 8m, 45m);
+                            brandCol.Item()
+                                .MaxWidth(wMm, Unit.Millimetre)
+                                .MaxHeight(hMm, Unit.Millimetre)
+                                .Image(branding.HeaderLogoBytes)
+                                .FitArea();
+                        }
+
+                        if (branding.ShowCompanyName && !string.IsNullOrWhiteSpace(branding.CompanyName))
+                        {
+                            brandCol.Item().PaddingTop(3).Text(branding.CompanyName).FontSize(15).Bold().FontColor(TextDark);
+                        }
+
+                        if (branding.ShowCompanyContact)
+                        {
+                            if (!string.IsNullOrWhiteSpace(branding.CompanyAddress))
+                                brandCol.Item().PaddingTop(1).Text(branding.CompanyAddress).FontSize(8.2f).FontColor(TextMuted);
+
+                            var contactParts = new List<string>();
+                            if (!string.IsNullOrWhiteSpace(branding.CompanyPhone)) contactParts.Add(branding.CompanyPhone);
+                            if (!string.IsNullOrWhiteSpace(branding.CompanyEmail)) contactParts.Add(branding.CompanyEmail);
+                            if (!string.IsNullOrWhiteSpace(branding.CompanyWebsite)) contactParts.Add(branding.CompanyWebsite);
+                            if (contactParts.Count > 0)
+                                brandCol.Item().PaddingTop(1).Text(string.Join("  |  ", contactParts)).FontSize(8f).FontColor(TextMuted);
+
+                            var regParts = new List<string>();
+                            if (!string.IsNullOrWhiteSpace(branding.NtnNumber)) regParts.Add($"NTN: {branding.NtnNumber}");
+                            if (!string.IsNullOrWhiteSpace(branding.StrnNumber)) regParts.Add($"STRN: {branding.StrnNumber}");
+                            if (regParts.Count > 0)
+                                brandCol.Item().PaddingTop(1).Text(string.Join("  |  ", regParts)).FontSize(7.8f).SemiBold().FontColor(TextDark);
+                        }
+                    }
+                    else if (isAdminDoc && branding == null)
+                    {
+                        var logoBytes = GetLogoBytes();
+                        if (logoBytes != null && logoBytes.Length > 0)
+                        {
+                            brandCol.Item().MaxWidth(185).Image(logoBytes).UseOriginalImage();
+                        }
+                        else
+                        {
+                            brandCol.Item().Row(r =>
+                            {
+                                r.AutoItem().Text("Zero Pixel ").FontSize(20).Bold().FontColor(TextDark);
+                                r.AutoItem().Background(BrandPrimary).PaddingVertical(2).PaddingHorizontal(6).Text("ERP").FontSize(11).Bold().FontColor(Colors.White);
+                            });
+                            brandCol.Item().PaddingTop(2).Text("Global Perspective, Local Expertise").FontSize(8.5f).FontColor(TextMuted);
+                        }
                     }
                 });
 
@@ -342,7 +385,14 @@ public class QuotationPdfService
                         "5. Taxes are applicable as per the tangible/intangible (after discussion)\n" +
                         "6. The time duration for current task is as agreed working days on call\n" +
                         "7. Work will be started after confirmation of P.O with advance payment";
-                    notesCol.Item().PaddingTop(2).Text(standardTerms).FontSize(7.8f).LineHeight(1.25f).FontColor(TextMuted);
+                    var isAdminQuotation = !quotation.CreatedByUserId.HasValue || quotation.CreatedByUserId == 1;
+                    var resolvedTerms = !string.IsNullOrWhiteSpace(revision.TermsAndConditions)
+                        ? revision.TermsAndConditions
+                        : (isAdminQuotation ? standardTerms : string.Empty);
+                    if (!string.IsNullOrWhiteSpace(resolvedTerms))
+                    {
+                        notesCol.Item().PaddingTop(2).Text(resolvedTerms).FontSize(7.8f).LineHeight(1.25f).FontColor(TextMuted);
+                    }
                 });
 
                 row.Spacing(20);
@@ -389,32 +439,92 @@ public class QuotationPdfService
         });
     }
 
-    private void ComposeFooter(IContainer container)
+    private void ComposeFooter(IContainer container, Quotation quotation, CompanyBrandingProfile? branding)
     {
+        var isAdminDoc = !quotation.CreatedByUserId.HasValue || quotation.CreatedByUserId == 1;
+        var useCustom = branding != null && branding.ApplyToQuotations;
+
         container.Column(col =>
         {
-            // Digital Signature Block pinned to bottom-left of the full page
+            // Bottom-Left Branding Block: Footer Logo / Stamp + Authorized Signature + Person/Designation
             col.Item().PaddingBottom(6).AlignLeft().Column(sigCol =>
             {
-                var sigBytes = GetSignatureBytes();
-                if (sigBytes != null && sigBytes.Length > 0)
+                if (useCustom)
                 {
-                    sigCol.Item().AlignLeft().MaxWidth(120).Image(sigBytes).UseOriginalImage();
+                    var showStamp = branding!.ShowFooterStamp && branding.FooterStampBytes != null && branding.FooterStampBytes.Length > 0;
+                    var showSig = branding.ShowAuthorizedSignature && branding.SignatureBytes != null && branding.SignatureBytes.Length > 0;
+                    var showName = branding.ShowAuthorizedPersonName && !string.IsNullOrWhiteSpace(branding.AuthorizedPersonName);
+                    var showDesig = branding.ShowDesignation && !string.IsNullOrWhiteSpace(branding.AuthorizedPersonDesignation);
+
+                    if (showStamp || showSig)
+                    {
+                        sigCol.Item().AlignLeft().Row(imgRow =>
+                        {
+                            if (showStamp)
+                            {
+                                var sw = (float)Math.Clamp(branding.FooterStampDisplayWidthMm, 10m, 60m);
+                                var sh = (float)Math.Clamp(branding.FooterStampDisplayHeightMm, 10m, 45m);
+                                imgRow.AutoItem().PaddingRight(12)
+                                    .MaxWidth(sw, Unit.Millimetre)
+                                    .MaxHeight(sh, Unit.Millimetre)
+                                    .Image(branding.FooterStampBytes!)
+                                    .FitArea();
+                            }
+                            if (showSig)
+                            {
+                                var sigW = (float)Math.Clamp(branding.SignatureDisplayWidthMm, 15m, 80m);
+                                var sigH = (float)Math.Clamp(branding.SignatureDisplayHeightMm, 8m, 35m);
+                                imgRow.AutoItem()
+                                    .MaxWidth(sigW, Unit.Millimetre)
+                                    .MaxHeight(sigH, Unit.Millimetre)
+                                    .Image(branding.SignatureBytes!)
+                                    .FitArea();
+                            }
+                        });
+                    }
+
+                    if (showName)
+                        sigCol.Item().PaddingTop(3).Text(branding.AuthorizedPersonName!).Bold().FontSize(8.5f).FontColor(TextDark);
+                    if (showDesig)
+                        sigCol.Item().Text(branding.AuthorizedPersonDesignation!).FontSize(7.8f).FontColor(TextMuted);
                 }
-                else
+                else if (isAdminDoc && branding == null)
                 {
-                    sigCol.Item().AlignLeft().Text("ZERO PIXEL").FontSize(11).Bold().FontColor(BrandPrimary);
+                    var sigBytes = GetSignatureBytes();
+                    if (sigBytes != null && sigBytes.Length > 0)
+                    {
+                        sigCol.Item().AlignLeft().MaxWidth(120).Image(sigBytes).UseOriginalImage();
+                    }
+                    else
+                    {
+                        sigCol.Item().AlignLeft().Text("ZERO PIXEL").FontSize(11).Bold().FontColor(BrandPrimary);
+                    }
                 }
             });
+
+            var disclaimer = useCustom
+                ? (branding!.ShowFooterDisclaimer && !string.IsNullOrWhiteSpace(branding.FooterDisclaimer)
+                    ? branding.FooterDisclaimer.Trim()
+                    : null)
+                : (isAdminDoc && branding == null
+                    ? "This signature is valid for this digitally generated document only and is not authorized for any other use."
+                    : null);
 
             col.Item().LineHorizontal(1).LineColor(BorderColor);
             col.Item().PaddingTop(5).Row(row =>
             {
-                row.RelativeItem(4)
-                    .Text("This signature is valid for this digitally generated invoice only and is not authorized for any other use.")
-                    .FontSize(7.8f)
-                    .SemiBold()
-                    .FontColor("#334155");
+                if (!string.IsNullOrWhiteSpace(disclaimer))
+                {
+                    row.RelativeItem(4)
+                        .Text(disclaimer)
+                        .FontSize(7.8f)
+                        .SemiBold()
+                        .FontColor("#334155");
+                }
+                else
+                {
+                    row.RelativeItem(4);
+                }
                 row.RelativeItem(1).AlignRight().Text(text =>
                 {
                     text.Span("Page ").FontSize(7.5f).FontColor(TextMuted);

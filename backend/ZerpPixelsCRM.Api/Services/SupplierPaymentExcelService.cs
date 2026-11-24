@@ -27,7 +27,7 @@ public class SupplierPaymentExcelService
         sb.AppendLine(@"  <Worksheet ss:Name=""Supplier Payments"">");
         sb.AppendLine(@"    <Table>");
 
-        AddRow(sb, Str("Zero Pixel ERP — Supplier Payments Export", "Bold"));
+        AddRow(sb, Str("Supplier Payments Export", "Bold"));
         AddRow(sb, Str("Generated At"), Str($"{generated:yyyy-MM-dd HH:mm} PKT"));
         AddRow(sb, Str("Applied Filters"), Str(filterSummary));
         AddRow(sb, Str("Total Records"), Num(payments.Count));

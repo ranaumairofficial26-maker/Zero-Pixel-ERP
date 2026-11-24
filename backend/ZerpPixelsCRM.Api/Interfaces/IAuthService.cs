@@ -5,6 +5,7 @@ namespace ZerpPixelsCRM.Api.Interfaces;
 public interface IAuthService
 {
     Task<AuthResponse?> LoginAsync(LoginRequest request);
+    Task<LoginAttemptResult> LoginWithProtectionAsync(LoginRequest request, string? clientIp = null, string? userAgent = null, string? correlationId = null);
     Task SeedAdminUserAsync();
     Task<AdminProfileResponse?> GetAdminProfileAsync(long? userId, string? email);
     Task<(bool Success, string? ErrorMessage, int StatusCode, AdminProfileResponse? Profile)> UpdateAdminProfileAsync(

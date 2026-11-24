@@ -109,7 +109,59 @@ builder.Services.AddSingleton<SupplierPaymentExcelService>();
 builder.Services.AddSingleton<CustomerStatementPdfService>();
 builder.Services.AddSingleton<InvoicePdfService>();
 builder.Services.AddSingleton<QuotationPdfService>();
+builder.Services.AddSingleton<SecurityAuditService>();
 builder.Services.AddScoped<PrintingIntelligenceSeeder>();
+
+// 3b. Enterprise Rate Limiting (Brute-Force & DoS Protection)
+builder.Services.AddRateLimiter(limiterOptions =>
+{
+    limiterOptions.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    limiterOptions.OnRejected = async (ctx, token) =>
+    {
+        ctx.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        ctx.HttpContext.Response.ContentType = "application/problem+json";
+        int retrySecs = 60;
+        if (ctx.Lease.TryGetMetadata(System.Threading.RateLimiting.MetadataName.RetryAfter, out var retryAfter))
+        {
+            retrySecs = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+        }
+        ctx.HttpContext.Response.Headers["Retry-After"] = retrySecs.ToString();
+        await ctx.HttpContext.Response.WriteAsJsonAsync(new Microsoft.AspNetCore.Mvc.ProblemDetails
+        {
+            Status = StatusCodes.Status429TooManyRequests,
+            Title = "Too Many Requests",
+            Detail = $"Rate limit exceeded. Please wait {retrySecs} second(s) before retrying."
+        }, cancellationToken: token);
+    };
+
+    limiterOptions.AddPolicy("LoginPolicy", httpContext =>
+    {
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: $"login:{ip}",
+            factory: _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+
+    limiterOptions.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+    {
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: $"global:{ip}",
+            factory: _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 300,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+});
 
 // 4. JWT Authentication
 var jwtKey = builder.Configuration["Jwt:Key"];
@@ -275,6 +327,7 @@ using (var scope = app.Services.CreateScope())
 
         var authService = services.GetRequiredService<IAuthService>();
         await authService.SeedAdminUserAsync();
+        await ZerpPixelsCRM.Api.Controllers.CompanyBrandingController.SeedAdminDefaultBrandingAsync(context);
 
         var printingSeeder = services.GetRequiredService<PrintingIntelligenceSeeder>();
         await printingSeeder.SeedAllAsync();
@@ -294,9 +347,40 @@ using (var scope = app.Services.CreateScope())
 
 // 8. Middleware Pipeline
 app.UseForwardedHeaders();
+
+// Enterprise HTTP Security Headers & Correlation ID Middleware
+app.Use(async (context, next) =>
+{
+    var correlationId = context.Request.Headers["X-Correlation-Id"].FirstOrDefault();
+    if (!string.IsNullOrWhiteSpace(correlationId) && correlationId.Length <= 64)
+    {
+        context.TraceIdentifier = correlationId;
+    }
+    context.Response.Headers["X-Correlation-Id"] = context.TraceIdentifier;
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()";
+    context.Response.Headers["Content-Security-Policy"] =
+        "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self';";
+
+    if (!app.Environment.IsDevelopment())
+    {
+        context.Response.Headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+    }
+
+    if (context.Request.Path.StartsWithSegments("/api"))
+    {
+        context.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+    }
+
+    await next();
+});
+
 app.UseRouting();
 app.UseCors("FrontendPolicy");
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {

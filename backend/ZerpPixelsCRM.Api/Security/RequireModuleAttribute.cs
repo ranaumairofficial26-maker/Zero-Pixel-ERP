@@ -21,11 +21,13 @@ public sealed class RequireModuleFilter : IAsyncAuthorizationFilter
 {
     private readonly string[] _modules;
     private readonly ICurrentUserContext _currentUser;
+    private readonly SecurityAuditService? _securityAudit;
 
-    public RequireModuleFilter(string[] modules, ICurrentUserContext currentUser)
+    public RequireModuleFilter(string[] modules, ICurrentUserContext currentUser, SecurityAuditService? securityAudit = null)
     {
         _modules = modules;
         _currentUser = currentUser;
+        _securityAudit = securityAudit;
     }
 
     public Task OnAuthorizationAsync(AuthorizationFilterContext context)
@@ -55,6 +57,16 @@ public sealed class RequireModuleFilter : IAsyncAuthorizationFilter
 
         if (!_currentUser.HasAnyModule(_modules))
         {
+            _securityAudit?.LogEvent(new SecurityAuditEvent
+            {
+                ActorUserId = _currentUser.UserId,
+                ActorEmail = _currentUser.Email,
+                WorkspaceId = _currentUser.UserId,
+                Action = "UNAUTHORIZED_MODULE_ACCESS_BLOCKED",
+                Result = "Blocked",
+                Severity = "Medium",
+                Description = $"User {_currentUser.Email} attempted to access restricted module(s): {string.Join(", ", _modules)}."
+            });
             context.Result = new ObjectResult(new ProblemDetails
             {
                 Status = StatusCodes.Status403Forbidden,

@@ -87,6 +87,7 @@ public class SupplierPaymentRepository : ISupplierPaymentRepository
         var prefix = $"PAY-{currentYearMonth}-";
 
         var existingNumbers = await _context.SupplierPayments
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(p => p.PaymentNumber.StartsWith(prefix))
             .Select(p => p.PaymentNumber)
@@ -102,7 +103,14 @@ public class SupplierPaymentRepository : ISupplierPaymentRepository
             }
         }
 
-        return $"{prefix}{(maxSeq + 1):D4}";
+        var nextSeq = maxSeq + 1;
+        var candidate = $"{prefix}{nextSeq:D4}";
+        while (await _context.SupplierPayments.IgnoreQueryFilters().AnyAsync(p => p.PaymentNumber == candidate))
+        {
+            nextSeq++;
+            candidate = $"{prefix}{nextSeq:D4}";
+        }
+        return candidate;
     }
 
     public async Task<decimal> GetValidPaidThisMonthAsync()

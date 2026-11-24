@@ -58,6 +58,7 @@ public class SupplierQuoteRepository : ISupplierQuoteRepository
         var prefix = $"SQ-{now:yyyyMM}-";
 
         var existingNumbers = await _context.SupplierQuotes
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(q => q.QuoteNumber.StartsWith(prefix))
             .Select(q => q.QuoteNumber)
@@ -73,12 +74,19 @@ public class SupplierQuoteRepository : ISupplierQuoteRepository
             }
         }
 
-        return $"{prefix}{(maxSeq + 1):D4}";
+        var nextSeq = maxSeq + 1;
+        var candidate = $"{prefix}{nextSeq:D4}";
+        while (await _context.SupplierQuotes.IgnoreQueryFilters().AnyAsync(q => q.QuoteNumber == candidate))
+        {
+            nextSeq++;
+            candidate = $"{prefix}{nextSeq:D4}";
+        }
+        return candidate;
     }
 
     public async Task<bool> QuoteNumberExistsAsync(string quoteNumber, long? excludeId = null)
     {
-        return await _context.SupplierQuotes.AnyAsync(q =>
+        return await _context.SupplierQuotes.IgnoreQueryFilters().AnyAsync(q =>
             q.QuoteNumber == quoteNumber && (!excludeId.HasValue || q.Id != excludeId.Value));
     }
 

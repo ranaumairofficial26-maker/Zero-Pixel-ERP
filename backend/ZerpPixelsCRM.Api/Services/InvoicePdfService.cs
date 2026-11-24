@@ -1,12 +1,34 @@
+using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.Entities;
+using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Services;
 
 public class InvoicePdfService
 {
+    private readonly IHttpContextAccessor? _httpContextAccessor;
+
+    public InvoicePdfService(IHttpContextAccessor? httpContextAccessor = null)
+    {
+        _httpContextAccessor = httpContextAccessor;
+    }
+
+    private CompanyBrandingProfile? ResolveCurrentBranding()
+    {
+        try
+        {
+            var sp = _httpContextAccessor?.HttpContext?.RequestServices;
+            var user = sp?.GetService<ICurrentUserContext>();
+            var db = sp?.GetService<AppDbContext>();
+            if (user == null || db == null || user.UserId <= 0) return null;
+            return db.CompanyBrandingProfiles.AsNoTracking().FirstOrDefault(b => b.UserId == user.UserId);
+        }
+        catch { return null; }
+    }
     private static readonly string BrandPrimary = "#0284C7"; // Professional Printing Cyan/Blue
     private static readonly string BrandDark = "#0F172A";    // Slate Dark
     private static readonly string TextDark = "#1E293B";
@@ -57,7 +79,7 @@ public class InvoicePdfService
         QuestPDF.Settings.License = LicenseType.Community;
     }
 
-    public byte[] GenerateInvoicePdf(Invoice invoice)
+    public byte[] GenerateInvoicePdf(Invoice invoice, CompanyBrandingProfile? branding = null)
     {
         var document = Document.Create(container =>
         {
@@ -67,38 +89,82 @@ public class InvoicePdfService
                 page.Margin(32, Unit.Point);
                 page.DefaultTextStyle(x => x.FontFamily(Fonts.Arial).FontSize(9.5f).FontColor(TextDark));
 
-                page.Header().Element(c => ComposeHeader(c, invoice));
+                page.Header().Element(c => ComposeHeader(c, invoice, branding));
                 page.Content().Element(c => ComposeContent(c, invoice));
-                page.Footer().Element(c => ComposeFooter(c, invoice));
+                page.Footer().Element(c => ComposeFooter(c, invoice, branding));
             });
         });
 
         return document.GeneratePdf();
     }
 
-    private void ComposeHeader(IContainer container, Invoice invoice)
+    private void ComposeHeader(IContainer container, Invoice invoice, CompanyBrandingProfile? branding)
     {
+        var isAdminDoc = !invoice.CreatedByUserId.HasValue || invoice.CreatedByUserId == 1;
+        var useCustom = branding != null && branding.ApplyToInvoices;
+
         container.Column(col =>
         {
             col.Item().Row(row =>
             {
-                // Left: Company Branding
+                // Left: Workspace-Specific Company Branding
                 row.RelativeItem(3).Column(brandCol =>
                 {
-                    var logoBytes = GetLogoBytes();
-                    if (logoBytes != null && logoBytes.Length > 0)
+                    if (useCustom)
                     {
-                        brandCol.Item().MaxWidth(180).Image(logoBytes);
-                    }
-                    else
-                    {
-                        brandCol.Item().Row(r =>
+                        if (branding!.ShowHeaderLogo && branding.HeaderLogoBytes != null && branding.HeaderLogoBytes.Length > 0)
                         {
-                            r.AutoItem().Text("Zero Pixel ").FontSize(20).Bold().FontColor(BrandDark);
-                            r.AutoItem().Background(BrandPrimary).PaddingVertical(2).PaddingHorizontal(6).Text("ERP").FontSize(11).Bold().FontColor(Colors.White);
-                        });
-                        brandCol.Item().PaddingTop(2).Text("Global Perspective, Local Expertise").FontSize(8.5f).FontColor(TextMuted);
+                            var wMm = (float)Math.Clamp(branding.HeaderLogoDisplayWidthMm, 10m, 110m);
+                            var hMm = (float)Math.Clamp(branding.HeaderLogoDisplayHeightMm, 8m, 45m);
+                            brandCol.Item()
+                                .MaxWidth(wMm, Unit.Millimetre)
+                                .MaxHeight(hMm, Unit.Millimetre)
+                                .Image(branding.HeaderLogoBytes)
+                                .FitArea();
+                        }
+
+                        if (branding.ShowCompanyName && !string.IsNullOrWhiteSpace(branding.CompanyName))
+                        {
+                            brandCol.Item().PaddingTop(3).Text(branding.CompanyName).FontSize(15).Bold().FontColor(BrandDark);
+                        }
+
+                        if (branding.ShowCompanyContact)
+                        {
+                            if (!string.IsNullOrWhiteSpace(branding.CompanyAddress))
+                                brandCol.Item().PaddingTop(1).Text(branding.CompanyAddress).FontSize(8.2f).FontColor(TextMuted);
+
+                            var contactParts = new List<string>();
+                            if (!string.IsNullOrWhiteSpace(branding.CompanyPhone)) contactParts.Add(branding.CompanyPhone);
+                            if (!string.IsNullOrWhiteSpace(branding.CompanyEmail)) contactParts.Add(branding.CompanyEmail);
+                            if (!string.IsNullOrWhiteSpace(branding.CompanyWebsite)) contactParts.Add(branding.CompanyWebsite);
+                            if (contactParts.Count > 0)
+                                brandCol.Item().PaddingTop(1).Text(string.Join("  |  ", contactParts)).FontSize(8f).FontColor(TextMuted);
+
+                            var regParts = new List<string>();
+                            if (!string.IsNullOrWhiteSpace(branding.NtnNumber)) regParts.Add($"NTN: {branding.NtnNumber}");
+                            if (!string.IsNullOrWhiteSpace(branding.StrnNumber)) regParts.Add($"STRN: {branding.StrnNumber}");
+                            if (regParts.Count > 0)
+                                brandCol.Item().PaddingTop(1).Text(string.Join("  |  ", regParts)).FontSize(7.8f).SemiBold().FontColor(TextDark);
+                        }
                     }
+                    else if (isAdminDoc && branding == null)
+                    {
+                        var logoBytes = GetLogoBytes();
+                        if (logoBytes != null && logoBytes.Length > 0)
+                        {
+                            brandCol.Item().MaxWidth(180).Image(logoBytes);
+                        }
+                        else
+                        {
+                            brandCol.Item().Row(r =>
+                            {
+                                r.AutoItem().Text("Zero Pixel ").FontSize(20).Bold().FontColor(BrandDark);
+                                r.AutoItem().Background(BrandPrimary).PaddingVertical(2).PaddingHorizontal(6).Text("ERP").FontSize(11).Bold().FontColor(Colors.White);
+                            });
+                            brandCol.Item().PaddingTop(2).Text("Global Perspective, Local Expertise").FontSize(8.5f).FontColor(TextMuted);
+                        }
+                    }
+                    // Non-admin with no branding or branding disabled: leave header cleanly empty (zero unauthorized fallback)
                 });
 
                 // Right: Document Title & Invoice Meta
@@ -244,9 +310,16 @@ public class InvoicePdfService
                     var hasCustomNotes = !string.IsNullOrWhiteSpace(invoice.Notes)
                         && !invoice.Notes.StartsWith("Test commercial")
                         && invoice.Notes.Trim() != defaultBankNotes;
-                    notesCol.Item().PaddingTop(4)
-                        .Text(hasCustomNotes ? invoice.Notes : defaultPaymentTerms)
-                        .FontSize(8f).FontColor(TextMuted);
+                    var isAdminInvoice = !invoice.CreatedByUserId.HasValue || invoice.CreatedByUserId == 1;
+                    var resolvedNotes = hasCustomNotes
+                        ? invoice.Notes!
+                        : (isAdminInvoice ? defaultPaymentTerms : string.Empty);
+                    if (!string.IsNullOrWhiteSpace(resolvedNotes))
+                    {
+                        notesCol.Item().PaddingTop(4)
+                            .Text(resolvedNotes)
+                            .FontSize(8f).FontColor(TextMuted);
+                    }
                 });
 
                 row.Spacing(20);
@@ -318,18 +391,74 @@ public class InvoicePdfService
         };
     }
 
-    private void ComposeFooter(IContainer container, Invoice invoice)
+    private void ComposeFooter(IContainer container, Invoice invoice, CompanyBrandingProfile? branding)
     {
+        var isAdminDoc = !invoice.CreatedByUserId.HasValue || invoice.CreatedByUserId == 1;
+        var useCustom = branding != null && branding.ApplyToInvoices;
+
         container.Column(col =>
         {
-            var stampBankBytes = GetStampBytes();
-            if (stampBankBytes != null && stampBankBytes.Length > 0)
+            if (useCustom)
             {
-                col.Item().AlignLeft().MaxWidth(175).Image(stampBankBytes);
+                var showStamp = branding!.ShowFooterStamp && branding.FooterStampBytes != null && branding.FooterStampBytes.Length > 0;
+                var showSig = branding.ShowAuthorizedSignature && branding.SignatureBytes != null && branding.SignatureBytes.Length > 0;
+                var showName = branding.ShowAuthorizedPersonName && !string.IsNullOrWhiteSpace(branding.AuthorizedPersonName);
+                var showDesig = branding.ShowDesignation && !string.IsNullOrWhiteSpace(branding.AuthorizedPersonDesignation);
+
+                if (showStamp || showSig)
+                {
+                    col.Item().AlignLeft().Row(imgRow =>
+                    {
+                        if (showStamp)
+                        {
+                            var sw = (float)Math.Clamp(branding.FooterStampDisplayWidthMm, 10m, 60m);
+                            var sh = (float)Math.Clamp(branding.FooterStampDisplayHeightMm, 10m, 45m);
+                            imgRow.AutoItem().PaddingRight(12)
+                                .MaxWidth(sw, Unit.Millimetre)
+                                .MaxHeight(sh, Unit.Millimetre)
+                                .Image(branding.FooterStampBytes!)
+                                .FitArea();
+                        }
+                        if (showSig)
+                        {
+                            var sigW = (float)Math.Clamp(branding.SignatureDisplayWidthMm, 15m, 80m);
+                            var sigH = (float)Math.Clamp(branding.SignatureDisplayHeightMm, 8m, 35m);
+                            imgRow.AutoItem()
+                                .MaxWidth(sigW, Unit.Millimetre)
+                                .MaxHeight(sigH, Unit.Millimetre)
+                                .Image(branding.SignatureBytes!)
+                                .FitArea();
+                        }
+                    });
+                }
+
+                if (showName)
+                    col.Item().PaddingTop(3).Text(branding.AuthorizedPersonName!).Bold().FontSize(8.5f).FontColor(BrandDark);
+                if (showDesig)
+                    col.Item().Text(branding.AuthorizedPersonDesignation!).FontSize(7.8f).FontColor(TextMuted);
+            }
+            else if (isAdminDoc && branding == null)
+            {
+                var stampBankBytes = GetStampBytes();
+                if (stampBankBytes != null && stampBankBytes.Length > 0)
+                {
+                    col.Item().AlignLeft().MaxWidth(175).Image(stampBankBytes);
+                }
             }
 
-            col.Item().PaddingTop(4).LineHorizontal(1).LineColor(BorderColor);
-            col.Item().PaddingTop(4).Text("This signature is valid for this digitally generated invoice only and is not authorized for any other use.").Bold().FontSize(8.5f).FontColor(BrandDark);
+            var disclaimer = useCustom
+                ? (branding!.ShowFooterDisclaimer && !string.IsNullOrWhiteSpace(branding.FooterDisclaimer)
+                    ? branding.FooterDisclaimer.Trim()
+                    : null)
+                : (isAdminDoc && branding == null
+                    ? "This signature is valid for this digitally generated invoice only and is not authorized for any other use."
+                    : null);
+
+            if (!string.IsNullOrWhiteSpace(disclaimer))
+            {
+                col.Item().PaddingTop(4).LineHorizontal(1).LineColor(BorderColor);
+                col.Item().PaddingTop(4).Text(disclaimer).Bold().FontSize(8.5f).FontColor(BrandDark);
+            }
         });
     }
 
@@ -372,6 +501,7 @@ public class InvoicePdfService
         var totalBalance = invoices.Sum(i => i.Balance);
         var totalPreviousBalance = invoices.Sum(i => i.PreviousBalance ?? 0m);
         var grandTotalBalance = totalBalance + totalPreviousBalance;
+        var branding = ResolveCurrentBranding();
 
         var document = Document.Create(container =>
         {
@@ -388,14 +518,13 @@ public class InvoicePdfService
                     {
                         row.RelativeItem(3).Column(brandCol =>
                         {
-                            var logoBytes = GetLogoBytes();
-                            if (logoBytes != null && logoBytes.Length > 0)
+                            if (branding != null && branding.ShowHeaderLogo && branding.HeaderLogoBytes != null && branding.HeaderLogoBytes.Length > 0)
                             {
-                                brandCol.Item().MaxWidth(150).Image(logoBytes);
+                                brandCol.Item().MaxWidth(150).Image(branding.HeaderLogoBytes);
                             }
-                            else
+                            if (branding != null && branding.ShowCompanyName && !string.IsNullOrWhiteSpace(branding.CompanyName))
                             {
-                                brandCol.Item().Text("ZERO PIXEL").FontSize(16).Bold().FontColor(BrandDark);
+                                brandCol.Item().PaddingTop(2).Text(branding.CompanyName).FontSize(15).Bold().FontColor(BrandDark);
                             }
                         });
 
@@ -513,7 +642,7 @@ public class InvoicePdfService
 
                 page.Footer().AlignCenter().Text(x =>
                 {
-                    x.Span("Zero Pixel ERP — Invoice Report  |  Page ").FontSize(8).FontColor(TextMuted);
+                    x.Span("Invoice Report  |  Page ").FontSize(8).FontColor(TextMuted);
                     x.CurrentPageNumber().FontSize(8).FontColor(TextMuted);
                     x.Span(" of ").FontSize(8).FontColor(TextMuted);
                     x.TotalPages().FontSize(8).FontColor(TextMuted);

@@ -10,32 +10,17 @@
     </button>
 
     <div class="action-buttons" *ngIf="po">
-      <button
-        *ngIf="po.status === 'Draft'"
-        type="button"
-        class="btn btn-outline"
-        [disabled]="isProcessing"
-        (click)="editPo()"
-      >
+      <button *ngIf="po.status === 'Draft'" type="button" class="btn btn-outline" [disabled]="isProcessing"
+        (click)="editPo()">
         Edit PO
       </button>
 
-      <button
-        *ngIf="po.status === 'Draft'"
-        type="button"
-        class="btn btn-success"
-        [disabled]="isProcessing"
-        (click)="issuePo()"
-      >
+      <button *ngIf="po.status === 'Draft'" type="button" class="btn btn-success" [disabled]="isProcessing"
+        (click)="issuePo()">
         {{ isProcessing ? 'Processing...' : 'Issue PO' }}
       </button>
 
-      <button
-        type="button"
-        class="btn btn-primary"
-        [disabled]="isProcessing"
-        (click)="printPo()"
-      >
+      <button type="button" class="btn btn-primary" [disabled]="isProcessing" (click)="printPo()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <polyline points="6 9 6 2 18 2 18 9"></polyline>
           <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
@@ -44,13 +29,8 @@
         Print PO
       </button>
 
-      <button
-        *ngIf="po.status !== 'Cancelled'"
-        type="button"
-        class="btn btn-danger-outline"
-        [disabled]="isProcessing"
-        (click)="openCancelModal()"
-      >
+      <button *ngIf="po.status !== 'Cancelled'" type="button" class="btn btn-danger-outline" [disabled]="isProcessing"
+        (click)="openCancelModal()">
         Cancel PO
       </button>
     </div>
@@ -71,7 +51,12 @@
     <!-- Document Header -->
     <header class="sheet-header">
       <div class="brand-block">
-        <img src="/zeropixel_logo.png" alt="Zero Pixel ERP" class="brand-logo" />
+        <img *ngIf="branding?.showHeaderLogo && branding?.headerLogoDataUrl" [src]="branding!.headerLogoDataUrl"
+          alt="Company Logo" class="brand-logo" />
+        <div *ngIf="branding?.showCompanyName && branding?.companyName"
+          style="font-size: 1.15rem; font-weight: 800; color: #0f172a;">
+          {{ branding!.companyName }}
+        </div>
         <p class="voucher-subtitle">Procurement &amp; Printing Operations</p>
       </div>
 
@@ -88,12 +73,8 @@
           </div>
           <div class="meta-row">
             <span class="meta-label">Status:</span>
-            <span
-              class="status-badge"
-              [class.status-draft]="po.status === 'Draft'"
-              [class.status-issued]="po.status === 'Issued'"
-              [class.status-cancelled]="po.status === 'Cancelled'"
-            >
+            <span class="status-badge" [class.status-draft]="po.status === 'Draft'"
+              [class.status-issued]="po.status === 'Issued'" [class.status-cancelled]="po.status === 'Cancelled'">
               {{ po.status }}
             </span>
           </div>
@@ -207,4 +188,3 @@
     </div>
   </div>
 </div>
-

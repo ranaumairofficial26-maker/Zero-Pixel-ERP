@@ -59,7 +59,7 @@ public class InvoiceBackupService
         var snapshot = InvoiceSnapshot.Parse(backup.SnapshotJson)
             ?? throw new InvalidOperationException("Backup data is corrupted and cannot be restored.");
 
-        if (await _context.Invoices.AnyAsync(i => i.InvoiceNumber == backup.InvoiceNumber, ct))
+        if (await _context.Invoices.IgnoreQueryFilters().AnyAsync(i => i.InvoiceNumber == backup.InvoiceNumber, ct))
             throw new InvalidOperationException($"Invoice number {backup.InvoiceNumber} already exists, so this backup cannot be restored.");
 
         var invoice = snapshot.Invoice;
@@ -137,7 +137,7 @@ public class InvoiceBackupService
         var snap = ReceiptSnapshot.Parse(backup.SnapshotJson)
             ?? throw new InvalidOperationException("Backup data is corrupted and cannot be restored.");
 
-        if (await _context.CustomerReceipts.AnyAsync(r => r.ReceiptNumber == backup.ReceiptNumber, ct))
+        if (await _context.CustomerReceipts.IgnoreQueryFilters().AnyAsync(r => r.ReceiptNumber == backup.ReceiptNumber, ct))
             throw new InvalidOperationException($"Receipt number {backup.ReceiptNumber} already exists, so this backup cannot be restored.");
 
         var receipt = new CustomerReceipt

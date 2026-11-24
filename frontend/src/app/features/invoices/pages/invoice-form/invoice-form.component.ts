@@ -8,6 +8,8 @@ import { CustomerService } from '../../../customers/services/customer.service';
 import { Customer } from '../../../customers/models/customer.model';
 import { InvoiceShareModalComponent } from '../../components/invoice-share-modal/invoice-share-modal.component';
 import { FormDraftService } from '../../../../core/services/form-draft.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { ToastService } from '../../../../core/services/toast.service';
 
 @Component({
   selector: 'app-invoice-form',
@@ -21,7 +23,11 @@ export class InvoiceFormComponent implements OnInit {
   private invoiceService = inject(InvoiceService);
   private customerService = inject(CustomerService);
   private draftService = inject(FormDraftService);
+  private authService = inject(AuthService);
+  private toastService = inject(ToastService);
   private readonly DRAFT_KEY = 'invoice_create';
+  private readonly ADMIN_DEFAULT_NOTES =
+    '1. Please make the payment through cash/cheque in favor of ZEROPIXEL\n2. Any discrepancy in quantity or quality must be reported within 48 hours of delivery.';
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
@@ -71,6 +77,35 @@ export class InvoiceFormComponent implements OnInit {
     this.cdr.markForCheck();
   }
 
+  private getUserNotesStorageKey(): string {
+    const email = (this.authService.currentUser()?.email || 'default').trim().toLowerCase();
+    return `zp_user_invoice_notes_v1_${email}`;
+  }
+
+  private getDefaultNotesForCurrentUser(): string {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem(this.getUserNotesStorageKey());
+        if (saved !== null) {
+          return saved;
+        }
+      }
+    } catch {}
+    return this.authService.isAdmin() ? this.ADMIN_DEFAULT_NOTES : '';
+  }
+
+  saveNotesAsMyDefault(): void {
+    const val = (this.invoiceForm?.get('notes')?.value || '').toString();
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(this.getUserNotesStorageKey(), val);
+      }
+      this.toastService.success('Saved as your default payment terms for future invoices.');
+    } catch {
+      this.toastService.error('Unable to save default payment terms.');
+    }
+  }
+
   ngOnInit(): void {
     this.initForm();
     this.loadCustomers();
@@ -88,7 +123,7 @@ export class InvoiceFormComponent implements OnInit {
       adjustmentType: ['tax_amount'],
       advance: [0, [Validators.required, Validators.min(0)]],
       previousBalance: [null, [Validators.min(0)]],
-      notes: ['1. Please make the payment through cash/cheque in favor of ZEROPIXEL\n2. Any discrepancy in quantity or quality must be reported within 48 hours of delivery.'],
+      notes: [this.getDefaultNotesForCurrentUser()],
       items: this.fb.array([])
     });
 

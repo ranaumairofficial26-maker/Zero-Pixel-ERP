@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { finalize } from 'rxjs';
 import { PurchaseOrder } from '../../models/purchase-order.model';
 import { PurchaseOrderService } from '../../services/purchase-order.service';
+import { CompanyBrandingProfile, CompanyBrandingService } from '../../../../core/services/company-branding.service';
 
 @Component({
   selector: 'app-purchase-order-view',
@@ -20,15 +21,25 @@ export class PurchaseOrderViewComponent implements OnInit {
   actionMessage: string | null = null;
   showCancelModal = false;
   private autoPrint = false;
+  branding: CompanyBrandingProfile | null = null;
 
   constructor(
     private route: ActivatedRoute,
     private router: Router,
     private poService: PurchaseOrderService,
+    private brandingService: CompanyBrandingService,
     private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
+    this.brandingService.loadMyBranding().subscribe({
+      next: (b) => {
+        this.branding = b;
+        this.cdr.markForCheck();
+        this.cdr.detectChanges();
+      },
+      error: () => {}
+    });
     this.autoPrint = this.route.snapshot.queryParamMap.get('print') === 'true';
     const idParam = this.route.snapshot.paramMap.get('id');
     const id = idParam ? Number(idParam) : NaN;

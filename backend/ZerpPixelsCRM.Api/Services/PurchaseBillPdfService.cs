@@ -1,13 +1,36 @@
+using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.DTOs;
+using ZerpPixelsCRM.Api.Entities;
+using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Services;
 
 /// <summary>Renders an A4 Purchase Bill Record PDF using QuestPDF (distinct from a supplier tax invoice).</summary>
 public class PurchaseBillPdfService
 {
+    private readonly IHttpContextAccessor? _httpContextAccessor;
+
+    public PurchaseBillPdfService(IHttpContextAccessor? httpContextAccessor = null)
+    {
+        _httpContextAccessor = httpContextAccessor;
+    }
+
+    private CompanyBrandingProfile? ResolveCurrentBranding()
+    {
+        try
+        {
+            var sp = _httpContextAccessor?.HttpContext?.RequestServices;
+            var user = sp?.GetService<ICurrentUserContext>();
+            var db = sp?.GetService<AppDbContext>();
+            if (user == null || db == null || user.UserId <= 0) return null;
+            return db.CompanyBrandingProfiles.AsNoTracking().FirstOrDefault(b => b.UserId == user.UserId);
+        }
+        catch { return null; }
+    }
     private static readonly string BrandPrimary = "#0284C7";
     private static readonly string BrandDark = "#0F172A";
     private static readonly string TextDark = "#1E293B";
@@ -50,6 +73,7 @@ public class PurchaseBillPdfService
 
     public byte[] GeneratePdf(FinancePurchaseBillDetailDto bill)
     {
+        var branding = ResolveCurrentBranding();
         var document = Document.Create(container =>
         {
             container.Page(page =>
@@ -58,7 +82,7 @@ public class PurchaseBillPdfService
                 page.Margin(28, Unit.Point);
                 page.DefaultTextStyle(x => x.FontFamily(Fonts.Arial).FontSize(9f).FontColor(TextDark));
 
-                page.Header().Element(c => ComposeHeader(c, bill));
+                page.Header().Element(c => ComposeHeader(c, bill, branding));
                 page.Content().Element(c => ComposeContent(c, bill));
                 page.Footer().Element(ComposeFooter);
             });
@@ -66,10 +90,15 @@ public class PurchaseBillPdfService
         return document.GeneratePdf();
     }
 
-    private static void ComposeHeader(IContainer container, FinancePurchaseBillDetailDto bill)
+    private static void ComposeHeader(IContainer container, FinancePurchaseBillDetailDto bill, CompanyBrandingProfile? branding)
     {
         var generated = DateTime.UtcNow + CustomerLedgerBuilder.BusinessUtcOffset;
-        var logo = GetLogoBytes();
+        var logo = (branding != null && branding.ShowHeaderLogo && branding.HeaderLogoBytes != null && branding.HeaderLogoBytes.Length > 0)
+            ? branding.HeaderLogoBytes
+            : null;
+        var companyName = (branding != null && branding.ShowCompanyName && !string.IsNullOrWhiteSpace(branding.CompanyName))
+            ? branding.CompanyName
+            : null;
 
         container.Column(col =>
         {
@@ -79,12 +108,13 @@ public class PurchaseBillPdfService
                 {
                     if (logo != null)
                     {
-                        brandRow.ConstantItem(42).PaddingRight(8).Image(logo).FitArea();
+                        brandRow.ConstantItem(64).PaddingRight(8).Image(logo).FitArea();
                     }
                     brandRow.RelativeItem().Column(c =>
                     {
-                        c.Item().Text("ZERO PIXEL").FontSize(15).Bold().FontColor(BrandDark);
-                        c.Item().Text("Printing & Packaging Management ERP").FontSize(8).FontColor(TextMuted);
+                        if (!string.IsNullOrWhiteSpace(companyName))
+                            c.Item().Text(companyName).FontSize(15).Bold().FontColor(BrandDark);
+                        c.Item().Text("Printing & Packaging Management").FontSize(8).FontColor(TextMuted);
                         c.Item().Text("Finance Department — Purchases").FontSize(8).FontColor(BrandPrimary);
                     });
                 });
@@ -282,7 +312,7 @@ public class PurchaseBillPdfService
             col.Item().LineHorizontal(0.5f).LineColor(BorderColor);
             col.Item().PaddingTop(4).Row(row =>
             {
-                row.RelativeItem().Text("Zero Pixel ERP — Internal Purchase Bill Record (Not a Supplier Tax Invoice)")
+                row.RelativeItem().Text("Internal Purchase Bill Record (Not a Supplier Tax Invoice)")
                     .FontSize(7.5f).FontColor(TextMuted);
                 row.RelativeItem().AlignRight().Text(t =>
                 {

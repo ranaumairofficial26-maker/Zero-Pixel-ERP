@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Entities;
 using ZerpPixelsCRM.Api.Interfaces;
@@ -12,19 +14,22 @@ public class InvoiceService : IInvoiceService
     private readonly InvoicePdfService _invoicePdfService;
     private readonly ILogger<InvoiceService> _logger;
     private readonly IAccountingPostingService? _accountingService;
+    private readonly AppDbContext? _dbContext;
 
     public InvoiceService(
         IInvoiceRepository invoiceRepository,
         IClientRepository clientRepository,
         InvoicePdfService invoicePdfService,
         ILogger<InvoiceService> logger,
-        IAccountingPostingService? accountingService = null)
+        IAccountingPostingService? accountingService = null,
+        AppDbContext? dbContext = null)
     {
         _invoiceRepository = invoiceRepository;
         _clientRepository = clientRepository;
         _invoicePdfService = invoicePdfService;
         _logger = logger;
         _accountingService = accountingService;
+        _dbContext = dbContext;
     }
 
     public async Task<PaginatedInvoicesResponse> GetInvoicesAsync(string? search = null, string? period = null, DateTime? fromDate = null, DateTime? toDate = null, int page = 1, int pageSize = 10)
@@ -84,7 +89,12 @@ public class InvoiceService : IInvoiceService
         var invoice = await _invoiceRepository.GetByIdOrNumberAsync(idOrNumber);
         if (invoice == null) return null;
 
-        var bytes = _invoicePdfService.GenerateInvoicePdf(invoice);
+        long ownerUserId = invoice.CreatedByUserId ?? 1;
+        CompanyBrandingProfile? branding = _dbContext != null
+            ? await _dbContext.CompanyBrandingProfiles.AsNoTracking().FirstOrDefaultAsync(b => b.UserId == ownerUserId)
+            : null;
+
+        var bytes = _invoicePdfService.GenerateInvoicePdf(invoice, branding);
         var cleanInvNumber = string.IsNullOrWhiteSpace(invoice.InvoiceNumber) ? $"Invoice_{invoice.Id}" : invoice.InvoiceNumber.Trim();
         var fileName = $"{cleanInvNumber}.pdf";
 
@@ -385,6 +395,7 @@ public class InvoiceService : IInvoiceService
             Notes = invoice.Notes,
             CreatedAt = invoice.CreatedAt,
             UpdatedAt = invoice.UpdatedAt,
+            CreatedByUserId = invoice.CreatedByUserId,
             Items = invoice.Items.OrderBy(i => i.SerialNumber).Select(i => new InvoiceItemDto
             {
                 Id = i.Id,

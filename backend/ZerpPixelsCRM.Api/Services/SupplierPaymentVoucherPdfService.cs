@@ -1,13 +1,36 @@
+using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.DTOs;
+using ZerpPixelsCRM.Api.Entities;
+using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Services;
 
 /// <summary>Renders an A4 Supplier Payment Voucher PDF using QuestPDF from pre-calculated DTOs.</summary>
 public class SupplierPaymentVoucherPdfService
 {
+    private readonly IHttpContextAccessor? _httpContextAccessor;
+
+    public SupplierPaymentVoucherPdfService(IHttpContextAccessor? httpContextAccessor = null)
+    {
+        _httpContextAccessor = httpContextAccessor;
+    }
+
+    private CompanyBrandingProfile? ResolveCurrentBranding()
+    {
+        try
+        {
+            var sp = _httpContextAccessor?.HttpContext?.RequestServices;
+            var user = sp?.GetService<ICurrentUserContext>();
+            var db = sp?.GetService<AppDbContext>();
+            if (user == null || db == null || user.UserId <= 0) return null;
+            return db.CompanyBrandingProfiles.AsNoTracking().FirstOrDefault(b => b.UserId == user.UserId);
+        }
+        catch { return null; }
+    }
     private static readonly string BrandPrimary = "#0284C7";
     private static readonly string BrandDark = "#0F172A";
     private static readonly string TextDark = "#1E293B";
@@ -50,6 +73,7 @@ public class SupplierPaymentVoucherPdfService
 
     public byte[] GenerateVoucherPdf(FinancePaymentDetailDto payment)
     {
+        var branding = ResolveCurrentBranding();
         var document = Document.Create(container =>
         {
             container.Page(page =>
@@ -58,7 +82,7 @@ public class SupplierPaymentVoucherPdfService
                 page.Margin(28, Unit.Point);
                 page.DefaultTextStyle(x => x.FontFamily(Fonts.Arial).FontSize(9f).FontColor(TextDark));
 
-                page.Header().Element(c => ComposeHeader(c, payment));
+                page.Header().Element(c => ComposeHeader(c, payment, branding));
                 page.Content().Element(c => ComposeContent(c, payment));
                 page.Footer().Element(c => ComposeFooter(c, payment));
             });
@@ -66,12 +90,17 @@ public class SupplierPaymentVoucherPdfService
         return document.GeneratePdf();
     }
 
-    private static void ComposeHeader(IContainer container, FinancePaymentDetailDto payment)
+    private static void ComposeHeader(IContainer container, FinancePaymentDetailDto payment, CompanyBrandingProfile? branding)
     {
         var payDateLocal = payment.PaymentDate + CustomerLedgerBuilder.BusinessUtcOffset;
         var generated = DateTime.UtcNow + CustomerLedgerBuilder.BusinessUtcOffset;
         var isReversed = string.Equals(payment.Status, "Reversed", StringComparison.OrdinalIgnoreCase);
-        var logo = GetLogoBytes();
+        var logo = (branding != null && branding.ShowHeaderLogo && branding.HeaderLogoBytes != null && branding.HeaderLogoBytes.Length > 0)
+            ? branding.HeaderLogoBytes
+            : null;
+        var companyName = (branding != null && branding.ShowCompanyName && !string.IsNullOrWhiteSpace(branding.CompanyName))
+            ? branding.CompanyName
+            : null;
 
         container.Column(col =>
         {
@@ -81,12 +110,13 @@ public class SupplierPaymentVoucherPdfService
                 {
                     if (logo != null)
                     {
-                        brandRow.ConstantItem(42).PaddingRight(8).Image(logo).FitArea();
+                        brandRow.ConstantItem(64).PaddingRight(8).Image(logo).FitArea();
                     }
                     brandRow.RelativeItem().Column(c =>
                     {
-                        c.Item().Text("ZERO PIXEL").FontSize(15).Bold().FontColor(BrandDark);
-                        c.Item().Text("Printing & Packaging Management ERP").FontSize(8).FontColor(TextMuted);
+                        if (!string.IsNullOrWhiteSpace(companyName))
+                            c.Item().Text(companyName).FontSize(15).Bold().FontColor(BrandDark);
+                        c.Item().Text("Printing & Packaging Management").FontSize(8).FontColor(TextMuted);
                         c.Item().Text("Finance Department — Purchases & Payables").FontSize(8).FontColor(BrandPrimary);
                     });
                 });
@@ -291,7 +321,13 @@ public class SupplierPaymentVoucherPdfService
     public byte[] GeneratePaymentsReportPdf(List<FinancePaymentListItemDto> payments, string filterSummary)
     {
         var generated = DateTime.UtcNow + CustomerLedgerBuilder.BusinessUtcOffset;
-        var logo = GetLogoBytes();
+        var branding = ResolveCurrentBranding();
+        var logo = (branding != null && branding.ShowHeaderLogo && branding.HeaderLogoBytes != null && branding.HeaderLogoBytes.Length > 0)
+            ? branding.HeaderLogoBytes
+            : null;
+        var companyName = (branding != null && branding.ShowCompanyName && !string.IsNullOrWhiteSpace(branding.CompanyName))
+            ? branding.CompanyName
+            : null;
         var totalGross = Math.Round(payments.Sum(p => p.Amount), 2);
         var totalReversed = Math.Round(payments.Sum(p => p.ReversalAmount), 2);
         var totalNet = Math.Round(payments.Sum(p => p.NetEffectiveAmount), 2);
@@ -310,11 +346,12 @@ public class SupplierPaymentVoucherPdfService
                     {
                         row.RelativeItem(3).Row(b =>
                         {
-                            if (logo != null) b.ConstantItem(40).PaddingRight(8).Image(logo).FitArea();
+                            if (logo != null) b.ConstantItem(60).PaddingRight(8).Image(logo).FitArea();
                             b.RelativeItem().Column(c =>
                             {
-                                c.Item().Text("ZERO PIXEL").FontSize(14).Bold().FontColor(BrandDark);
-                                c.Item().Text("Printing & Packaging Management ERP").FontSize(7.5f).FontColor(TextMuted);
+                                if (!string.IsNullOrWhiteSpace(companyName))
+                                    c.Item().Text(companyName).FontSize(14).Bold().FontColor(BrandDark);
+                                c.Item().Text("Printing & Packaging Management").FontSize(7.5f).FontColor(TextMuted);
                                 c.Item().Text("Finance Department — Purchases & Payables").FontSize(7.5f).FontColor(BrandPrimary);
                             });
                         });
@@ -400,7 +437,7 @@ public class SupplierPaymentVoucherPdfService
 
                 page.Footer().Row(r =>
                 {
-                    r.RelativeItem().Text("Zero Pixel ERP — Supplier Payments Financial Report").FontSize(7f).FontColor(TextMuted);
+                    r.RelativeItem().Text("Supplier Payments Financial Report").FontSize(7f).FontColor(TextMuted);
                     r.RelativeItem().AlignRight().Text(t =>
                     {
                         t.Span("Page ").FontSize(7f).FontColor(TextMuted);

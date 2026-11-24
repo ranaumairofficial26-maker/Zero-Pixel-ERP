@@ -285,8 +285,18 @@
             class="form-control notes-textarea" 
             formControlName="notes" 
             rows="4" 
-            placeholder="Enter any specific terms, payment instructions or delivery notes for the invoice..."
+            placeholder="Enter your own payment terms, bank/cheque instructions, or delivery notes..."
           ></textarea>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; flex-wrap: wrap;">
+            <span style="font-size: 0.72rem; color: #64748b;">Save these terms to auto-fill on your future invoices.</span>
+            <button
+              type="button"
+              (click)="saveNotesAsMyDefault()"
+              style="padding: 5px 12px; border-radius: 7px; border: 1px solid #0284c7; background: #0284c7; color: #ffffff; font-size: 0.75rem; font-weight: 700; cursor: pointer;"
+            >
+              💾 Save as My Default
+            </button>
+          </div>
         </div>
 
         <!-- Right: Mathematical Totals (Total, Advance, Balance) -->

@@ -104,8 +104,13 @@
       <select id="frMethod" [(ngModel)]="paymentMethod" (change)="applyFilters()" class="fr-select">
         <option value="all">All Methods</option>
         <option value="Cash in Hand">Cash in Hand</option>
-        <option value="ZEROPIXEL - Bank Islami">ZEROPIXEL - Bank Islami</option>
-        <option value="Naveed Ahmad - HBL">Naveed Ahmad - HBL</option>
+        <option value="Bank Transfer">Bank Transfer</option>
+        <option value="Cheque">Cheque</option>
+        <option value="Online Transfer">Online Transfer</option>
+        @if (isAdminUser) {
+          <option value="ZEROPIXEL - Bank Islami">ZEROPIXEL - Bank Islami</option>
+          <option value="Naveed Ahmad - HBL">Naveed Ahmad - HBL</option>
+        }
       </select>
     </div>
 

@@ -1,7 +1,11 @@
+using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.DTOs;
+using ZerpPixelsCRM.Api.Entities;
+using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Services;
 
@@ -11,6 +15,25 @@ namespace ZerpPixelsCRM.Api.Services;
 /// </summary>
 public class CustomerStatementPdfService
 {
+    private readonly IHttpContextAccessor? _httpContextAccessor;
+
+    public CustomerStatementPdfService(IHttpContextAccessor? httpContextAccessor = null)
+    {
+        _httpContextAccessor = httpContextAccessor;
+    }
+
+    private CompanyBrandingProfile? ResolveCurrentBranding()
+    {
+        try
+        {
+            var sp = _httpContextAccessor?.HttpContext?.RequestServices;
+            var user = sp?.GetService<ICurrentUserContext>();
+            var db = sp?.GetService<AppDbContext>();
+            if (user == null || db == null || user.UserId <= 0) return null;
+            return db.CompanyBrandingProfiles.AsNoTracking().FirstOrDefault(b => b.UserId == user.UserId);
+        }
+        catch { return null; }
+    }
     private static readonly string BrandPrimary = "#0284C7";
     private static readonly string BrandDark = "#0F172A";
     private static readonly string TextDark = "#1E293B";
@@ -54,6 +77,7 @@ public class CustomerStatementPdfService
 
     public byte[] GenerateStatementPdf(FinanceCustomerStatementDto statement)
     {
+        var branding = ResolveCurrentBranding();
         var document = Document.Create(container =>
         {
             container.Page(page =>
@@ -62,7 +86,7 @@ public class CustomerStatementPdfService
                 page.Margin(28, Unit.Point);
                 page.DefaultTextStyle(x => x.FontFamily(Fonts.Arial).FontSize(9f).FontColor(TextDark));
 
-                page.Header().Element(c => ComposeHeader(c, statement));
+                page.Header().Element(c => ComposeHeader(c, statement, branding));
                 page.Content().Element(c => ComposeContent(c, statement));
                 page.Footer().Element(c => ComposeFooter(c));
             });
@@ -71,7 +95,7 @@ public class CustomerStatementPdfService
         return document.GeneratePdf();
     }
 
-    private static void ComposeHeader(IContainer container, FinanceCustomerStatementDto statement)
+    private static void ComposeHeader(IContainer container, FinanceCustomerStatementDto statement, CompanyBrandingProfile? branding)
     {
         var customer = statement.Customer;
         var ledger = statement.Ledger;
@@ -90,19 +114,13 @@ public class CustomerStatementPdfService
             {
                 row.RelativeItem(3).Column(brandCol =>
                 {
-                    var logoBytes = GetLogoBytes();
-                    if (logoBytes != null && logoBytes.Length > 0)
+                    if (branding != null && branding.ShowHeaderLogo && branding.HeaderLogoBytes != null && branding.HeaderLogoBytes.Length > 0)
                     {
-                        brandCol.Item().MaxWidth(160).Image(logoBytes);
+                        brandCol.Item().MaxWidth(160).Image(branding.HeaderLogoBytes);
                     }
-                    else
+                    if (branding != null && branding.ShowCompanyName && !string.IsNullOrWhiteSpace(branding.CompanyName))
                     {
-                        brandCol.Item().Row(r =>
-                        {
-                            r.AutoItem().Text("Zero Pixel ").FontSize(18).Bold().FontColor(BrandDark);
-                            r.AutoItem().Background(BrandPrimary).PaddingVertical(2).PaddingHorizontal(6).Text("ERP").FontSize(10).Bold().FontColor(Colors.White);
-                        });
-                        brandCol.Item().PaddingTop(2).Text("Global Perspective, Local Expertise").FontSize(8f).FontColor(TextMuted);
+                        brandCol.Item().PaddingTop(2).Text(branding.CompanyName).FontSize(15).Bold().FontColor(BrandDark);
                     }
                 });
 
@@ -242,7 +260,7 @@ public class CustomerStatementPdfService
     {
         container.Row(row =>
         {
-            row.RelativeItem().Text("Zero Pixel ERP — Customer Financial Statement").FontSize(7.5f).FontColor(TextMuted);
+            row.RelativeItem().Text("Customer Financial Statement").FontSize(7.5f).FontColor(TextMuted);
             row.RelativeItem().AlignRight().Text(x =>
             {
                 x.Span("Page ").FontSize(7.5f).FontColor(TextMuted);

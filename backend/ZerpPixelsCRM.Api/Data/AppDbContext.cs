@@ -102,6 +102,7 @@ public class AppDbContext : DbContext
     public DbSet<ChartOfAccount> ChartOfAccounts => Set<ChartOfAccount>();
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
+    public DbSet<CompanyBrandingProfile> CompanyBrandingProfiles => Set<CompanyBrandingProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

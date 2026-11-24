@@ -109,7 +109,7 @@ export class QuotationService {
   }
 
   getPdfBlob(id: number, revisionId?: number, download = false): Observable<Blob> {
-    let params = new HttpParams();
+    let params = new HttpParams().set('_t', Date.now().toString());
     if (revisionId) {
       params = params.set('revisionId', revisionId.toString());
     }

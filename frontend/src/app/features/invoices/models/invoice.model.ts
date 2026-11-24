@@ -39,6 +39,7 @@ export interface Invoice {
 
   createdAt: string;
   updatedAt: string;
+  createdByUserId?: number | null;
   items: InvoiceItem[];
 }
 

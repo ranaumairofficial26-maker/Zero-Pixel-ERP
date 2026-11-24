@@ -4,6 +4,7 @@ import { Router, RouterModule } from '@angular/router';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { CompanyBrandingProfile, CompanyBrandingService } from '../../../../core/services/company-branding.service';
 import {
   ProductionJobSheetService,
   ProductionJobSheet,
@@ -1038,18 +1039,26 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       <ng-template #ticketTemplate>
         <article class="job-ticket-sheet" id="printable-job-sheet">
           
-          <!-- Document Header with Official Logo -->
+          <!-- Document Header with Workspace Branding -->
           <header class="sheet-doc-header">
             <div class="brand-block">
-              <img src="zeropixel_logo.png" alt="Zero Pixel" class="sheet-logo-img" onerror="this.src='logo.png'" />
+              <img
+                *ngIf="branding?.showHeaderLogo && branding?.headerLogoDataUrl"
+                [src]="branding!.headerLogoDataUrl"
+                alt="Company Logo"
+                class="sheet-logo-img"
+              />
               <div class="brand-text-block">
-                <div class="brand-sub">Packaging & Commercial Printing Press</div>
-                <div class="brand-contacts">
-                  <span>📍 Main Boulevard, Gulberg III, Lahore, Pakistan</span>
-                  <span class="sep">•</span>
-                  <span>📞 +92 300 1234567</span>
-                  <span class="sep">•</span>
-                  <span>✉️ info&#64;zeropixel.pk</span>
+                <div class="brand-sub" *ngIf="branding?.showCompanyName && branding?.companyName" style="font-size: 1.05rem; font-weight: 800; color: #0f172a;">
+                  {{ branding!.companyName }}
+                </div>
+                <div class="brand-sub">Packaging &amp; Commercial Printing Press</div>
+                <div class="brand-contacts" *ngIf="branding?.showCompanyContact && (branding?.companyAddress || branding?.companyPhone || branding?.companyEmail)">
+                  <span *ngIf="branding?.companyAddress">📍 {{ branding!.companyAddress }}</span>
+                  <span class="sep" *ngIf="branding?.companyAddress && (branding?.companyPhone || branding?.companyEmail)">•</span>
+                  <span *ngIf="branding?.companyPhone">📞 {{ branding!.companyPhone }}</span>
+                  <span class="sep" *ngIf="branding?.companyPhone && branding?.companyEmail">•</span>
+                  <span *ngIf="branding?.companyEmail">✉️ {{ branding!.companyEmail }}</span>
                 </div>
               </div>
             </div>
@@ -1252,7 +1261,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
 
           <!-- Bottom Footer -->
           <div class="sheet-bottom-bar">
-            <span>Zero Pixel ERP • Production Routing & Press Operations System</span>
+            <span>{{ (branding?.showCompanyName && branding?.companyName) ? (branding!.companyName + ' • ') : '' }}Production Routing &amp; Press Operations System</span>
             <span>Confidential Internal Job Document • Not For Customer Handover</span>
           </div>
         </article>
@@ -2910,7 +2919,10 @@ export class ProductionSheetComponent implements OnInit {
   private fb = inject(FormBuilder);
   private toast = inject(ToastService);
   private authService = inject(AuthService);
+  private brandingService = inject(CompanyBrandingService);
   private sheetService = inject(ProductionJobSheetService);
+
+  branding: CompanyBrandingProfile | null = null;
   private calcService = inject(PrintingCalculatorService);
   private supplierService = inject(SupplierService);
   private customerService = inject(CustomerService);
@@ -3019,6 +3031,10 @@ export class ProductionSheetComponent implements OnInit {
   jobSheetForm!: FormGroup;
 
   ngOnInit(): void {
+    this.brandingService.loadMyBranding().subscribe({
+      next: (b) => { this.branding = b; },
+      error: () => {}
+    });
     const today = new Date();
     const isoDate = today.toISOString().substring(0, 10); // YYYY-MM-DD
     this.currentDateFormatted = isoDate;

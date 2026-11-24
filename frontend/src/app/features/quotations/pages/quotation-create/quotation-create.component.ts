@@ -4,6 +4,7 @@ import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormGroup, FormArray, Validators, ReactiveFormsModule } from '@angular/forms';
 import { QuotationService } from '../../services/quotation.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { CustomerSelectorComponent } from '../../components/customer-selector/customer-selector.component';
 import { Customer } from '../../../customers/models/customer.model';
 
@@ -329,7 +330,17 @@ import { Customer } from '../../../customers/models/customer.model';
 
               <div class="field-item span-2">
                 <label class="field-label">Terms & Conditions</label>
-                <textarea formControlName="termsAndConditions" rows="8" class="form-textarea"></textarea>
+                <textarea formControlName="termsAndConditions" rows="8" class="form-textarea" placeholder="Enter your own terms & conditions for quotations..."></textarea>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; flex-wrap: wrap;">
+                  <span style="font-size: 0.74rem; color: #64748b;">Save these terms to auto-fill on your future quotations.</span>
+                  <button
+                    type="button"
+                    (click)="saveTermsAsMyDefault()"
+                    style="padding: 5px 12px; border-radius: 7px; border: 1px solid #0284c7; background: #0284c7; color: #ffffff; font-size: 0.76rem; font-weight: 700; cursor: pointer;"
+                  >
+                    💾 Save as My Default
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1076,6 +1087,18 @@ export class QuotationCreateComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private quotationService = inject(QuotationService);
   private toastService = inject(ToastService);
+  private authService = inject(AuthService);
+
+  private readonly ADMIN_DEFAULT_TERMS =
+    '1. All creative tasks price are valid for 1 month.\n' +
+    '2. All printing tasks price are valid till subject to the paper rate change.\n' +
+    '3. We will revise our agreement details mutually if further revisions/iterations are required or any changes are required which might have any effect on time and cost.\n' +
+    '4. Payment will be made according to the following schedule:\n' +
+    '   a: 50% at the time of contract signing/order placement\n' +
+    '   b: 50% at the time of final delivery/before delivery\n' +
+    '5. Taxes are applicable as per the tangible/intangible (after discussion)\n' +
+    '6. The time duration for current task is as agreed working days on call\n' +
+    '7. Work will be started after confirmation of P.O with advance payment';
 
   readonly digitalMarketingServices = [
     'Marketing',
@@ -1098,6 +1121,33 @@ export class QuotationCreateComponent implements OnInit {
   get hasProductionTypeSelected(): boolean {
     const val = this.form?.get('productionType')?.value;
     return val === 'IN_HOUSE' || val === 'OUTSOURCED';
+  }
+
+  private getUserTermsStorageKey(): string {
+    const email = (this.authService.currentUser()?.email || 'default').trim().toLowerCase();
+    return `zp_user_quotation_terms_v1_${email}`;
+  }
+
+  private getDefaultTermsForCurrentUser(): string {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem(this.getUserTermsStorageKey());
+        if (saved !== null) return saved;
+      }
+    } catch {}
+    return this.authService.isAdmin() ? this.ADMIN_DEFAULT_TERMS : '';
+  }
+
+  saveTermsAsMyDefault(): void {
+    const val = (this.form?.get('termsAndConditions')?.value || '').toString();
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(this.getUserTermsStorageKey(), val);
+      }
+      this.toastService.success('Saved as your default quotation terms for future quotations.');
+    } catch {
+      this.toastService.error('Unable to save default quotation terms.');
+    }
   }
 
   ngOnInit() {
@@ -1127,17 +1177,7 @@ export class QuotationCreateComponent implements OnInit {
       taxRate: [0],
       internalNotes: [''],
       customerNotes: [''],
-      termsAndConditions: [
-        '1. All creative tasks price are valid for 1 month.\n' +
-        '2. All printing tasks price are valid till subject to the paper rate change.\n' +
-        '3. We will revise our agreement details mutually if further revisions/iterations are required or any changes are required which might have any effect on time and cost.\n' +
-        '4. Payment will be made according to the following schedule:\n' +
-        '   a: 50% at the time of contract signing/order placement\n' +
-        '   b: 50% at the time of final delivery/before delivery\n' +
-        '5. Taxes are applicable as per the tangible/intangible (after discussion)\n' +
-        '6. The time duration for current task is as agreed working days on call\n' +
-        '7. Work will be started after confirmation of P.O with advance payment'
-      ],
+      termsAndConditions: [this.getDefaultTermsForCurrentUser()],
       items: this.fb.array([])
     });
 

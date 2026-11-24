@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Entities;
 using ZerpPixelsCRM.Api.Interfaces;
@@ -11,17 +13,20 @@ public class QuotationService : IQuotationService
     private readonly QuotationPdfService _pdfService;
     private readonly IPrintingOrderService? _printingOrderService;
     private readonly ILogger<QuotationService>? _logger;
+    private readonly AppDbContext? _dbContext;
 
     public QuotationService(
         IUnitOfWork _unitOfWork, 
         QuotationPdfService pdfService, 
         IPrintingOrderService? printingOrderService = null, 
-        ILogger<QuotationService>? logger = null)
+        ILogger<QuotationService>? logger = null,
+        AppDbContext? dbContext = null)
     {
         this._unitOfWork = _unitOfWork;
         _pdfService = pdfService;
         _printingOrderService = printingOrderService;
         _logger = logger;
+        _dbContext = dbContext;
     }
 
     public async Task<PaginatedResponse<QuotationListItemDto>> GetQuotationsAsync(
@@ -475,7 +480,12 @@ public class QuotationService : IQuotationService
 
         if (revision == null) return null;
 
-        var bytes = _pdfService.GenerateQuotationPdf(quotation, revision);
+        long ownerUserId = quotation.CreatedByUserId ?? 1;
+        CompanyBrandingProfile? branding = _dbContext != null
+            ? await _dbContext.CompanyBrandingProfiles.AsNoTracking().FirstOrDefaultAsync(b => b.UserId == ownerUserId)
+            : null;
+
+        var bytes = _pdfService.GenerateQuotationPdf(quotation, revision, branding);
         var fileName = $"{quotation.QuotationNumber}_Rev{revision.RevisionNumber}.pdf";
 
         return (bytes, fileName);

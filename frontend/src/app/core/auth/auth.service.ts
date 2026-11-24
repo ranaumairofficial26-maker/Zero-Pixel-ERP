@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { ActivityNotificationService } from '../services/activity-notification.service';
 import { FormDraftService } from '../services/form-draft.service';
+import { CompanyBrandingService } from '../services/company-branding.service';
 import { FinanceAccountingStoreService } from '../../features/finance-department/services/finance-accounting-store.service';
 import {
   AuthResponse,
@@ -171,6 +172,9 @@ export class AuthService {
   }
 
   logout(returnUrl?: string): void {
+    if (this.token()) {
+      this.http.post(`${this.baseUrl}/auth/logout`, {}).subscribe({ error: () => {} });
+    }
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.USER_KEY);
     this.token.set(null);
@@ -229,6 +233,9 @@ export class AuthService {
     } catch {}
     try {
       this.injector.get(ActivityNotificationService).switchUserSession(nextUserEmail);
+    } catch {}
+    try {
+      this.injector.get(CompanyBrandingService).reset();
     } catch {}
   }
 

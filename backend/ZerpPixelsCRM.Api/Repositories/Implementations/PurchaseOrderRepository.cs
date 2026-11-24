@@ -79,6 +79,7 @@ public class PurchaseOrderRepository : IPurchaseOrderRepository
         var prefix = $"PO-{now:yyyyMM}-";
 
         var existingNumbers = await _context.PurchaseOrders
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(p => p.PoNumber.StartsWith(prefix))
             .Select(p => p.PoNumber)
@@ -94,12 +95,19 @@ public class PurchaseOrderRepository : IPurchaseOrderRepository
             }
         }
 
-        return $"{prefix}{(maxSeq + 1):D4}";
+        var nextSeq = maxSeq + 1;
+        var candidate = $"{prefix}{nextSeq:D4}";
+        while (await _context.PurchaseOrders.IgnoreQueryFilters().AnyAsync(p => p.PoNumber == candidate))
+        {
+            nextSeq++;
+            candidate = $"{prefix}{nextSeq:D4}";
+        }
+        return candidate;
     }
 
     public async Task<bool> PoNumberExistsAsync(string poNumber, long? excludeId = null)
     {
-        return await _context.PurchaseOrders.AnyAsync(p =>
+        return await _context.PurchaseOrders.IgnoreQueryFilters().AnyAsync(p =>
             p.PoNumber == poNumber && (!excludeId.HasValue || p.Id != excludeId.Value));
     }
 

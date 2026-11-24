@@ -6,10 +6,20 @@ import { Injectable } from '@angular/core';
 export class FormDraftService {
   private readonly prefix = 'zp_draft_';
 
+  private userScopedKey(key: string): string {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('zeropixel_admin_user') : null;
+      const email = raw ? (JSON.parse(raw)?.email || '').toLowerCase().trim() : '';
+      return email ? `${this.prefix}${email}_${key}` : `${this.prefix}${key}`;
+    } catch {
+      return `${this.prefix}${key}`;
+    }
+  }
+
   save<T>(key: string, value: T): void {
     if (typeof localStorage === 'undefined') return;
     try {
-      localStorage.setItem(this.prefix + key, JSON.stringify(value));
+      localStorage.setItem(this.userScopedKey(key), JSON.stringify(value));
     } catch {
       // Ignore storage quota errors
     }
@@ -18,7 +28,7 @@ export class FormDraftService {
   load<T>(key: string): T | null {
     if (typeof localStorage === 'undefined') return null;
     try {
-      const raw = localStorage.getItem(this.prefix + key);
+      const raw = localStorage.getItem(this.userScopedKey(key));
       if (!raw) return null;
       return JSON.parse(raw) as T;
     } catch {
@@ -29,7 +39,7 @@ export class FormDraftService {
   has(key: string): boolean {
     if (typeof localStorage === 'undefined') return false;
     try {
-      return localStorage.getItem(this.prefix + key) !== null;
+      return localStorage.getItem(this.userScopedKey(key)) !== null;
     } catch {
       return false;
     }
@@ -38,7 +48,7 @@ export class FormDraftService {
   clear(key: string): void {
     if (typeof localStorage === 'undefined') return;
     try {
-      localStorage.removeItem(this.prefix + key);
+      localStorage.removeItem(this.userScopedKey(key));
     } catch {
       // Ignore
     }

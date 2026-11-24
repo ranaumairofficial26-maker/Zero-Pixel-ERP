@@ -1,13 +1,36 @@
+using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.DTOs;
+using ZerpPixelsCRM.Api.Entities;
+using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Services;
 
 /// <summary>Renders an A4 Supplier Statement of Account PDF using QuestPDF from pre-calculated DTOs.</summary>
 public class SupplierStatementPdfService
 {
+    private readonly IHttpContextAccessor? _httpContextAccessor;
+
+    public SupplierStatementPdfService(IHttpContextAccessor? httpContextAccessor = null)
+    {
+        _httpContextAccessor = httpContextAccessor;
+    }
+
+    private CompanyBrandingProfile? ResolveCurrentBranding()
+    {
+        try
+        {
+            var sp = _httpContextAccessor?.HttpContext?.RequestServices;
+            var user = sp?.GetService<ICurrentUserContext>();
+            var db = sp?.GetService<AppDbContext>();
+            if (user == null || db == null || user.UserId <= 0) return null;
+            return db.CompanyBrandingProfiles.AsNoTracking().FirstOrDefault(b => b.UserId == user.UserId);
+        }
+        catch { return null; }
+    }
     private static readonly string BrandPrimary = "#0284C7";
     private static readonly string BrandDark = "#0F172A";
     private static readonly string TextDark = "#1E293B";
@@ -49,6 +72,7 @@ public class SupplierStatementPdfService
 
     public byte[] GenerateStatementPdf(SupplierFullStatementDto statement)
     {
+        var branding = ResolveCurrentBranding();
         var document = Document.Create(container =>
         {
             container.Page(page =>
@@ -57,7 +81,7 @@ public class SupplierStatementPdfService
                 page.Margin(28, Unit.Point);
                 page.DefaultTextStyle(x => x.FontFamily(Fonts.Arial).FontSize(9f).FontColor(TextDark));
 
-                page.Header().Element(c => ComposeHeader(c, statement));
+                page.Header().Element(c => ComposeHeader(c, statement, branding));
                 page.Content().Element(c => ComposeContent(c, statement));
                 page.Footer().Element(ComposeFooter);
             });
@@ -65,7 +89,7 @@ public class SupplierStatementPdfService
         return document.GeneratePdf();
     }
 
-    private static void ComposeHeader(IContainer container, SupplierFullStatementDto statement)
+    private static void ComposeHeader(IContainer container, SupplierFullStatementDto statement, CompanyBrandingProfile? branding)
     {
         var s = statement.Supplier;
         var l = statement.Ledger;
@@ -84,11 +108,10 @@ public class SupplierStatementPdfService
             {
                 row.RelativeItem(3).Column(brandCol =>
                 {
-                    var logoBytes = GetLogoBytes();
-                    if (logoBytes != null && logoBytes.Length > 0)
-                        brandCol.Item().MaxWidth(160).Image(logoBytes);
-                    else
-                        brandCol.Item().Text("Zero Pixel ERP").FontSize(18).Bold().FontColor(BrandDark);
+                    if (branding != null && branding.ShowHeaderLogo && branding.HeaderLogoBytes != null && branding.HeaderLogoBytes.Length > 0)
+                        brandCol.Item().MaxWidth(160).Image(branding.HeaderLogoBytes);
+                    if (branding != null && branding.ShowCompanyName && !string.IsNullOrWhiteSpace(branding.CompanyName))
+                        brandCol.Item().PaddingTop(2).Text(branding.CompanyName).FontSize(15).Bold().FontColor(BrandDark);
                 });
 
                 row.RelativeItem(2).AlignRight().Column(metaCol =>
@@ -223,7 +246,7 @@ public class SupplierStatementPdfService
     {
         container.Row(row =>
         {
-            row.RelativeItem().Text("Zero Pixel ERP — Operational Supplier Statement").FontSize(7.5f).FontColor(TextMuted);
+            row.RelativeItem().Text("Operational Supplier Statement").FontSize(7.5f).FontColor(TextMuted);
             row.RelativeItem().AlignRight().Text(x =>
             {
                 x.Span("Page ").FontSize(7.5f).FontColor(TextMuted);

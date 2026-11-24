@@ -10,13 +10,8 @@
     </button>
 
     <div class="action-buttons" *ngIf="payment">
-      <button
-        *ngIf="payment.status === 'Posted'"
-        type="button"
-        class="btn btn-danger-outline"
-        [disabled]="isReversing"
-        (click)="openReverseModal()"
-      >
+      <button *ngIf="payment.status === 'Posted'" type="button" class="btn btn-danger-outline" [disabled]="isReversing"
+        (click)="openReverseModal()">
         Reverse Payment
       </button>
     </div>
@@ -36,7 +31,12 @@
   <div class="payment-sheet" *ngIf="!isLoading && payment">
     <header class="sheet-header">
       <div class="brand-block">
-        <img src="/zeropixel_logo.png" alt="Zero Pixel ERP" class="brand-logo" />
+        <img *ngIf="branding?.showHeaderLogo && branding?.headerLogoDataUrl" [src]="branding!.headerLogoDataUrl"
+          alt="Company Logo" class="brand-logo" />
+        <div *ngIf="branding?.showCompanyName && branding?.companyName"
+          style="font-size: 1.15rem; font-weight: 800; color: #0f172a;">
+          {{ branding!.companyName }}
+        </div>
         <p class="voucher-subtitle">Supplier Payment Voucher</p>
       </div>
 
@@ -53,11 +53,8 @@
           </div>
           <div class="meta-row">
             <span class="meta-label">Status:</span>
-            <span
-              class="status-pill"
-              [class.posted]="payment.status === 'Posted'"
-              [class.reversed]="payment.status === 'Reversed'"
-            >
+            <span class="status-pill" [class.posted]="payment.status === 'Posted'"
+              [class.reversed]="payment.status === 'Reversed'">
               {{ payment.status }}
             </span>
           </div>
@@ -138,10 +135,8 @@
       <span class="a-val mono">PKR {{ formatCurrency(payment.amount) }}</span>
     </section>
 
-    <div
-      *ngIf="payment.recordIntegrityHash"
-      style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; color: #64748b;"
-    >
+    <div *ngIf="payment.recordIntegrityHash"
+      style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; color: #64748b;">
       <span>
         {{ payment.isIntegrityVerified ? 'HMAC-SHA256 Integrity Verified' : 'Integrity Check Pending' }}
       </span>
@@ -162,12 +157,8 @@
 
     <div class="modal-field">
       <label class="field-label required">Reversal Reason</label>
-      <textarea
-        rows="3"
-        class="form-control"
-        [(ngModel)]="reversalReason"
-        placeholder="Enter the reason for reversing this payment..."
-      ></textarea>
+      <textarea rows="3" class="form-control" [(ngModel)]="reversalReason"
+        placeholder="Enter the reason for reversing this payment..."></textarea>
       <span class="field-error" *ngIf="reversalError">{{ reversalError }}</span>
     </div>
 

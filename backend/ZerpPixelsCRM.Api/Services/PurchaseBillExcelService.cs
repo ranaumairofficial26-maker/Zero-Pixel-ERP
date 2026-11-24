@@ -27,7 +27,7 @@ public class PurchaseBillExcelService
         sb.AppendLine(@"  <Worksheet ss:Name=""Purchase Bills"">");
         sb.AppendLine(@"    <Table>");
 
-        AddRow(sb, Str("Zero Pixel ERP — Purchase Bills Export", "Bold"));
+        AddRow(sb, Str("Purchase Bills Export", "Bold"));
         AddRow(sb, Str("Generated At"), Str($"{generated:yyyy-MM-dd HH:mm} PKT"));
         AddRow(sb, Str("Applied Filters"), Str(filterSummary));
         AddRow(sb, Str("Total Records"), Num(bills.Count));

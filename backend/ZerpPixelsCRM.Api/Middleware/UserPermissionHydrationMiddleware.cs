@@ -21,7 +21,7 @@ public class UserPermissionHydrationMiddleware
         _next = next;
     }
 
-    public async Task InvokeAsync(HttpContext context, AppDbContext dbContext, ICurrentUserContext currentUser)
+    public async Task InvokeAsync(HttpContext context, AppDbContext dbContext, ICurrentUserContext currentUser, SecurityAuditService? securityAudit = null)
     {
         if (context.User?.Identity?.IsAuthenticated == true)
         {
@@ -29,6 +29,14 @@ public class UserPermissionHydrationMiddleware
                       ?? context.User.FindFirstValue(JwtRegisteredClaimNames.Sub);
             var email = context.User.FindFirstValue(ClaimTypes.Email)
                         ?? context.User.FindFirstValue(JwtRegisteredClaimNames.Email);
+            var jti = context.User.FindFirstValue(JwtRegisteredClaimNames.Jti);
+            var iatRaw = context.User.FindFirstValue(JwtRegisteredClaimNames.Iat);
+
+            DateTime? tokenIssuedAtUtc = null;
+            if (long.TryParse(iatRaw, out var iatSeconds) && iatSeconds > 0)
+            {
+                tokenIssuedAtUtc = DateTimeOffset.FromUnixTimeSeconds(iatSeconds).UtcDateTime;
+            }
 
             Entities.AdminUser? user = null;
             if (long.TryParse(sub, out var userId) && userId > 0)
@@ -54,6 +62,19 @@ public class UserPermissionHydrationMiddleware
                     Status = StatusCodes.Status401Unauthorized,
                     Title = "Account Inactive or Not Found",
                     Detail = "Your session is no longer valid because your account was deactivated or removed."
+                });
+                return;
+            }
+
+            if (securityAudit != null && !securityAudit.ValidateAndTouchSession(user.Id, jti, tokenIssuedAtUtc))
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                context.Response.ContentType = "application/problem+json";
+                await context.Response.WriteAsJsonAsync(new ProblemDetails
+                {
+                    Status = StatusCodes.Status401Unauthorized,
+                    Title = "Session Expired or Revoked",
+                    Detail = "Your session was revoked due to logout, password reset, or administrator action. Please sign in again."
                 });
                 return;
             }

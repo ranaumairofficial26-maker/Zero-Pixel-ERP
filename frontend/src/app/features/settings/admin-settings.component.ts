@@ -12,11 +12,13 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { AdminProfileResponse } from '../../core/auth/auth.model';
+import { CompanyBrandingSettingsComponent } from './company-branding-settings.component';
+import { SecurityCenterSettingsComponent } from './security-center-settings.component';
 
 @Component({
   selector: 'app-admin-settings',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, CompanyBrandingSettingsComponent, SecurityCenterSettingsComponent],
   template: `
     <div class="settings-page">
       <!-- Page Header -->
@@ -51,7 +53,57 @@ import { AdminProfileResponse } from '../../core/auth/auth.model';
         }
       </header>
 
-      @if (isLoadingProfile()) {
+      <!-- TOP SECTION TABS -->
+      <div class="settings-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn"
+          [class.active]="activeTab() === 'profile'"
+          [attr.aria-selected]="activeTab() === 'profile'"
+          (click)="activeTab.set('profile')"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          <span>Profile &amp; Security</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn"
+          [class.active]="activeTab() === 'branding'"
+          [attr.aria-selected]="activeTab() === 'branding'"
+          (click)="activeTab.set('branding')"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <span>Company Branding</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn"
+          [class.active]="activeTab() === 'security'"
+          [attr.aria-selected]="activeTab() === 'security'"
+          (click)="activeTab.set('security')"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <span>Security Center</span>
+        </button>
+      </div>
+
+      @if (activeTab() === 'branding') {
+        <app-company-branding-settings />
+      } @else if (activeTab() === 'security') {
+        <app-security-center-settings />
+      } @else if (isLoadingProfile()) {
         <div class="loading-card">
           <div class="spinner"></div>
           <p>Loading administrator profile...</p>
@@ -426,9 +478,47 @@ import { AdminProfileResponse } from '../../core/auth/auth.model';
     .settings-page {
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 18px;
       max-width: 1200px;
       margin: 0 auto;
+    }
+
+    .settings-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 6px;
+      width: fit-content;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 18px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover:not(.active) {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
     }
 
     .page-header {
@@ -834,6 +924,7 @@ export class AdminSettingsComponent implements OnInit {
   private authService = inject(AuthService);
   private toastService = inject(ToastService);
 
+  activeTab = signal<'profile' | 'branding' | 'security'>('profile');
   loadedProfile = signal<AdminProfileResponse | null>(null);
   isLoadingProfile = signal<boolean>(true);
   isSavingProfile = signal<boolean>(false);

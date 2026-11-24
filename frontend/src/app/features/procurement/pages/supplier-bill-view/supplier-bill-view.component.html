@@ -47,7 +47,18 @@
     <!-- SHEET HEADER -->
     <header class="sheet-header">
       <div class="brand-block">
-        <img src="/zeropixel_logo.png" alt="Zero Pixel ERP" class="brand-logo" />
+        <img
+          *ngIf="branding?.showHeaderLogo && branding?.headerLogoDataUrl"
+          [src]="branding!.headerLogoDataUrl"
+          alt="Company Logo"
+          class="brand-logo"
+        />
+        <div
+          *ngIf="branding?.showCompanyName && branding?.companyName"
+          style="font-size: 1.15rem; font-weight: 800; color: #0f172a;"
+        >
+          {{ branding!.companyName }}
+        </div>
         <p class="voucher-subtitle">Procurement &amp; Supplier Payables</p>
       </div>
 

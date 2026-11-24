@@ -72,6 +72,7 @@ public class ExceptionHandlingMiddleware
             Detail = detail,
             Instance = context.Request.Path
         };
+        problemDetails.Extensions["correlationId"] = context.TraceIdentifier;
 
         var json = JsonSerializer.Serialize(problemDetails, new JsonSerializerOptions
         {

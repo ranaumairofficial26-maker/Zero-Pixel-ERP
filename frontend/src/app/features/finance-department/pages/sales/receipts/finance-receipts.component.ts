@@ -11,6 +11,7 @@ import {
   ReceiptSummary
 } from './finance-receipt.model';
 import { FinanceCustomerListItem } from '../customers/finance-customer.model';
+import { AuthService } from '../../../../../core/auth/auth.service';
 
 @Component({
   selector: 'app-finance-receipts',
@@ -22,7 +23,12 @@ import { FinanceCustomerListItem } from '../customers/finance-customer.model';
 export class FinanceReceiptsComponent implements OnInit {
   private receiptsService = inject(FinanceReceiptsService);
   private financeCustomersService = inject(FinanceCustomersService);
+  private authService = inject(AuthService);
   private router = inject(Router);
+
+  get isAdminUser(): boolean {
+    return this.authService.isAdmin();
+  }
 
   loading = signal<boolean>(true);
   error = signal<string | null>(null);

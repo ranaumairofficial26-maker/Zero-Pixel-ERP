@@ -14,7 +14,15 @@ import {
 })
 export class CustomerService {
   private http = inject(HttpClient);
-  private readonly ntnStorageKey = 'zp_customer_ntn_map';
+  private get ntnStorageKey(): string {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('zeropixel_admin_user') : null;
+      const email = raw ? (JSON.parse(raw)?.email || '').toLowerCase().trim() : '';
+      return email ? `zp_customer_ntn_map_${email}` : 'zp_customer_ntn_map';
+    } catch {
+      return 'zp_customer_ntn_map';
+    }
+  }
   private readonly ntnTagRegex = /\s*\[\[NTN:(.*?)\]\]\s*$/;
 
   private get baseUrl(): string {

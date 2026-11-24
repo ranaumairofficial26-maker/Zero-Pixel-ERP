@@ -12,6 +12,8 @@ public class CustomerReceiptService : ICustomerReceiptService
         "Cash",
         "Cash in Hand",
         "Bank Transfer",
+        "Cheque",
+        "Online Transfer",
         "ZEROPIXEL - Bank Islami",
         "Naveed Ahmad - HBL"
     };

@@ -6,6 +6,7 @@ import { finalize } from 'rxjs';
 import { SupplierPayment } from '../../models/supplier-payment.model';
 import { SupplierPaymentService } from '../../services/supplier-payment.service';
 import { decodeRouteId } from '../../../../core/utils/id-hash.util';
+import { CompanyBrandingProfile, CompanyBrandingService } from '../../../../core/services/company-branding.service';
 
 @Component({
   selector: 'app-supplier-payment-view',
@@ -24,15 +25,25 @@ export class SupplierPaymentViewComponent implements OnInit {
   showReverseModal = false;
   reversalReason = '';
   reversalError: string | null = null;
+  branding: CompanyBrandingProfile | null = null;
 
   constructor(
     private route: ActivatedRoute,
     private router: Router,
     private paymentService: SupplierPaymentService,
+    private brandingService: CompanyBrandingService,
     private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
+    this.brandingService.loadMyBranding().subscribe({
+      next: (b) => {
+        this.branding = b;
+        this.cdr.markForCheck();
+        this.cdr.detectChanges();
+      },
+      error: () => {}
+    });
     const idParam = this.route.snapshot.paramMap.get('id');
     const id = decodeRouteId(idParam);
 

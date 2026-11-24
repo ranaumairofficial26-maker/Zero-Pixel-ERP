@@ -5,6 +5,8 @@ import { Subscription } from 'rxjs';
 import { InvoiceService } from '../../services/invoice.service';
 import { Invoice } from '../../models/invoice.model';
 import { InvoiceShareModalComponent } from '../../components/invoice-share-modal/invoice-share-modal.component';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { CompanyBrandingProfile, CompanyBrandingService } from '../../../../core/services/company-branding.service';
 
 @Component({
   selector: 'app-invoice-view',
@@ -15,9 +17,39 @@ import { InvoiceShareModalComponent } from '../../components/invoice-share-modal
 })
 export class InvoiceViewComponent implements OnInit, OnDestroy {
   private invoiceService = inject(InvoiceService);
+  private authService = inject(AuthService);
+  private brandingService = inject(CompanyBrandingService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
+
+  branding: CompanyBrandingProfile | null = null;
+
+  get isAdminUser(): boolean {
+    if (this.invoice && this.invoice.createdByUserId != null) {
+      return this.invoice.createdByUserId === 1;
+    }
+    return this.authService.isAdmin();
+  }
+
+  get useCustomBranding(): boolean {
+    return !!(this.branding && this.branding.hasSavedProfile && this.branding.applyToInvoices);
+  }
+
+  get brandingContactLine(): string {
+    if (!this.branding) return '';
+    return [this.branding.companyPhone, this.branding.companyEmail, this.branding.companyWebsite]
+      .filter(v => !!v && v.trim().length > 0)
+      .join('  |  ');
+  }
+
+  get brandingRegLine(): string {
+    if (!this.branding) return '';
+    const parts: string[] = [];
+    if (this.branding.ntnNumber?.trim()) parts.push(`NTN: ${this.branding.ntnNumber.trim()}`);
+    if (this.branding.strnNumber?.trim()) parts.push(`STRN: ${this.branding.strnNumber.trim()}`);
+    return parts.join('  |  ');
+  }
 
   invoice: Invoice | null = null;
   loading: boolean = true;
@@ -44,6 +76,15 @@ export class InvoiceViewComponent implements OnInit, OnDestroy {
   private timeoutId?: any;
 
   ngOnInit(): void {
+    this.brandingService.loadMyBranding().subscribe({
+      next: b => {
+        this.branding = b;
+        this.cdr.markForCheck();
+        this.cdr.detectChanges();
+      },
+      error: () => {}
+    });
+
     this.routeSub = this.route.paramMap.subscribe(params => {
       const idOrNumber = params.get('id') || params.get('idOrNumber');
       if (!idOrNumber) {
@@ -90,6 +131,17 @@ export class InvoiceViewComponent implements OnInit, OnDestroy {
         this.errorMessage = null;
         this.cdr.markForCheck();
         this.cdr.detectChanges();
+
+        if (inv.createdByUserId && inv.createdByUserId > 0) {
+          this.brandingService.getBrandingByUser(inv.createdByUserId).subscribe({
+            next: (b) => {
+              this.branding = b;
+              this.cdr.markForCheck();
+              this.cdr.detectChanges();
+            },
+            error: () => {}
+          });
+        }
 
         // Auto-trigger print if requested via query param
         if (this.route.snapshot.queryParamMap.get('print') === 'true') {

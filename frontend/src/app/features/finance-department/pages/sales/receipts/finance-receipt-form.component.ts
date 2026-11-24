@@ -7,6 +7,7 @@ import { FinanceReceiptsService } from './finance-receipts.service';
 import { FinanceCustomersService } from '../customers/finance-customers.service';
 import { FinanceCustomerListItem } from '../customers/finance-customer.model';
 import { CreateReceiptRequest, OutstandingInvoice } from './finance-receipt.model';
+import { AuthService } from '../../../../../core/auth/auth.service';
 
 interface AllocationRow extends OutstandingInvoice {
   selected: boolean;
@@ -23,7 +24,12 @@ interface AllocationRow extends OutstandingInvoice {
 export class FinanceReceiptFormComponent implements OnInit {
   private receiptsService = inject(FinanceReceiptsService);
   private financeCustomersService = inject(FinanceCustomersService);
+  private authService = inject(AuthService);
   private router = inject(Router);
+
+  get isAdminUser(): boolean {
+    return this.authService.isAdmin();
+  }
 
   customers = signal<FinanceCustomerListItem[]>([]);
   customersLoading = signal<boolean>(true);

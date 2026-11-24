@@ -6,6 +6,7 @@ import { InvoiceService } from '../../services/invoice.service';
 import { CustomerService } from '../../../customers/services/customer.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { CompanyBrandingService } from '../../../../core/services/company-branding.service';
 
 export interface ShareableInvoice {
   id: number;
@@ -93,6 +94,9 @@ export interface ShareableInvoice {
               class="form-input"
               placeholder="e.g. 03001234567 or +92 300 1234567"
             />
+            <span class="field-hint" *ngIf="senderPhone">
+              Your Company WhatsApp / Phone: <strong>{{ senderPhone }}</strong> (Settings &rarr; Company Branding)
+            </span>
             <span class="field-hint">Invoice PDF will be prepared and WhatsApp will open for this contact.</span>
           </div>
 
@@ -106,7 +110,9 @@ export interface ShareableInvoice {
                 class="form-input"
                 placeholder="client@company.com"
               />
-              <span class="field-hint">From: <strong>{{ senderEmail }}</strong> (Settings se change kar sakte hain)</span>
+              <span class="field-hint" *ngIf="senderEmail">
+                From / Reply-To: <strong>{{ senderEmail }}</strong> (Settings &rarr; Company Branding)
+              </span>
             </div>
 
             <div class="form-group">
@@ -412,10 +418,23 @@ export class InvoiceShareModalComponent implements OnChanges {
   private customerService = inject(CustomerService);
   private toastService = inject(ToastService);
   private authService = inject(AuthService);
+  private brandingService = inject(CompanyBrandingService);
   private cdr = inject(ChangeDetectorRef);
 
+  get senderCompanyName(): string {
+    return this.brandingService.branding()?.companyName?.trim() || '';
+  }
+
   get senderEmail(): string {
-    return this.authService.currentUser()?.email || 'naveed@zeropixel.pk';
+    return (
+      this.brandingService.branding()?.companyEmail?.trim() ||
+      this.authService.currentUser()?.email ||
+      ''
+    );
+  }
+
+  get senderPhone(): string {
+    return this.brandingService.branding()?.companyPhone?.trim() || '';
   }
 
   @Input() invoice: ShareableInvoice | null = null;
@@ -431,7 +450,16 @@ export class InvoiceShareModalComponent implements OnChanges {
     if (changes['invoice'] && this.invoice) {
       this.phone = this.invoice.contactNumber || '';
       this.email = this.invoice.email || '';
-      this.subject = `Invoice ${this.invoice.invoiceNumber} - Zero Pixel`;
+      this.updateDefaultSubject();
+
+      this.brandingService.loadMyBranding().subscribe({
+        next: () => {
+          this.updateDefaultSubject();
+          this.cdr.markForCheck();
+          this.cdr.detectChanges();
+        },
+        error: () => {}
+      });
 
       if (!this.email && this.invoice.customerId) {
         this.customerService.getCustomerById(this.invoice.customerId).subscribe({
@@ -445,6 +473,26 @@ export class InvoiceShareModalComponent implements OnChanges {
         });
       }
     }
+  }
+
+  private updateDefaultSubject(): void {
+    if (!this.invoice) return;
+    const company = this.senderCompanyName;
+    this.subject = company
+      ? `Invoice ${this.invoice.invoiceNumber} - ${company}`
+      : `Invoice ${this.invoice.invoiceNumber}`;
+  }
+
+  private buildShareMessage(): string {
+    if (!this.invoice) return '';
+    const company = this.senderCompanyName;
+    const fromPart = company ? ` from ${company}` : '';
+    const contactLines: string[] = [];
+    if (company) contactLines.push(company);
+    if (this.senderPhone) contactLines.push(`Phone/WhatsApp: ${this.senderPhone}`);
+    if (this.senderEmail) contactLines.push(`Email: ${this.senderEmail}`);
+    const footer = contactLines.length > 0 ? `\n\nRegards,\n${contactLines.join('\n')}` : '';
+    return `Hello ${this.invoice.customerName || 'Customer'},\nPlease find attached Invoice ${this.invoice.invoiceNumber}${fromPart}.${footer}`;
   }
 
   private formatWhatsAppDigits(raw: string): string {
@@ -500,13 +548,15 @@ export class InvoiceShareModalComponent implements OnChanges {
 
       if (channel === 'whatsapp') {
         const digits = this.formatWhatsAppDigits(this.phone);
-        const waUrl = digits ? `https://wa.me/${digits}` : `https://wa.me/`;
+        const text = encodeURIComponent(this.buildShareMessage());
+        const waUrl = digits ? `https://wa.me/${digits}?text=${text}` : `https://wa.me/?text=${text}`;
         window.open(waUrl, '_blank', 'noopener,noreferrer');
         this.toastService.info(`${fileName} downloaded — attach it in WhatsApp.`, 'PDF Ready');
       } else {
         const to = encodeURIComponent((this.email || '').trim());
         const sub = encodeURIComponent(this.subject || `Invoice ${this.invoice.invoiceNumber}`);
-        window.location.href = `mailto:${to}?subject=${sub}`;
+        const body = encodeURIComponent(this.buildShareMessage());
+        window.location.href = `mailto:${to}?subject=${sub}&body=${body}`;
         this.toastService.info(`${fileName} downloaded — attach it in your email.`, 'PDF Ready');
       }
     } catch {

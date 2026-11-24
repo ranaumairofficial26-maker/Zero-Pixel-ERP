@@ -72,7 +72,9 @@ export class InvoiceService {
   }
 
   getInvoicePdfBlob(idOrNumber: string | number, download: boolean = true): Observable<Blob> {
-    const params = new HttpParams().set('download', download.toString());
+    const params = new HttpParams()
+      .set('download', download.toString())
+      .set('_t', Date.now().toString());
     return this.http.get(`${this.apiUrl}/${idOrNumber}/pdf`, {
       params,
       responseType: 'blob'

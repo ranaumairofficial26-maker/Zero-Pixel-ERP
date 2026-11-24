@@ -4,6 +4,17 @@ public class LoginRequest
 {
     public string Email { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
+    public string? TwoFactorCode { get; set; }
+}
+
+public class LoginAttemptResult
+{
+    public bool Success { get; set; }
+    public bool IsLockedOut { get; set; }
+    public int RetryAfterSeconds { get; set; }
+    public bool RequiresTwoFactor { get; set; }
+    public string? ErrorMessage { get; set; }
+    public AuthResponse? Response { get; set; }
 }
 
 public class AuthResponse

@@ -74,6 +74,17 @@ public class PrintingCalculatorRepository : Repository<PrintingCostEstimate>, IP
 
     public async Task<PaperSize> AddPaperSizeAsync(PaperSize paperSize)
     {
+        var norm = (paperSize.SizeName ?? string.Empty).Trim().ToLower();
+        var existing = await _context.PaperSizes.FirstOrDefaultAsync(p => p.SizeName.ToLower() == norm);
+        if (existing != null)
+        {
+            if (!existing.IsActive)
+            {
+                existing.IsActive = true;
+                await _context.SaveChangesAsync();
+            }
+            return existing;
+        }
         _context.PaperSizes.Add(paperSize);
         await _context.SaveChangesAsync();
         return paperSize;
@@ -109,6 +120,17 @@ public class PrintingCalculatorRepository : Repository<PrintingCostEstimate>, IP
 
     public async Task<PrintingMaterial> AddCustomMaterialAsync(PrintingMaterial material)
     {
+        var norm = (material.MaterialName ?? string.Empty).Trim().ToLower();
+        var existing = await _context.PrintingMaterials.FirstOrDefaultAsync(m => m.MaterialName.ToLower() == norm);
+        if (existing != null)
+        {
+            if (!existing.IsActive)
+            {
+                existing.IsActive = true;
+                await _context.SaveChangesAsync();
+            }
+            return existing;
+        }
         _context.PrintingMaterials.Add(material);
         await _context.SaveChangesAsync();
         return material;

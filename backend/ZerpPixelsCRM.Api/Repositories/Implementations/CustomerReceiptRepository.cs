@@ -271,10 +271,10 @@ public class CustomerReceiptRepository : ICustomerReceiptRepository
                 });
             }
 
-            // Concurrency-safe unique receipt number generation inside the transaction
-            var maxId = await _context.CustomerReceipts.MaxAsync(r => (long?)r.Id, ct) ?? 0L;
+            // Concurrency-safe unique receipt number generation across all workspaces inside the transaction
+            var maxId = await _context.CustomerReceipts.IgnoreQueryFilters().MaxAsync(r => (long?)r.Id, ct) ?? 0L;
             var receiptNumber = $"REC-{(maxId + 1):D6}";
-            while (await _context.CustomerReceipts.AnyAsync(r => r.ReceiptNumber == receiptNumber, ct))
+            while (await _context.CustomerReceipts.IgnoreQueryFilters().AnyAsync(r => r.ReceiptNumber == receiptNumber, ct))
             {
                 maxId++;
                 receiptNumber = $"REC-{(maxId + 1):D6}";

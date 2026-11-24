@@ -6,6 +6,7 @@ import {
   LedgerAccount,
   AccountCategory
 } from '../../../services/finance-accounting-store.service';
+import { CompanyBrandingService } from '../../../../../core/services/company-branding.service';
 
 interface ComputedAccountRow {
   id: number;
@@ -110,7 +111,7 @@ interface ComputedAccountRow {
 
       <!-- Print Header (Visible when printing) -->
       <div class="print-only-header">
-        <h2>ZERO PIXEL — {{ activeReportTitle() }}</h2>
+        <h2>{{ reportCompanyPrefix() }}{{ activeReportTitle() }}</h2>
         <p>Period: {{ periodLabel() }} &bull; Generated: {{ generatedAt | date:'dd MMM yyyy, h:mm a' }}</p>
       </div>
 
@@ -737,6 +738,7 @@ interface ComputedAccountRow {
 })
 export class FinanceReportsComponent implements OnInit {
   store = inject(FinanceAccountingStoreService);
+  private brandingService = inject(CompanyBrandingService);
 
   activeTab = signal<'trial' | 'pnl' | 'balance'>('trial');
   fromDate = signal<string>('');
@@ -744,7 +746,14 @@ export class FinanceReportsComponent implements OnInit {
   showZeroAccounts = signal<boolean>(false);
   generatedAt = new Date();
 
+  reportCompanyPrefix = computed(() => {
+    const b = this.brandingService.branding();
+    const name = b?.showCompanyName && b?.companyName ? b.companyName.trim() : '';
+    return name ? `${name} — ` : '';
+  });
+
   ngOnInit(): void {
+    this.brandingService.loadMyBranding().subscribe({ error: () => {} });
     this.store.syncFromBackend();
   }
 
@@ -960,7 +969,10 @@ export class FinanceReportsComponent implements OnInit {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `ZeroPixel_${tab}_${new Date().toISOString().substring(0, 10)}.csv`;
+    const b = this.brandingService.branding();
+    const rawCompany = (b?.companyName || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    const prefix = rawCompany || 'FinancialReport';
+    a.download = `${prefix}_${tab}_${new Date().toISOString().substring(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

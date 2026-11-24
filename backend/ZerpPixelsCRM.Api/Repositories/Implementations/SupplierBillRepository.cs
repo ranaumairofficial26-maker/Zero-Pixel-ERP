@@ -88,6 +88,7 @@ public class SupplierBillRepository : ISupplierBillRepository
         var prefix = $"BILL-{currentYearMonth}-";
 
         var existingNumbers = await _context.SupplierBills
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(b => b.InternalBillNumber.StartsWith(prefix))
             .Select(b => b.InternalBillNumber)
@@ -103,12 +104,19 @@ public class SupplierBillRepository : ISupplierBillRepository
             }
         }
 
-        return $"{prefix}{(maxSeq + 1):D4}";
+        var nextSeq = maxSeq + 1;
+        var candidate = $"{prefix}{nextSeq:D4}";
+        while (await _context.SupplierBills.IgnoreQueryFilters().AnyAsync(b => b.InternalBillNumber == candidate))
+        {
+            nextSeq++;
+            candidate = $"{prefix}{nextSeq:D4}";
+        }
+        return candidate;
     }
 
     public async Task<bool> InternalBillNumberExistsAsync(string internalBillNumber, long? excludeId = null)
     {
-        var query = _context.SupplierBills.AsQueryable();
+        var query = _context.SupplierBills.IgnoreQueryFilters().AsQueryable();
         if (excludeId.HasValue)
         {
             query = query.Where(b => b.Id != excludeId.Value);

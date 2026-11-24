@@ -28,3 +28,13 @@ Thumbs.db
 
 # .NET publish output
 publish/
+
+# Secrets, Environment & Local Backups
+.env
+.env.*
+appsettings.Production.json
+appsettings.Local.json
+*.pem
+*.key
+backups/
+*.bak

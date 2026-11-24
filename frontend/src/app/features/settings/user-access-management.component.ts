@@ -163,13 +163,13 @@ interface EditableUserRow extends ManagedUser {
                     <strong class="cred-val">{{ u.email }}</strong>
                   </div>
                   <div class="cred-item">
-                    <span class="cred-lbl">Assigned Password</span>
+                    <span class="cred-lbl">Password Security</span>
                     <div class="cred-pwd-row">
                       <strong class="cred-val mono">
                         @if (u.assignedPassword) {
-                          {{ u.showAssignedPassword ? u.assignedPassword : '••••••••' }}
+                          {{ u.showAssignedPassword ? u.assignedPassword : '•••••••• (One-Time Reset)' }}
                         } @else {
-                          <span class="muted">Not saved (click Reset Password to set)</span>
+                          <span class="muted">•••••••• (BCrypt Hashed · Use Reset Password)</span>
                         }
                       </strong>
                       @if (u.assignedPassword) {
@@ -177,7 +177,7 @@ interface EditableUserRow extends ManagedUser {
                           type="button"
                           class="mini-pill"
                           (click)="u.showAssignedPassword = !u.showAssignedPassword">
-                          {{ u.showAssignedPassword ? '🙈 Hide' : '👁 Show' }}
+                          {{ u.showAssignedPassword ? '🙈 Hide' : '👁 Show Once' }}
                         </button>
                       }
                     </div>
@@ -221,7 +221,7 @@ interface EditableUserRow extends ManagedUser {
                       type="text"
                       class="uam-input"
                       [(ngModel)]="u.resetPasswordValue"
-                      placeholder="Enter new password (min 6 chars)"
+                      placeholder="Enter strong password (8+ chars, Upper+Lower+Digit+Symbol)"
                     />
                     <button type="button" class="btn-primary sm" (click)="saveUserChanges(u)" [disabled]="u.saving">
                       Update Password
@@ -820,8 +820,8 @@ export class UserAccessManagementComponent implements OnInit {
       this.createError.set('Please enter a valid Login Email.');
       return;
     }
-    if (!password || password.length < 6) {
-      this.createError.set('Password must be at least 6 characters long.');
+    if (!password || password.length < 8) {
+      this.createError.set('Password must be at least 8 characters long (include uppercase, lowercase, number, and symbol).');
       return;
     }
     if (allowedModules.length === 0) {
@@ -884,11 +884,12 @@ export class UserAccessManagementComponent implements OnInit {
       this.toast.error('Please keep at least one module checked.');
       return;
     }
-    if (u.resetPasswordValue && u.resetPasswordValue.length < 6) {
-      this.toast.error('New password must be at least 6 characters.');
+    if (u.resetPasswordValue && u.resetPasswordValue.length < 8) {
+      this.toast.error('New password must be at least 8 characters (uppercase, lowercase, number, and symbol).');
       return;
     }
 
+    const oneTimeResetPwd = u.resetPasswordValue ? u.resetPasswordValue : null;
     u.saving = true;
     this.authService
       .updateManagedUser(u.id, {
@@ -904,7 +905,7 @@ export class UserAccessManagementComponent implements OnInit {
           u.draftModules = new Set<string>(updated.allowedModules);
           u.recordScope = updated.recordScope || 'Own';
           u.draftScope = updated.recordScope || 'Own';
-          u.assignedPassword = updated.assignedPassword;
+          u.assignedPassword = oneTimeResetPwd; // In-memory one-time display only; never stored/returned by backend
           u.isActive = updated.isActive;
           u.draftActive = updated.isActive;
           u.dirty = false;
