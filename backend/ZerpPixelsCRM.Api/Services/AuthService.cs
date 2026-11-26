@@ -651,7 +651,7 @@ public class AuthService : IAuthService
             Role = role,
             IsActive = request.IsActive,
             AllowedModules = isAdminRole ? null : JsonSerializer.Serialize(cleanModules),
-            RecordScope = isAdminRole ? "All" : CurrentUserContext.NormalizeScope(request.RecordScope),
+            RecordScope = isAdminRole ? "All" : "Own",
             AdminVisiblePassword = null, // Never store reversible passwords
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
@@ -739,10 +739,7 @@ public class AuthService : IAuthService
                     return (false, "Please keep at least one module enabled for this user.", StatusCodes.Status400BadRequest, null);
                 user.AllowedModules = JsonSerializer.Serialize(cleanModules);
             }
-            if (!string.IsNullOrWhiteSpace(request.RecordScope))
-            {
-                user.RecordScope = CurrentUserContext.NormalizeScope(request.RecordScope);
-            }
+            user.RecordScope = "Own";
         }
 
         bool passwordReset = false;

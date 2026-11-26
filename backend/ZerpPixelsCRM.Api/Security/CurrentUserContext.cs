@@ -81,7 +81,7 @@ public class CurrentUserContext : ICurrentUserContext
         var isAdmin = string.Equals(user.Role, "Admin", StringComparison.OrdinalIgnoreCase);
         RecordScope = isAdmin
             ? "All"
-            : NormalizeScope(user.RecordScope);
+            : "Own";
 
         _allowedModules.Clear();
         if (!isAdmin && !string.IsNullOrWhiteSpace(user.AllowedModules))

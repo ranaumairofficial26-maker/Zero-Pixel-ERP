@@ -64,20 +64,12 @@ interface EditableUserRow extends ManagedUser {
               <input type="email" class="uam-input" [(ngModel)]="newUser.email" placeholder="e.g. accounts@zeropixel.pk" />
             </div>
             <div class="field">
-              <label>Password (min 6 chars) *</label>
+              <label>Password (min 8 chars) *</label>
               <input type="text" class="uam-input" [(ngModel)]="newUser.password" placeholder="e.g. Finance@123" />
             </div>
             <div class="field">
               <label>Department / Role Label *</label>
               <input type="text" class="uam-input" [(ngModel)]="newUser.role" placeholder="Accounts & Finance / Printing" />
-            </div>
-            <div class="field">
-              <label>Data Visibility Scope</label>
-              <select class="uam-input" [(ngModel)]="newUser.recordScope">
-                <option value="Own">Own Records Only (Strict Isolation)</option>
-                <option value="Assigned">Own + Assigned Records</option>
-                <option value="All">All Company Records (Unrestricted)</option>
-              </select>
             </div>
           </div>
 
@@ -185,17 +177,6 @@ interface EditableUserRow extends ManagedUser {
                   <div class="cred-item">
                     <span class="cred-lbl">Created / Modules</span>
                     <strong class="cred-val">{{ u.createdAt | date:'dd MMM yyyy' }} · {{ u.draftModules.size }} Module(s)</strong>
-                  </div>
-                  <div class="cred-item">
-                    <span class="cred-lbl">Data Visibility Scope</span>
-                    <select
-                      class="uam-input scope-select"
-                      [ngModel]="u.draftScope"
-                      (ngModelChange)="onRowScopeChange(u, $event)">
-                      <option value="Own">Own Records Only</option>
-                      <option value="Assigned">Own + Assigned</option>
-                      <option value="All">All Records</option>
-                    </select>
                   </div>
                   <button type="button" class="btn-copy-creds" (click)="copyUserCredentials(u)">
                     📋 Copy Login Details
@@ -873,11 +854,6 @@ export class UserAccessManagementComponent implements OnInit {
     u.dirty = true;
   }
 
-  onRowScopeChange(u: EditableUserRow, scope: string): void {
-    u.draftScope = scope || 'Own';
-    u.dirty = true;
-  }
-
   saveUserChanges(u: EditableUserRow): void {
     const allowedModules = Array.from(u.draftModules);
     if (allowedModules.length === 0) {
@@ -895,7 +871,7 @@ export class UserAccessManagementComponent implements OnInit {
       .updateManagedUser(u.id, {
         isActive: u.draftActive,
         allowedModules,
-        recordScope: u.draftScope || 'Own',
+        recordScope: 'Own',
         newPassword: u.resetPasswordValue ? u.resetPasswordValue : undefined
       })
       .pipe(finalize(() => (u.saving = false)))
