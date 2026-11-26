@@ -67,7 +67,6 @@ import {
                 </div>
                 <div class="p-badges">
                   <span class="p-role">{{ u.role }}</span>
-                  <span class="p-scope">{{ u.recordScope }}</span>
                 </div>
               </div>
 

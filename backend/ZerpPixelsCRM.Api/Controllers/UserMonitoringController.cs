@@ -589,7 +589,7 @@ public class UserMonitoringController : ControllerBase
                 Email = u.Email,
                 Role = u.Role,
                 IsActive = u.IsActive,
-                RecordScope = isAdmin ? "All (Admin Workspace)" : u.RecordScope,
+
                 CustomersCreated = clients.Count(x => Owns(x.CreatedByUserId)),
                 QuotationsCreated = quotes.Count(x => Owns(x.CreatedByUserId)),
                 InvoicesCreated = userInvoices.Count,
@@ -644,7 +644,7 @@ public class UserPerformanceDto
     public string Email { get; set; } = string.Empty;
     public string Role { get; set; } = string.Empty;
     public bool IsActive { get; set; }
-    public string RecordScope { get; set; } = "Own";
+
     public int CustomersCreated { get; set; }
     public int QuotationsCreated { get; set; }
     public int InvoicesCreated { get; set; }

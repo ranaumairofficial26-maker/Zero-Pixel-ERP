@@ -48,7 +48,7 @@ export interface UserPerformanceItem {
   email: string;
   role: string;
   isActive: boolean;
-  recordScope: string;
+
   customersCreated: number;
   quotationsCreated: number;
   invoicesCreated: number;
