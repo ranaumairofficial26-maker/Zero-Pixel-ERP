@@ -6,6 +6,7 @@ import { finalize, Subscription } from 'rxjs';
 import { ProductionService } from '../../services/production.service';
 import { ProductionJob } from '../../models/production.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PrintingInvoiceHandoffService } from '../../services/printing-invoice-handoff.service';
 
 @Component({
   selector: 'app-in-house-production',
@@ -189,6 +190,11 @@ import { ToastService } from '../../../../core/services/toast.service';
                   </td>
                   <td class="text-right">
                     <div class="action-buttons-group">
+                      @if (job.status === 'Completed') {
+                        <button type="button" class="btn-action complete" [disabled]="sentJobIds.has(job.jobId) || !assignedInvoiceUser" (click)="sendToInvoice(job)">
+                          {{ sentJobIds.has(job.jobId) ? 'Sent to Invoice' : 'Send to Invoice' }}
+                        </button>
+                      }
                       @if (job.status !== 'In Progress' && job.status !== 'Completed') {
                         <button type="button" class="btn-action accept" (click)="acceptJob(job)" title="Accept Job">
                           Accept
@@ -799,11 +805,26 @@ import { ToastService } from '../../../../core/services/toast.service';
 })
 export class InHouseProductionComponent implements OnInit, OnDestroy {
   private productionService = inject(ProductionService);
+  private handoffs = inject(PrintingInvoiceHandoffService);
   private toastService = inject(ToastService);
   private cdr = inject(ChangeDetectorRef);
 
   // Reactive state signals
   jobs = signal<ProductionJob[]>([]);
+  assignedInvoiceUser = '';
+  sentJobIds = new Set<number>();
+
+  sendToInvoice(job: ProductionJob): void {
+    if (!confirm(`Send ${job.jobNumber} to ${this.assignedInvoiceUser} for invoicing?`)) return;
+    this.handoffs.sendJob(job.jobId).subscribe({
+      next: () => {
+        this.sentJobIds.add(job.jobId);
+        this.toastService.success('Job sent to Invoice.');
+        this.cdr.markForCheck();
+      },
+      error: err => this.toastService.error(err?.error?.message || 'Could not send job.')
+    });
+  }
   filteredJobs = signal<ProductionJob[]>([]);
   isLoading = signal<boolean>(false);
   errorMessage = signal<string | null>(null);
@@ -834,6 +855,14 @@ export class InHouseProductionComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.loadJobs();
+    this.handoffs.getMyLink().subscribe(link => {
+      this.assignedInvoiceUser = link?.invoiceUserName || '';
+      this.cdr.markForCheck();
+    });
+    this.handoffs.getSent().subscribe(rows => {
+      this.sentJobIds = new Set(rows.map(row => row.jobId));
+      this.cdr.markForCheck();
+    });
   }
 
   ngOnDestroy() {

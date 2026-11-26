@@ -4,6 +4,7 @@ using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Entities;
 using ZerpPixelsCRM.Api.Interfaces;
 using ZerpPixelsCRM.Api.Repositories.Interfaces;
+using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Services;
 
@@ -15,6 +16,7 @@ public class InvoiceService : IInvoiceService
     private readonly ILogger<InvoiceService> _logger;
     private readonly IAccountingPostingService? _accountingService;
     private readonly AppDbContext? _dbContext;
+    private readonly ICurrentUserContext? _currentUser;
 
     public InvoiceService(
         IInvoiceRepository invoiceRepository,
@@ -22,7 +24,8 @@ public class InvoiceService : IInvoiceService
         InvoicePdfService invoicePdfService,
         ILogger<InvoiceService> logger,
         IAccountingPostingService? accountingService = null,
-        AppDbContext? dbContext = null)
+        AppDbContext? dbContext = null,
+        ICurrentUserContext? currentUser = null)
     {
         _invoiceRepository = invoiceRepository;
         _clientRepository = clientRepository;
@@ -30,6 +33,7 @@ public class InvoiceService : IInvoiceService
         _logger = logger;
         _accountingService = accountingService;
         _dbContext = dbContext;
+        _currentUser = currentUser;
     }
 
     public async Task<PaginatedInvoicesResponse> GetInvoicesAsync(string? search = null, string? period = null, DateTime? fromDate = null, DateTime? toDate = null, int page = 1, int pageSize = 10)
@@ -108,6 +112,27 @@ public class InvoiceService : IInvoiceService
 
     public async Task<InvoiceDto> CreateInvoiceAsync(CreateInvoiceDto dto)
     {
+        if (dto.PrintingHandoffId.HasValue)
+        {
+            if (_dbContext == null || _currentUser == null)
+                throw new ArgumentException("Printing handoff is unavailable.");
+            await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+            var handoff = await _dbContext.PrintingInvoiceHandoffs
+                .FromSqlInterpolated($@"SELECT * FROM printing_invoice_handoffs WHERE id = {dto.PrintingHandoffId.Value} FOR UPDATE")
+                .SingleOrDefaultAsync();
+            if (handoff == null || (handoff.InvoiceUserId != _currentUser.UserId && !_currentUser.IsSuperAdmin))
+                throw new ArgumentException("Printing handoff is unavailable for this user.");
+            if (handoff.InvoiceId != null)
+                throw new ArgumentException("This printing job already has an invoice.");
+            if (handoff.CustomerId != dto.CustomerId)
+                throw new ArgumentException("Invoice customer must match the printing job.");
+            dto.PrintingHandoffId = null;
+            var result = await CreateInvoiceAsync(dto);
+            handoff.InvoiceId = result.Id;
+            await _dbContext.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return result;
+        }
         // 1. Fetch Customer from Customer Master
         var client = await _clientRepository.GetByIdAsync(dto.CustomerId);
         if (client == null)

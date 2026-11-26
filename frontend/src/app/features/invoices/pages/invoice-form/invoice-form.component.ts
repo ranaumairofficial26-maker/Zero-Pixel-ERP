@@ -10,6 +10,7 @@ import { InvoiceShareModalComponent } from '../../components/invoice-share-modal
 import { FormDraftService } from '../../../../core/services/form-draft.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PrintingInvoiceHandoffService } from '../../../production/services/printing-invoice-handoff.service';
 
 @Component({
   selector: 'app-invoice-form',
@@ -21,6 +22,8 @@ import { ToastService } from '../../../../core/services/toast.service';
 export class InvoiceFormComponent implements OnInit {
   private fb = inject(FormBuilder);
   private invoiceService = inject(InvoiceService);
+  private handoffs = inject(PrintingInvoiceHandoffService);
+  private printingHandoffId: number | null = null;
   private customerService = inject(CustomerService);
   private draftService = inject(FormDraftService);
   private authService = inject(AuthService);
@@ -206,6 +209,26 @@ export class InvoiceFormComponent implements OnInit {
       // Start with a fresh, clean initial row
       if (this.items.length === 0) {
         this.addItem();
+      }
+
+      const handoffId = Number(this.route.snapshot.queryParamMap.get('handoffId'));
+      if (handoffId > 0) {
+        this.handoffs.getInboxItem(handoffId).subscribe({
+          next: handoff => {
+            if (handoff.invoiceId) {
+              this.errorMessage = 'This printing job already has an invoice.';
+              return;
+            }
+            this.printingHandoffId = handoff.id;
+            this.invoiceForm.patchValue({ customerId: handoff.customerId });
+            this.items.clear();
+            for (const item of handoff.items) {
+              this.items.push(this.createItemRow(handoff.jobNumber, item.description || item.productName, item.quantity, item.unitPrice));
+            }
+            this.cdr.detectChanges();
+          },
+          error: () => this.errorMessage = 'Unable to load the printing job for invoicing.'
+        });
       }
 
       this.loadNextInvoiceNumber();
@@ -618,6 +641,7 @@ export class InvoiceFormComponent implements OnInit {
     const formVal = this.invoiceForm.getRawValue();
 
     const payload = {
+      printingHandoffId: this.printingHandoffId,
       customerId: Number(formVal.customerId),
       invoiceDate: formVal.invoiceDate ? new Date(formVal.invoiceDate).toISOString() : new Date().toISOString(),
       ntnNumber: formVal.ntnNumber ? formVal.ntnNumber.trim() : null,

@@ -68,6 +68,8 @@ public class AppDbContext : DbContext
     public DbSet<PrintingOrder> PrintingOrders => Set<PrintingOrder>();
     public DbSet<PrintingOrderItem> PrintingOrderItems => Set<PrintingOrderItem>();
     public DbSet<ProductionJob> ProductionJobs => Set<ProductionJob>();
+    public DbSet<PrintingInvoiceLink> PrintingInvoiceLinks => Set<PrintingInvoiceLink>();
+    public DbSet<PrintingInvoiceHandoff> PrintingInvoiceHandoffs => Set<PrintingInvoiceHandoff>();
     public DbSet<ProductionJobItem> ProductionJobItems => Set<ProductionJobItem>();
     public DbSet<ProductionJobSheet> ProductionJobSheets => Set<ProductionJobSheet>();
     public DbSet<ProductionProcessRate> ProductionProcessRates => Set<ProductionProcessRate>();

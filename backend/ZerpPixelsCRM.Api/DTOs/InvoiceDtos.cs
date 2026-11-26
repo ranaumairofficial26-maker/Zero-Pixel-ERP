@@ -20,6 +20,7 @@ public class CreateInvoiceItemDto
 
 public class CreateInvoiceDto
 {
+    public long? PrintingHandoffId { get; set; }
     [Required]
     public long CustomerId { get; set; }
 

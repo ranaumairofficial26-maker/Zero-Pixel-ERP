@@ -216,9 +216,9 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 </div>
               </div>
 
-              <!-- Quantity -->
+              <!-- Job Quantity -->
               <div class="form-field">
-                <label for="quantity" class="field-label required">Quantity</label>
+                <label for="quantity" class="field-label required">Job Quantity</label>
                 <input 
                   type="number" 
                   id="quantity" 
@@ -233,9 +233,9 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 </div>
               </div>
 
-              <!-- Paper / Card Size (Dropdown + Custom) -->
+              <!-- Job Size (Dropdown + Custom) -->
               <div class="form-field">
-                <label for="paperSizeSelect" class="field-label">Paper / Card Size</label>
+                <label for="paperSizeSelect" class="field-label">Job Size</label>
                 <select
                   id="paperSizeSelect"
                   class="form-select"
@@ -1087,7 +1087,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
               <span class="cell-val">{{ formVal.customerName || '-' }}</span>
             </div>
             <div class="summary-cell">
-              <span class="cell-label">TOTAL QUANTITY</span>
+              <span class="cell-label">JOB QUANTITY</span>
               <span class="cell-val highlight-qty">{{ formVal.quantity ? (formVal.quantity | number) : '-' }} <small>pcs</small></span>
             </div>
           </section>
@@ -1110,11 +1110,11 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   <td class="val">{{ formVal.jobName || '-' }}</td>
                 </tr>
                 <tr>
-                  <td class="lbl">Required Quantity:</td>
+                  <td class="lbl">Job Quantity:</td>
                   <td class="val bold-val highlight-cyan">{{ formVal.quantity ? (formVal.quantity | number) : '-' }} pcs</td>
                 </tr>
                 <tr>
-                  <td class="lbl">Paper / Card Size:</td>
+                  <td class="lbl">Job Size:</td>
                   <td class="val">{{ formVal.paperSize || '-' }}</td>
                 </tr>
                 <tr>

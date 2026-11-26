@@ -9,6 +9,7 @@ import { CustomerService } from '../../../customers/services/customer.service';
 import { Customer } from '../../../customers/models/customer.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { InvoiceShareModalComponent, ShareableInvoice } from '../../components/invoice-share-modal/invoice-share-modal.component';
+import { PrintingInvoiceHandoff, PrintingInvoiceHandoffService } from '../../../production/services/printing-invoice-handoff.service';
 
 @Component({
   selector: 'app-invoice-list',
@@ -19,6 +20,8 @@ import { InvoiceShareModalComponent, ShareableInvoice } from '../../components/i
 })
 export class InvoiceListComponent implements OnInit {
   private invoiceService = inject(InvoiceService);
+  private handoffs = inject(PrintingInvoiceHandoffService);
+  printingInbox: PrintingInvoiceHandoff[] = [];
   private customerService = inject(CustomerService);
   private toastService = inject(ToastService);
   private cdr = inject(ChangeDetectorRef);
@@ -58,6 +61,12 @@ export class InvoiceListComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadInvoices();
+    this.handoffs.getInbox().subscribe({
+      next: rows => {
+        this.printingInbox = rows;
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   get hasCustomDateRange(): boolean {

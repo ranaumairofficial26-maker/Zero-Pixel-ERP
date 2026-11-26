@@ -2,6 +2,8 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import {
@@ -44,6 +46,35 @@ interface EditableUserRow extends ManagedUser {
             + Printing User
           </button>
         </div>
+      </div>
+      <div class="uam-create-card">
+        <h3>Printing to Invoice Assignment</h3>
+        <p>Choose which Invoice user receives work from each Printing user.</p>
+        <div class="create-actions">
+          <select class="uam-input" [(ngModel)]="selectedPrintingUserId">
+            <option [ngValue]="0">Select Printing user</option>
+            @for (u of users(); track u.id) {
+              @if (u.isActive && u.allowedModules.includes('production')) {
+                <option [ngValue]="u.id">{{ u.fullName }}</option>
+              }
+            }
+          </select>
+          <select class="uam-input" [(ngModel)]="selectedInvoiceUserId">
+            <option [ngValue]="0">Select Invoice user</option>
+            @for (u of users(); track u.id) {
+              @if (u.isActive && u.allowedModules.includes('invoices')) {
+                <option [ngValue]="u.id">{{ u.fullName }}</option>
+              }
+            }
+          </select>
+          <button type="button" class="btn-primary" (click)="savePrintingInvoiceLink()">Connect</button>
+        </div>
+        @for (link of printingInvoiceLinks; track link.printingUserId) {
+          <div class="cred-strip">
+            <strong>{{ link.printingUserName }} → {{ link.invoiceUserName }}</strong>
+            <button type="button" class="link-btn danger" (click)="removePrintingInvoiceLink(link.printingUserId)">Remove</button>
+          </div>
+        }
       </div>
 
       <!-- CREATE NEW USER FORM -->
@@ -155,13 +186,13 @@ interface EditableUserRow extends ManagedUser {
                     <strong class="cred-val">{{ u.email }}</strong>
                   </div>
                   <div class="cred-item">
-                    <span class="cred-lbl">Password Security</span>
+                    <span class="cred-lbl">Password</span>
                     <div class="cred-pwd-row">
                       <strong class="cred-val mono">
                         @if (u.assignedPassword) {
                           {{ u.showAssignedPassword ? u.assignedPassword : '•••••••• (One-Time Reset)' }}
                         } @else {
-                          <span class="muted">•••••••• (BCrypt Hashed · Use Reset Password)</span>
+                          <span class="muted">Existing password cannot be recovered · Use Reset Password</span>
                         }
                       </strong>
                       @if (u.assignedPassword) {
@@ -169,7 +200,7 @@ interface EditableUserRow extends ManagedUser {
                           type="button"
                           class="mini-pill"
                           (click)="u.showAssignedPassword = !u.showAssignedPassword">
-                          {{ u.showAssignedPassword ? '🙈 Hide' : '👁 Show Once' }}
+                          {{ u.showAssignedPassword ? '🙈 Hide' : '👁 Show' }}
                         </button>
                       }
                     </div>
@@ -696,6 +727,15 @@ interface EditableUserRow extends ManagedUser {
 export class UserAccessManagementComponent implements OnInit {
   private authService = inject(AuthService);
   private toast = inject(ToastService);
+  private http = inject(HttpClient);
+  private get handoffUrl(): string {
+    const local = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    return `${local ? 'http://localhost:5282/api' : environment.apiUrl}/printing-invoice-handoffs`;
+  }
+  printingInvoiceLinks: Array<{ printingUserId: number; printingUserName: string; invoiceUserId: number; invoiceUserName: string }> = [];
+  selectedPrintingUserId = 0;
+  selectedInvoiceUserId = 0;
+  private readonly visiblePasswordsKey = 'zeropixel_admin_visible_user_passwords';
 
   allModules: ErpModuleDefinition[] = ERP_MODULES;
   users = signal<EditableUserRow[]>([]);
@@ -716,6 +756,38 @@ export class UserAccessManagementComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadUsers();
+    this.loadPrintingInvoiceLinks();
+  }
+
+  loadPrintingInvoiceLinks(): void {
+    this.http.get<typeof this.printingInvoiceLinks>(`${this.handoffUrl}/links`).subscribe({
+      next: links => this.printingInvoiceLinks = links,
+      error: () => this.toast.error('Unable to load Printing to Invoice assignments.')
+    });
+  }
+
+  savePrintingInvoiceLink(): void {
+    if (!this.selectedPrintingUserId || !this.selectedInvoiceUserId) {
+      this.toast.error('Select both users.');
+      return;
+    }
+    this.http.put(`${this.handoffUrl}/links`, {
+      printingUserId: this.selectedPrintingUserId,
+      invoiceUserId: this.selectedInvoiceUserId
+    }).subscribe({
+      next: () => {
+        this.toast.success('Printing to Invoice assignment saved.');
+        this.loadPrintingInvoiceLinks();
+      },
+      error: err => this.toast.error(err?.error?.message || 'Unable to save assignment.')
+    });
+  }
+
+  removePrintingInvoiceLink(printingUserId: number): void {
+    this.http.delete(`${this.handoffUrl}/links/${printingUserId}`).subscribe({
+      next: () => this.loadPrintingInvoiceLinks(),
+      error: () => this.toast.error('Unable to remove assignment.')
+    });
   }
 
   loadUsers(): void {
@@ -725,8 +797,10 @@ export class UserAccessManagementComponent implements OnInit {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (list) => {
+          const visiblePasswords = this.getVisiblePasswords();
           const rows: EditableUserRow[] = (list || []).map(u => ({
             ...u,
+            assignedPassword: visiblePasswords[String(u.id)] || null,
             draftModules: new Set<string>(u.allowedModules || []),
             draftActive: u.isActive,
             draftScope: u.recordScope || 'Own',
@@ -734,7 +808,7 @@ export class UserAccessManagementComponent implements OnInit {
             saving: false,
             showPasswordReset: false,
             resetPasswordValue: '',
-            showAssignedPassword: false
+            showAssignedPassword: !!visiblePasswords[String(u.id)]
           }));
           this.users.set(rows);
         },
@@ -824,9 +898,29 @@ export class UserAccessManagementComponent implements OnInit {
       .pipe(finalize(() => this.creating.set(false)))
       .subscribe({
         next: (created) => {
+          this.rememberVisiblePassword(created.id, password);
+          const createdRow: EditableUserRow = {
+            ...created,
+            assignedPassword: password,
+            draftModules: new Set<string>(created.allowedModules || allowedModules),
+            draftActive: created.isActive,
+            draftScope: created.recordScope || 'Own',
+            dirty: false,
+            saving: false,
+            showPasswordReset: false,
+            resetPasswordValue: '',
+            showAssignedPassword: true
+          };
+          this.users.update(users => [createdRow, ...users]);
           this.toast.success(`User "${created.fullName}" (${created.email}) created successfully.`);
           this.showCreateForm.set(false);
-          this.loadUsers();
+          this.newUser = {
+            fullName: '',
+            email: '',
+            password: '',
+            role: 'Accounts & Finance',
+            recordScope: 'Own'
+          };
         },
         error: (err) => {
           const msg = err?.error?.detail || err?.error?.message || 'Failed to create user.';
@@ -882,6 +976,10 @@ export class UserAccessManagementComponent implements OnInit {
           u.recordScope = updated.recordScope || 'Own';
           u.draftScope = updated.recordScope || 'Own';
           u.assignedPassword = oneTimeResetPwd; // In-memory one-time display only; never stored/returned by backend
+          u.showAssignedPassword = !!oneTimeResetPwd;
+          if (oneTimeResetPwd) {
+            this.rememberVisiblePassword(u.id, oneTimeResetPwd);
+          }
           u.isActive = updated.isActive;
           u.draftActive = updated.isActive;
           u.dirty = false;
@@ -906,6 +1004,7 @@ export class UserAccessManagementComponent implements OnInit {
       .pipe(finalize(() => (u.saving = false)))
       .subscribe({
         next: () => {
+          this.forgetVisiblePassword(u.id);
           this.users.set(this.users().filter(x => x.id !== u.id));
           this.toast.success(`User "${u.fullName}" deleted.`);
         },
@@ -939,6 +1038,30 @@ export class UserAccessManagementComponent implements OnInit {
         () => this.toast.error('Unable to copy to clipboard.')
       );
     }
+  }
+
+  private getVisiblePasswords(): Record<string, string> {
+    if (typeof sessionStorage === 'undefined') return {};
+    try {
+      const stored = sessionStorage.getItem(this.visiblePasswordsKey);
+      return stored ? JSON.parse(stored) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private rememberVisiblePassword(userId: number, password: string): void {
+    if (typeof sessionStorage === 'undefined' || !password) return;
+    const passwords = this.getVisiblePasswords();
+    passwords[String(userId)] = password;
+    sessionStorage.setItem(this.visiblePasswordsKey, JSON.stringify(passwords));
+  }
+
+  private forgetVisiblePassword(userId: number): void {
+    if (typeof sessionStorage === 'undefined') return;
+    const passwords = this.getVisiblePasswords();
+    delete passwords[String(userId)];
+    sessionStorage.setItem(this.visiblePasswordsKey, JSON.stringify(passwords));
   }
 
   isAdminRole(role: string): boolean {

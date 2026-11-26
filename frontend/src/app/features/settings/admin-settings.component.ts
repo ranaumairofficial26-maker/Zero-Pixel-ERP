@@ -13,12 +13,11 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { AdminProfileResponse } from '../../core/auth/auth.model';
 import { CompanyBrandingSettingsComponent } from './company-branding-settings.component';
-import { SecurityCenterSettingsComponent } from './security-center-settings.component';
 
 @Component({
   selector: 'app-admin-settings',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, CompanyBrandingSettingsComponent, SecurityCenterSettingsComponent],
+  imports: [CommonModule, ReactiveFormsModule, CompanyBrandingSettingsComponent],
   template: `
     <div class="settings-page">
       <!-- Page Header -->
@@ -84,25 +83,10 @@ import { SecurityCenterSettingsComponent } from './security-center-settings.comp
           </svg>
           <span>Company Branding</span>
         </button>
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
-          [class.active]="activeTab() === 'security'"
-          [attr.aria-selected]="activeTab() === 'security'"
-          (click)="activeTab.set('security')"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-          </svg>
-          <span>Security Center</span>
-        </button>
       </div>
 
       @if (activeTab() === 'branding') {
         <app-company-branding-settings />
-      } @else if (activeTab() === 'security') {
-        <app-security-center-settings />
       } @else if (isLoadingProfile()) {
         <div class="loading-card">
           <div class="spinner"></div>
@@ -924,7 +908,7 @@ export class AdminSettingsComponent implements OnInit {
   private authService = inject(AuthService);
   private toastService = inject(ToastService);
 
-  activeTab = signal<'profile' | 'branding' | 'security'>('profile');
+  activeTab = signal<'profile' | 'branding'>('profile');
   loadedProfile = signal<AdminProfileResponse | null>(null);
   isLoadingProfile = signal<boolean>(true);
   isSavingProfile = signal<boolean>(false);

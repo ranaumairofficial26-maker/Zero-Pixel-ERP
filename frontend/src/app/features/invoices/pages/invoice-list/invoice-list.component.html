@@ -40,6 +40,16 @@
     </div>
   </div>
 
+  <section class="controls-card" *ngIf="printingInbox.length">
+    <h2>Received from Printing</h2>
+    <div *ngFor="let handoff of printingInbox" class="cred-strip">
+      <strong>{{ handoff.jobNumber }} · {{ handoff.customerName }}</strong>
+      <span>{{ handoff.items.length }} item(s) · {{ handoff.sentAt | date:'medium' }}</span>
+      <a *ngIf="!handoff.invoiceId" [routerLink]="['/admin/invoices/create']" [queryParams]="{ handoffId: handoff.id }">Create Invoice</a>
+      <a *ngIf="handoff.invoiceId" [routerLink]="['/admin/invoices/view', handoff.invoiceId]">View Invoice</a>
+    </div>
+  </section>
+
   <!-- Filter & Search Controls Bar -->
   <div class="controls-card">
     <div class="search-input-wrap">
