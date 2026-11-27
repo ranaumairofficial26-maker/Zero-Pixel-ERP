@@ -244,17 +244,18 @@ public class PrintingIntelligenceSeeder
             },
             new()
             {
-                MaterialName = "OFFSET PAPER",
+                MaterialName = "Offset Paper",
                 DefaultLength = 23m,
                 DefaultWidth = 36m,
                 DefaultGsm = 100m,
-                DefaultRatePerKg = 680m,
+                DefaultRatePerKg = 410m,
                 DefaultSheetsPerRim = 500,
                 DefaultConversionFactor = 3100m,
                 PricingMethod = "RatePerKg",
                 IsActive = true
             },
-            new() { MaterialName = "ART/MATT PAPER", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
+            new() { MaterialName = "Art Paper", DefaultRatePerKg = 410m, DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
+            new() { MaterialName = "Matt Paper", DefaultRatePerKg = 410m, DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
             new() { MaterialName = "Carbonless Paper", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
             new() { MaterialName = "FLYING PAPER", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
             new() { MaterialName = "Bleach Card", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },

@@ -52,6 +52,31 @@ public class ProductionJobSheetsController : ControllerBase
         }
     }
 
+    [HttpGet("paper-card-prices")]
+    public async Task<ActionResult<List<PaperCardPriceDto>>> GetPaperCardPrices()
+    {
+        return Ok(await _service.GetPaperCardPricesAsync());
+    }
+
+    [HttpPut("paper-card-prices/{materialId:int}")]
+    public async Task<ActionResult<PaperCardPriceDto>> UpdatePaperCardPrice(
+        int materialId,
+        [FromBody] UpdatePaperCardPriceDto dto)
+    {
+        try
+        {
+            return Ok(await _service.UpdatePaperCardPriceAsync(materialId, dto));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpPost("calculate-cost")]
     public async Task<ActionResult<CalculateJobSheetCostResponseDto>> CalculateCost([FromBody] CalculateJobSheetCostRequestDto request)
     {

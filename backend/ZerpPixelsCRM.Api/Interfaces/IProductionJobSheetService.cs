@@ -13,5 +13,7 @@ public interface IProductionJobSheetService
     Task SeedDefaultRatesAsync();
     Task<List<ProductionProcessRateDto>> GetProcessRatesAsync(bool activeOnly = true);
     Task<ProductionProcessRateDto> UpdateProcessRateAsync(long id, UpdateProductionProcessRateDto dto);
+    Task<List<PaperCardPriceDto>> GetPaperCardPricesAsync();
+    Task<PaperCardPriceDto> UpdatePaperCardPriceAsync(int materialId, UpdatePaperCardPriceDto dto);
     Task<CalculateJobSheetCostResponseDto> CalculateJobCostAsync(CalculateJobSheetCostRequestDto request);
 }

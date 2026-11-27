@@ -116,6 +116,19 @@ public class UpdateProductionProcessRateDto
     public bool IsActive { get; set; } = true;
 }
 
+public class PaperCardPriceDto
+{
+    public int MaterialId { get; set; }
+    public string MaterialName { get; set; } = string.Empty;
+    public decimal RatePerKg { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+public class UpdatePaperCardPriceDto
+{
+    public decimal RatePerKg { get; set; }
+}
+
 public class CalculateJobSheetCostRequestDto
 {
     public int Quantity { get; set; }

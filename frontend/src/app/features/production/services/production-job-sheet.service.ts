@@ -65,6 +65,13 @@ export interface UpdateProductionProcessRateRequest {
   isActive: boolean;
 }
 
+export interface PaperCardPrice {
+  materialId: number;
+  materialName: string;
+  ratePerKg: number;
+  updatedAt: string;
+}
+
 export interface CalculateJobSheetCostRequest {
   quantity: number;
   paperSize?: string;
@@ -192,6 +199,14 @@ export class ProductionJobSheetService {
 
   updateProcessRate(id: number, payload: UpdateProductionProcessRateRequest): Observable<ProductionProcessRate> {
     return this.http.put<ProductionProcessRate>(`${this.apiUrl}/rates/${id}`, payload).pipe(timeout(15000));
+  }
+
+  getPaperCardPrices(): Observable<PaperCardPrice[]> {
+    return this.http.get<PaperCardPrice[]>(`${this.apiUrl}/paper-card-prices`).pipe(timeout(15000));
+  }
+
+  updatePaperCardPrice(materialId: number, ratePerKg: number): Observable<PaperCardPrice> {
+    return this.http.put<PaperCardPrice>(`${this.apiUrl}/paper-card-prices/${materialId}`, { ratePerKg }).pipe(timeout(15000));
   }
 
   calculateJobCost(request: CalculateJobSheetCostRequest): Observable<CalculateJobSheetCostResponse> {

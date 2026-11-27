@@ -51,6 +51,10 @@ export const routes: Routes = [
         redirectTo: 'production-sheet'
       },
       {
+        path: 'production/paper-card-price',
+        loadComponent: () => import('./features/production/pages/paper-card-price/paper-card-price.component').then(m => m.PaperCardPriceComponent)
+      },
+      {
         path: 'printing-intelligence/printing-calculator',
         loadComponent: () => import('./features/printing-intelligence/pages/printing-calculator/printing-calculator.component').then(m => m.PrintingCalculatorComponent)
       },

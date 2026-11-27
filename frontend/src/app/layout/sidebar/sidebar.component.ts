@@ -129,7 +129,9 @@ export class SidebarComponent implements OnInit {
 
   isProductionRouteActive(): boolean {
     return this.router.url.startsWith('/admin/production/in-house') || 
-           this.router.url.startsWith('/admin/production/outsourced');
+           this.router.url.startsWith('/admin/production/outsourced') ||
+           this.router.url.startsWith('/admin/production/paper-card-price') ||
+           this.router.url.startsWith('/admin/production-sheet');
   }
 
   isPrintingIntelligenceRouteActive(): boolean {

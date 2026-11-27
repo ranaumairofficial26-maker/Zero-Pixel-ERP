@@ -326,6 +326,45 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   </option>
                 </select>
               </div>
+
+              <!-- A4 Parent Sheet / Rim Calculation -->
+              <div class="paper-usage-box" *ngIf="showA4PaperCalculation">
+                <div class="paper-usage-heading">
+                  <span class="paper-usage-icon">📐</span>
+                  <div>
+                    <strong>A4 Paper Usage</strong>
+                    <small>25 × 36 parent sheet · 8 A4 per sheet</small>
+                  </div>
+                </div>
+
+                <div class="paper-usage-results">
+                  <div class="paper-usage-result">
+                    <span>Sheets Required</span>
+                    <strong>{{ a4ParentSheetsRequired | number:'1.0-0' }}</strong>
+                    <small>25 × 36 sheets</small>
+                  </div>
+                  <div class="paper-usage-result">
+                    <span>Rim Required</span>
+                    <strong>{{ a4RimEquivalent | number:'1.0-3' }}</strong>
+                    <small>500 sheets per rim · Buy {{ a4FullRimsRequired }} full rim(s)</small>
+                  </div>
+                </div>
+
+                <div class="paper-usage-formula">
+                  {{ jobSheetForm.get('quantity')?.value | number:'1.0-0' }} ÷ 8 =
+                  {{ a4ParentSheetsRequired }} sheets ·
+                  {{ a4ParentSheetsRequired }} ÷ 500 = {{ a4RimEquivalent | number:'1.0-3' }} rim
+                </div>
+                <div class="paper-usage-formula" *ngIf="a4RimWeightKg !== null">
+                  Rim weight: 25 × 36 × {{ jobSheetForm.get('gsm')?.value }} ÷ 3100 =
+                  {{ a4RimWeightKg | number:'1.2-2' }} kg
+                </div>
+                <div class="paper-usage-cost" *ngIf="a4RequiredPaperWeightKg !== null && selectedPaperRatePerKg !== null">
+                  <span>Used paper: <strong>{{ a4RequiredPaperWeightKg | number:'1.2-2' }} kg</strong></span>
+                  <span>Rate: <strong>Rs. {{ selectedPaperRatePerKg | number:'1.0-2' }}/kg</strong></span>
+                  <span>Paper cost: <strong>Rs. {{ a4EstimatedPaperCost | number:'1.0-2' }}</strong></span>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -1526,6 +1565,95 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
 
       &.full-width {
         grid-column: 1 / -1;
+      }
+    }
+
+    .paper-usage-box {
+      align-self: stretch;
+      padding: 14px;
+      border: 1px solid #bae6fd;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #f0f9ff 0%, #ffffff 100%);
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.08);
+    }
+
+    .paper-usage-heading {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 12px;
+      color: #0c4a6e;
+
+      .paper-usage-icon {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: #e0f2fe;
+        font-size: 17px;
+      }
+
+      strong {
+        display: block;
+        font-size: 13.5px;
+      }
+
+      small {
+        display: block;
+        margin-top: 2px;
+        color: #64748b;
+        font-size: 10.5px;
+      }
+    }
+
+    .paper-usage-results {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .paper-usage-result {
+      padding: 9px 10px;
+      border: 1px solid #e0f2fe;
+      border-radius: 8px;
+      background: #ffffff;
+
+      span,
+      small {
+        display: block;
+        color: #64748b;
+        font-size: 9.5px;
+      }
+
+      strong {
+        display: block;
+        margin: 2px 0;
+        color: #0369a1;
+        font-size: 20px;
+        line-height: 1.1;
+      }
+    }
+
+    .paper-usage-formula {
+      margin-top: 8px;
+      color: #475569;
+      font-size: 10.5px;
+      line-height: 1.4;
+    }
+
+    .paper-usage-cost {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px dashed #bae6fd;
+      color: #475569;
+      font-size: 10.5px;
+
+      strong {
+        color: #0369a1;
       }
     }
 
@@ -3043,6 +3171,53 @@ export class ProductionSheetComponent implements OnInit {
     return gsm === 90 && this.hasCustomGsmOption ? '90/95 GSM' : `${gsm} GSM`;
   }
 
+  get showA4PaperCalculation(): boolean {
+    const size = (this.jobSheetForm?.get('paperSize')?.value || '').trim().toLowerCase();
+    const quantity = Number(this.jobSheetForm?.get('quantity')?.value) || 0;
+    const isA4 = size === 'a4' || size === 'a4 size' || size.startsWith('flyer 2 a4 size');
+    return isA4 && quantity > 0;
+  }
+
+  get a4ParentSheetsRequired(): number {
+    const quantity = Math.max(0, Number(this.jobSheetForm?.get('quantity')?.value) || 0);
+    return Math.ceil(quantity / 8);
+  }
+
+  get a4RimEquivalent(): number {
+    return Math.round((this.a4ParentSheetsRequired / 500) * 1000) / 1000;
+  }
+
+  get a4FullRimsRequired(): number {
+    return Math.ceil(this.a4ParentSheetsRequired / 500);
+  }
+
+  get a4RimWeightKg(): number | null {
+    const gsm = Number(this.jobSheetForm?.get('gsm')?.value) || 0;
+    if (gsm <= 0) return null;
+    return Math.round(((25 * 36 * gsm) / 3100) * 100) / 100;
+  }
+
+  get selectedPaperRatePerKg(): number | null {
+    const materialName = (this.jobSheetForm?.get('paperType')?.value || '').trim().toLowerCase();
+    if (!materialName) return null;
+    const material = this.materials.find(m => m.materialName.trim().toLowerCase() === materialName);
+    const rate = Number(material?.defaultRatePerKg) || 0;
+    return rate > 0 ? rate : null;
+  }
+
+  get a4RequiredPaperWeightKg(): number | null {
+    const rimWeight = this.a4RimWeightKg;
+    if (rimWeight === null) return null;
+    return Math.round((rimWeight * (this.a4ParentSheetsRequired / 500)) * 100) / 100;
+  }
+
+  get a4EstimatedPaperCost(): number | null {
+    const weight = this.a4RequiredPaperWeightKg;
+    const rate = this.selectedPaperRatePerKg;
+    if (weight === null || rate === null) return null;
+    return Math.round(weight * rate * 100) / 100;
+  }
+
   // Extended Printing & Finishing Costing Specs (persisted inside costSnapshotJson)
   extSpecs = this.createDefaultExtSpecs();
   marginConfig = {
@@ -3495,7 +3670,7 @@ export class ProductionSheetComponent implements OnInit {
           const wid = matchedMat.defaultWidth || 36;
           const gsmVal = Number(v.gsm) || matchedMat.defaultGsm || 130;
           const conv = matchedMat.defaultConversionFactor || 15500;
-          const rateKg = matchedMat.defaultRatePerKg || 350;
+          const rateKg = matchedMat.defaultRatePerKg || 410;
           const rimSheets = matchedMat.defaultSheetsPerRim || 500;
           perSheet = ((len * wid * gsmVal) / conv) * rateKg / rimSheets;
         }

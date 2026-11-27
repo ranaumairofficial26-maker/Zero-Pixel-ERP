@@ -172,6 +172,49 @@ public class ProductionJobSheetService : IProductionJobSheetService
         return MapRateToDto(updated);
     }
 
+    public async Task<List<PaperCardPriceDto>> GetPaperCardPricesAsync()
+    {
+        var managedNames = new[] { "Art Paper", "Matt Paper", "Offset Paper" };
+        return await _db.PrintingMaterials
+            .AsNoTracking()
+            .Where(m => m.IsActive && managedNames.Contains(m.MaterialName))
+            .OrderBy(m => m.MaterialName == "Art Paper" ? 1 : m.MaterialName == "Matt Paper" ? 2 : 3)
+            .Select(m => new PaperCardPriceDto
+            {
+                MaterialId = m.MaterialId,
+                MaterialName = m.MaterialName,
+                RatePerKg = m.DefaultRatePerKg ?? 410m,
+                UpdatedAt = m.UpdatedAt
+            })
+            .ToListAsync();
+    }
+
+    public async Task<PaperCardPriceDto> UpdatePaperCardPriceAsync(int materialId, UpdatePaperCardPriceDto dto)
+    {
+        if (dto.RatePerKg <= 0m)
+            throw new ArgumentException("Rate per kg must be greater than zero.");
+
+        var managedNames = new[] { "Art Paper", "Matt Paper", "Offset Paper" };
+        var material = await _db.PrintingMaterials.FirstOrDefaultAsync(m => m.MaterialId == materialId)
+            ?? throw new KeyNotFoundException($"Printing material with ID {materialId} not found.");
+
+        if (!managedNames.Contains(material.MaterialName))
+            throw new ArgumentException("Only Art Paper, Matt Paper and Offset Paper prices can be managed here.");
+
+        material.DefaultRatePerKg = Math.Round(dto.RatePerKg, 2, MidpointRounding.AwayFromZero);
+        material.PricingMethod = "RatePerKg";
+        material.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        return new PaperCardPriceDto
+        {
+            MaterialId = material.MaterialId,
+            MaterialName = material.MaterialName,
+            RatePerKg = material.DefaultRatePerKg.Value,
+            UpdatedAt = material.UpdatedAt
+        };
+    }
+
     public async Task<CalculateJobSheetCostResponseDto> CalculateJobCostAsync(CalculateJobSheetCostRequestDto req)
     {
         var qty = Math.Max(0, req.Quantity);
@@ -243,7 +286,7 @@ public class ProductionJobSheetService : IProductionJobSheetService
                     var wid = matchedMat.DefaultWidth ?? sheetWidIn;
                     var gsm = req.Gsm ?? matchedMat.DefaultGsm ?? 130;
                     var conv = matchedMat.DefaultConversionFactor.HasValue && matchedMat.DefaultConversionFactor.Value > 0m ? matchedMat.DefaultConversionFactor.Value : 15500m;
-                    var rateKg = matchedMat.DefaultRatePerKg ?? 350m;
+                    var rateKg = matchedMat.DefaultRatePerKg ?? 410m;
                     var rimSheets = matchedMat.DefaultSheetsPerRim.HasValue && matchedMat.DefaultSheetsPerRim.Value > 0 ? matchedMat.DefaultSheetsPerRim.Value : 500;
                     perSheet = ((len * wid * gsm) / conv) * rateKg / rimSheets;
                 }
