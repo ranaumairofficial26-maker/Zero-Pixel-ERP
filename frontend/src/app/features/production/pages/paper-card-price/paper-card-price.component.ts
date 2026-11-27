@@ -5,6 +5,8 @@ import { RouterLink } from '@angular/router';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   PaperCardPrice,
+  PrintingMachinePrice,
+  ProductionProcessRate,
   ProductionJobSheetService
 } from '../../services/production-job-sheet.service';
 
@@ -22,7 +24,7 @@ import {
             <span>Paper Card Price</span>
           </div>
           <h1>Paper Card Price</h1>
-          <p>Manage the per-kilogram paper rates used by Production Job Sheet calculations.</p>
+          <p>Manage paper, printing machine and color rates used by Production Job Sheet calculations.</p>
         </div>
         <a class="back-btn" routerLink="/admin/production-sheet">← Back to Job Sheet</a>
       </header>
@@ -73,6 +75,74 @@ import {
           </div>
         </div>
       </section>
+
+      <section class="price-card">
+        <div class="card-heading">
+          <div class="heading-icon">MC</div>
+          <div>
+            <h2>Printing Machine Rates</h2>
+            <p>Per-plate rates used in Job Sheet printing calculations.</p>
+          </div>
+        </div>
+
+        <div *ngIf="machinesLoading()" class="state-box">Loading machine prices...</div>
+        <div *ngIf="!machinesLoading() && machinePrices().length === 0" class="state-box error">
+          Printing machine prices could not be loaded.
+        </div>
+
+        <div class="price-list" *ngIf="!machinesLoading() && machinePrices().length > 0">
+          <div class="price-row" *ngFor="let item of machinePrices()">
+            <div class="material-info">
+              <span class="material-name">{{ item.machineName }}</span>
+              <span class="material-meta">Printing rate per plate</span>
+            </div>
+            <div class="rate-control">
+              <span class="currency">Rs.</span>
+              <input type="number" min="0.01" step="0.01" [(ngModel)]="item.ratePerPlate"
+                [disabled]="savingMachineId() === item.id" aria-label="Rate per plate for {{ item.machineName }}" />
+              <span class="unit">/ plate</span>
+            </div>
+            <button type="button" class="save-btn" (click)="saveMachine(item)"
+              [disabled]="savingMachineId() === item.id || !(item.ratePerPlate > 0)">
+              {{ savingMachineId() === item.id ? 'Saving...' : 'Save Price' }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="price-card">
+        <div class="card-heading">
+          <div class="heading-icon">CL</div>
+          <div>
+            <h2>Printing Color Rates</h2>
+            <p>Rates for 1 to 10 printing colors, used automatically in Job Sheet calculations.</p>
+          </div>
+        </div>
+
+        <div *ngIf="colorsLoading()" class="state-box">Loading color prices...</div>
+        <div *ngIf="!colorsLoading() && colorPrices().length === 0" class="state-box error">
+          Printing color prices could not be loaded.
+        </div>
+
+        <div class="price-list" *ngIf="!colorsLoading() && colorPrices().length > 0">
+          <div class="price-row" *ngFor="let item of colorPrices()">
+            <div class="material-info">
+              <span class="material-name">{{ item.optionLabel }}</span>
+              <span class="material-meta">Printing color rate</span>
+            </div>
+            <div class="rate-control">
+              <span class="currency">Rs.</span>
+              <input type="number" min="0" step="0.01" [(ngModel)]="item.price"
+                [disabled]="savingColorId() === item.id" aria-label="Price for {{ item.optionLabel }}" />
+              <span class="unit">/ 1,000 sheets</span>
+            </div>
+            <button type="button" class="save-btn" (click)="saveColor(item)"
+              [disabled]="savingColorId() === item.id || item.price < 0">
+              {{ savingColorId() === item.id ? 'Saving...' : 'Save Price' }}
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
   `,
   styles: [`
@@ -84,7 +154,7 @@ import {
     h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
     .page-header p { margin: 6px 0 0; color: #64748b; font-size: 13px; }
     .back-btn { padding: 9px 13px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #334155; text-decoration: none; font-size: 12px; font-weight: 700; white-space: nowrap; }
-    .price-card { border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06); overflow: hidden; }
+    .price-card { margin-bottom: 20px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06); overflow: hidden; }
     .card-heading { display: flex; align-items: center; gap: 12px; padding: 18px 20px; border-bottom: 1px solid #e2e8f0; background: linear-gradient(135deg, #f0f9ff, #fff); }
     .heading-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; color: #fff; background: #0284c7; font-size: 13px; font-weight: 800; }
     .card-heading h2 { margin: 0; font-size: 16px; }
@@ -119,8 +189,14 @@ export class PaperCardPriceComponent implements OnInit {
   private toast = inject(ToastService);
 
   prices = signal<PaperCardPrice[]>([]);
+  machinePrices = signal<PrintingMachinePrice[]>([]);
+  colorPrices = signal<ProductionProcessRate[]>([]);
   isLoading = signal(true);
+  machinesLoading = signal(true);
+  colorsLoading = signal(true);
   savingId = signal<number | null>(null);
+  savingMachineId = signal<number | null>(null);
+  savingColorId = signal<number | null>(null);
 
   ngOnInit(): void {
     this.load();
@@ -137,6 +213,34 @@ export class PaperCardPriceComponent implements OnInit {
         this.prices.set([]);
         this.isLoading.set(false);
         this.toast.error(err?.error?.message || 'Failed to load paper prices.');
+      }
+    });
+
+    this.machinesLoading.set(true);
+    this.service.getPrintingMachinePrices().subscribe({
+      next: prices => {
+        this.machinePrices.set(prices);
+        this.machinesLoading.set(false);
+      },
+      error: err => {
+        this.machinePrices.set([]);
+        this.machinesLoading.set(false);
+        this.toast.error(err?.error?.message || 'Failed to load printing machine prices.');
+      }
+    });
+
+    this.colorsLoading.set(true);
+    this.service.getProcessRates().subscribe({
+      next: rates => {
+        this.colorPrices.set(rates
+          .filter(rate => rate.process === 'PrintingColor')
+          .sort((a, b) => a.displayOrder - b.displayOrder));
+        this.colorsLoading.set(false);
+      },
+      error: err => {
+        this.colorPrices.set([]);
+        this.colorsLoading.set(false);
+        this.toast.error(err?.error?.message || 'Failed to load printing color prices.');
       }
     });
   }
@@ -160,6 +264,54 @@ export class PaperCardPriceComponent implements OnInit {
       error: err => {
         this.savingId.set(null);
         this.toast.error(err?.error?.message || 'Failed to update paper price.');
+      }
+    });
+  }
+
+  saveMachine(item: PrintingMachinePrice): void {
+    const rate = Number(item.ratePerPlate);
+    if (!(rate > 0)) {
+      this.toast.warning('Rate per plate must be greater than zero.');
+      return;
+    }
+
+    this.savingMachineId.set(item.id);
+    this.service.updatePrintingMachinePrice(item.id, rate).subscribe({
+      next: updated => {
+        this.machinePrices.update(items => items.map(p => p.id === updated.id ? updated : p));
+        this.savingMachineId.set(null);
+        this.toast.success(`${updated.machineName} rate updated to Rs. ${updated.ratePerPlate}/plate.`);
+      },
+      error: err => {
+        this.savingMachineId.set(null);
+        this.toast.error(err?.error?.message || 'Failed to update printing machine price.');
+      }
+    });
+  }
+
+  saveColor(item: ProductionProcessRate): void {
+    const price = Number(item.price);
+    if (price < 0) {
+      this.toast.warning('Color price cannot be negative.');
+      return;
+    }
+
+    this.savingColorId.set(item.id);
+    this.service.updateProcessRate(item.id, {
+      price,
+      pricingUnit: item.pricingUnit,
+      minimumCharge: item.minimumCharge,
+      rateSource: item.rateSource,
+      isActive: item.isActive
+    }).subscribe({
+      next: updated => {
+        this.colorPrices.update(items => items.map(p => p.id === updated.id ? updated : p));
+        this.savingColorId.set(null);
+        this.toast.success(`${updated.optionLabel} price updated to Rs. ${updated.price}.`);
+      },
+      error: err => {
+        this.savingColorId.set(null);
+        this.toast.error(err?.error?.message || 'Failed to update printing color price.');
       }
     });
   }

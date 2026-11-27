@@ -77,6 +77,31 @@ public class ProductionJobSheetsController : ControllerBase
         }
     }
 
+    [HttpGet("printing-machine-prices")]
+    public async Task<ActionResult<List<PrintingMachinePriceDto>>> GetPrintingMachinePrices()
+    {
+        return Ok(await _service.GetPrintingMachinePricesAsync());
+    }
+
+    [HttpPut("printing-machine-prices/{id:int}")]
+    public async Task<ActionResult<PrintingMachinePriceDto>> UpdatePrintingMachinePrice(
+        int id,
+        [FromBody] UpdatePrintingMachinePriceDto dto)
+    {
+        try
+        {
+            return Ok(await _service.UpdatePrintingMachinePriceAsync(id, dto));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpPost("calculate-cost")]
     public async Task<ActionResult<CalculateJobSheetCostResponseDto>> CalculateCost([FromBody] CalculateJobSheetCostRequestDto request)
     {

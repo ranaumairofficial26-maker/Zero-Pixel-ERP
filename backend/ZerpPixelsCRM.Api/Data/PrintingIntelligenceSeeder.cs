@@ -296,16 +296,19 @@ public class PrintingIntelligenceSeeder
         // 4 User-Confirmed Machines with exact rates
         var confirmedMachines = new List<(string Name, decimal PrintPerPlate, decimal PrintPerSet, decimal PrintingPlate, decimal PlatePerSet, int Order)>
         {
-            ("GTO 46", 350m, 1400m, 500m, 2000m, 1),
-            ("GTO 52", 375m, 1600m, 550m, 2200m, 2),
+            ("ROTA GTO 46", 280m, 1120m, 500m, 2000m, 1),
+            ("ROTA GTO 52", 280m, 1120m, 550m, 2200m, 2),
             ("Solna 125", 550m, 2200m, 800m, 3200m, 3),
             ("Heidelberg", 1000m, 4000m, 1500m, 6000m, 4)
         };
 
         foreach (var item in confirmedMachines)
         {
+            var legacyName = item.Name.Replace("ROTA ", string.Empty);
             var existing = await _context.PrintingMachineRates
-                .FirstOrDefaultAsync(m => m.MachineName.ToLower() == item.Name.ToLower());
+                .FirstOrDefaultAsync(m =>
+                    m.MachineName.ToLower() == item.Name.ToLower() ||
+                    m.MachineName.ToLower() == legacyName.ToLower());
 
             if (existing == null)
             {
@@ -333,6 +336,14 @@ public class PrintingIntelligenceSeeder
                 existing.IsActive = true;
                 existing.UpdatedAt = DateTime.UtcNow;
             }
+        }
+
+        var plainSolna = await _context.PrintingMachineRates
+            .FirstOrDefaultAsync(m => m.MachineName.ToLower() == "solna");
+        if (plainSolna != null)
+        {
+            plainSolna.IsActive = false;
+            plainSolna.UpdatedAt = DateTime.UtcNow;
         }
 
         await _context.SaveChangesAsync();

@@ -310,6 +310,23 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 </div>
               </div>
 
+              <!-- Paper Wastage -->
+              <div class="form-field">
+                <label for="paperWastagePercent" class="field-label">Paper Wastage</label>
+                <select
+                  id="paperWastagePercent"
+                  class="form-select"
+                  [(ngModel)]="extSpecs.wastagePercent"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="onExtSpecChange()"
+                >
+                  <option [ngValue]="0">-- No Wastage --</option>
+                  <option *ngFor="let percentage of wastagePercentOptions" [ngValue]="percentage">
+                    {{ percentage }}%
+                  </option>
+                </select>
+              </div>
+
               <!-- Printing Machine -->
               <div class="form-field">
                 <label for="jobPrintingMachine" class="field-label">Printing Machine</label>
@@ -321,10 +338,112 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   (ngModelChange)="onMachineOptionChange($event)"
                 >
                   <option value="">-- Select Printing Machine --</option>
-                  <option *ngFor="let machineName of printingMachineOptions" [value]="machineName">
-                    {{ machineName }}
+                  <option *ngFor="let machine of printingMachineOptions" [value]="machine.name">
+                    {{ machine.name }} — Rs. {{ machine.ratePerPlate | number:'1.0-0' }} / plate
                   </option>
                 </select>
+              </div>
+
+              <div class="job-printing-modules">
+                <!-- Printing Color -->
+                <div class="job-printing-card">
+                  <div class="job-printing-card-title">
+                    <span>3</span>
+                    <div>
+                      <strong>Printing Color</strong>
+                      <small>Select printing side and colors</small>
+                    </div>
+                  </div>
+                  <div class="job-printing-fields two-columns">
+                    <div class="mini-field">
+                      <label for="jobPrintingSide">Printing Side</label>
+                      <select id="jobPrintingSide" formControlName="printingSide" class="form-select">
+                        <option value="">-- Select Printing Side --</option>
+                        <option value="Single Side">Single Side</option>
+                        <option value="Double Side">Double Side</option>
+                      </select>
+                    </div>
+                    <div class="mini-field">
+                      <label for="jobPrintingColors">Printing Color</label>
+                      <select id="jobPrintingColors" formControlName="printingColors" class="form-select">
+                        <option value="">-- Select Printing Color --</option>
+                        <option *ngFor="let color of printingColorsOptions" [value]="color">{{ formatColorDropdownLabel(color) }}</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Plate / CTP -->
+                <div class="job-printing-card">
+                  <div class="job-printing-card-title">
+                    <span>4</span>
+                    <div>
+                      <strong>Plate / CTP (Prepress)</strong>
+                      <small>Select plate method and film type</small>
+                    </div>
+                  </div>
+                  <div class="job-printing-fields plate-grid">
+                    <div class="mini-field">
+                      <label for="plateType">Plate Type</label>
+                      <select id="plateType" class="form-select" [(ngModel)]="extSpecs.plateType" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()">
+                        <option value="">-- Select Plate Type --</option>
+                        <option value="CTP">CTP</option>
+                        <option value="Film-Based">Film-Based</option>
+                        <option value="PS Plate">PS Plate</option>
+                        <option value="No Plate Required">No Plate Required</option>
+                      </select>
+                    </div>
+                    <div class="mini-field">
+                      <label for="plateSizeCode">Plate Size / Code</label>
+                      <select id="plateSizeCode" class="form-select" [(ngModel)]="extSpecs.plateSizeCode" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()">
+                        <option value="">-- Select Plate Size --</option>
+                        <option value="5A">5A</option>
+                        <option value="450 × 370">450 × 370</option>
+                        <option value="510 × 400">510 × 400</option>
+                        <option value="645 × 510">645 × 510</option>
+                        <option value="Custom">Custom</option>
+                      </select>
+                    </div>
+                    <div class="mini-field film-field">
+                      <label>Film Type</label>
+                      <label class="radio-inline"><input type="radio" name="filmType" value="Positive" [(ngModel)]="extSpecs.filmType" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /> Positive</label>
+                      <label class="radio-inline"><input type="radio" name="filmType" value="Negative" [(ngModel)]="extSpecs.filmType" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /> Negative</label>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Printing Cost -->
+                <div class="job-printing-card printing-cost-card">
+                  <div class="job-printing-card-title">
+                    <span>5</span>
+                    <div>
+                      <strong>Printing Cost (Color &amp; Machine Wise)</strong>
+                      <small>Define the printing charge formula</small>
+                    </div>
+                  </div>
+                  <div class="cost-method-row">
+                    <label>Printing Cost Method</label>
+                    <div class="radio-row">
+                      <label class="radio-inline"><input type="radio" name="printingCostMethod" value="Per Sheet" [(ngModel)]="extSpecs.printingCostMethod" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /> Per Sheet</label>
+                      <label class="radio-inline"><input type="radio" name="printingCostMethod" value="Per 1,000" [(ngModel)]="extSpecs.printingCostMethod" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /> Per 1,000</label>
+                      <label class="radio-inline"><input type="radio" name="printingCostMethod" value="Lump Sum" [(ngModel)]="extSpecs.printingCostMethod" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /> Lump Sum</label>
+                    </div>
+                  </div>
+                  <div class="job-printing-fields two-columns">
+                    <div class="mini-field">
+                      <label for="printingCostRate">Rate (PKR)</label>
+                      <input id="printingCostRate" type="number" min="0" step="0.01" class="form-control" [(ngModel)]="extSpecs.printingCostRate" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="e.g. 1.50" />
+                    </div>
+                    <div class="mini-field">
+                      <label for="printingCostQuantity">Quantity (Sheets)</label>
+                      <input id="printingCostQuantity" type="number" min="0" class="form-control" [(ngModel)]="extSpecs.printingCostQuantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Uses Job Quantity if blank" />
+                    </div>
+                  </div>
+                  <div class="printing-cost-total">
+                    <span>Printing Cost</span>
+                    <strong>Rs. {{ calculatedPrintingCost | number:'1.0-2' }}</strong>
+                  </div>
+                </div>
               </div>
 
               <!-- A4 Parent Sheet / Rim Calculation -->
@@ -339,9 +458,19 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
 
                 <div class="paper-usage-results">
                   <div class="paper-usage-result">
-                    <span>Sheets Required</span>
+                    <span>Base Sheets</span>
+                    <strong>{{ a4BaseSheetsRequired | number:'1.0-0' }}</strong>
+                    <small>Before wastage</small>
+                  </div>
+                  <div class="paper-usage-result waste-result">
+                    <span>Waste Sheets ({{ selectedWastagePercent }}%)</span>
+                    <strong>{{ a4WasteSheets | number:'1.0-0' }}</strong>
+                    <small>Extra 25 × 36 sheets</small>
+                  </div>
+                  <div class="paper-usage-result">
+                    <span>Total Sheets</span>
                     <strong>{{ a4ParentSheetsRequired | number:'1.0-0' }}</strong>
-                    <small>25 × 36 sheets</small>
+                    <small>Including wastage</small>
                   </div>
                   <div class="paper-usage-result">
                     <span>Rim Required</span>
@@ -352,7 +481,13 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
 
                 <div class="paper-usage-formula">
                   {{ jobSheetForm.get('quantity')?.value | number:'1.0-0' }} ÷ 8 =
-                  {{ a4ParentSheetsRequired }} sheets ·
+                  {{ a4BaseSheetsRequired }} base sheets ·
+                  {{ a4BaseSheetsRequired }} × {{ selectedWastagePercent }}% =
+                  {{ a4WasteSheets }} waste sheets
+                </div>
+                <div class="paper-usage-formula">
+                  {{ a4BaseSheetsRequired }} + {{ a4WasteSheets }} =
+                  {{ a4ParentSheetsRequired }} total sheets ·
                   {{ a4ParentSheetsRequired }} ÷ 500 = {{ a4RimEquivalent | number:'1.0-3' }} rim
                 </div>
                 <div class="paper-usage-formula" *ngIf="a4RimWeightKg !== null">
@@ -379,54 +514,6 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
             </div>
 
             <div class="fields-grid">
-              <!-- 2.1 Printing Sheet Size (Master Data + Custom) -->
-              <div class="form-field">
-                <label for="printingSheetSizeSelect" class="field-label">Printing Sheet Size</label>
-                <select
-                  id="printingSheetSizeSelect"
-                  class="form-select"
-                  [ngModel]="selectedPrintingSheetSizeOption"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="onPrintingSheetSizeOptionChange($event)"
-                >
-                  <option value="">-- Select Printing Sheet Size --</option>
-                  <option *ngFor="let ps of paperSizes" [value]="ps.sizeName">
-                    {{ ps.sizeName }} — Rate calculated
-                  </option>
-                  <option value="__CUSTOM__">Custom Size — Calculate manually</option>
-                </select>
-                <input
-                  *ngIf="selectedPrintingSheetSizeOption === '__CUSTOM__'"
-                  type="text"
-                  id="printingSheetSize"
-                  formControlName="printingSheetSize"
-                  class="form-control"
-                  style="margin-top: 0.45rem;"
-                  placeholder="e.g. 23 × 36 Inches"
-                />
-                <div class="inline-sub-row" *ngIf="selectedPrintingSheetSizeOption === '__CUSTOM__'">
-                  <input type="number" min="1" step="0.5" class="form-control" [(ngModel)]="extSpecs.sheetLengthInches" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Length (in)" />
-                  <input type="number" min="1" step="0.5" class="form-control" [(ngModel)]="extSpecs.sheetWidthInches" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Width (in)" />
-                </div>
-                <span class="field-mini-hint">
-                  Area: <strong>{{ computedSheetAreaSqFt | number:'1.2-2' }} sq.ft./sheet</strong>
-                </span>
-              </div>
-
-              <!-- 2.2 Printing Colors (1-10 with Estimated Baseline Rate) -->
-              <div class="form-field">
-                <label for="printingColors" class="field-label">Printing Colors</label>
-                <select id="printingColors" formControlName="printingColors" class="form-select">
-                  <option value="">-- Select Colors --</option>
-                  <option *ngFor="let col of printingColorsOptions" [value]="col">
-                    {{ formatColorDropdownLabel(col) }}
-                  </option>
-                </select>
-                <span class="field-mini-hint" *ngIf="computedRequiredPlates > 0">
-                  Required Plates: <strong>{{ computedRequiredPlates }}</strong> (Separations × Sides · Machine rates take priority to avoid double-counting)
-                </span>
-              </div>
-
               <!-- 2.2b Printing Color Type -->
               <div class="form-field">
                 <label for="printingColorType" class="field-label">Printing Color Type</label>
@@ -453,16 +540,6 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   (ngModelChange)="onExtSpecChange()"
                   placeholder="e.g. Pantone Red, Metallic Gold, White Ink"
                 />
-              </div>
-
-              <!-- 2.3 Printing Side -->
-              <div class="form-field">
-                <label for="printingSide" class="field-label">Printing Side</label>
-                <select id="printingSide" formControlName="printingSide" class="form-select">
-                  <option value="">-- Select Printing Side --</option>
-                  <option value="Single Side">Single Side — 1× Printing Cost</option>
-                  <option value="Double Side">Double Side — 2× Printing Cost</option>
-                </select>
               </div>
 
               <!-- 2.4 Printing Method (with Proposed Default Rates) -->
@@ -575,21 +652,6 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 />
               </div>
 
-              <!-- Paper Wastage % (Admin Only) -->
-              <div class="form-field no-print">
-                <label class="field-label">Paper Wastage Allowance (%)</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="50"
-                  step="1"
-                  class="form-control"
-                  [(ngModel)]="extSpecs.wastagePercent"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="onExtSpecChange()"
-                  placeholder="0 (e.g. 5%)"
-                />
-              </div>
             </div>
           </section>
 
@@ -1568,6 +1630,169 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       }
     }
 
+    .job-printing-modules {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .job-printing-card {
+      padding: 14px;
+      border: 1px solid #dbe3ee;
+      border-radius: 10px;
+      background: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+
+      &.printing-cost-card {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .job-printing-card-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding-bottom: 10px;
+      margin-bottom: 11px;
+      border-bottom: 1px solid #e2e8f0;
+
+      > span {
+        display: grid;
+        place-items: center;
+        width: 25px;
+        height: 25px;
+        flex: 0 0 25px;
+        border-radius: 50%;
+        background: #0284c7;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 800;
+      }
+
+      strong,
+      small {
+        display: block;
+      }
+
+      strong {
+        color: #0f172a;
+        font-size: 13px;
+      }
+
+      small {
+        margin-top: 1px;
+        color: #64748b;
+        font-size: 9.5px;
+      }
+    }
+
+    .job-printing-fields {
+      display: grid;
+      gap: 10px;
+
+      &.two-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      &.plate-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+      }
+    }
+
+    .mini-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+
+      > label,
+      .cost-method-row > label {
+        color: #64748b;
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+    }
+
+    .film-field {
+      min-width: 100px;
+    }
+
+    .radio-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #334155;
+      font-size: 11px;
+      white-space: nowrap;
+
+      input {
+        accent-color: #0284c7;
+      }
+    }
+
+    .cost-method-row {
+      margin-bottom: 10px;
+
+      > label {
+        display: block;
+        margin-bottom: 7px;
+        color: #334155;
+        font-size: 11px;
+        font-weight: 600;
+      }
+    }
+
+    .radio-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+    }
+
+    .printing-cost-total {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 11px;
+      padding: 8px 12px;
+      border: 1px solid #0284c7;
+      border-radius: 7px;
+      background: #f0f9ff;
+      color: #0369a1;
+
+      span {
+        font-size: 9px;
+        font-weight: 750;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      strong {
+        font-size: 16px;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .job-printing-modules {
+        grid-template-columns: 1fr;
+      }
+
+      .job-printing-card.printing-cost-card {
+        grid-column: auto;
+      }
+
+      .job-printing-fields.plate-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .job-printing-fields.two-columns {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .paper-usage-box {
       align-self: stretch;
       padding: 14px;
@@ -1632,6 +1857,15 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
         color: #0369a1;
         font-size: 20px;
         line-height: 1.1;
+      }
+    }
+
+    .paper-usage-result.waste-result {
+      border-color: #fed7aa;
+      background: #fff7ed;
+
+      strong {
+        color: #c2410c;
       }
     }
 
@@ -3082,13 +3316,21 @@ export class ProductionSheetComponent implements OnInit {
   materials: PrintingMaterial[] = [];
   machineRates: PrintingMachineRate[] = [];
   processRates: ProductionProcessRate[] = [];
-  readonly printingMachineOptions: readonly string[] = [
-    'Solna',
-    'GTO 46',
-    'GTO 52',
-    'Solna 125',
-    'Heidelberg'
-  ];
+  get printingMachineOptions(): ReadonlyArray<{ name: string; ratePerPlate: number }> {
+    const managedNames = ['ROTA GTO 46', 'ROTA GTO 52', 'Solna 125', 'Heidelberg'];
+    const liveRates = this.machineRates
+      .filter(rate => managedNames.includes(rate.machineName))
+      .sort((a, b) => a.displayOrder - b.displayOrder)
+      .map(rate => ({ name: rate.machineName, ratePerPlate: Number(rate.printPerPlate) }));
+
+    return liveRates.length > 0 ? liveRates : [
+      { name: 'ROTA GTO 46', ratePerPlate: 280 },
+      { name: 'ROTA GTO 52', ratePerPlate: 280 },
+      { name: 'Solna 125', ratePerPlate: 550 },
+      { name: 'Heidelberg', ratePerPlate: 1000 }
+    ];
+  }
+  readonly wastagePercentOptions: readonly number[] = Array.from({ length: 15 }, (_, index) => index + 1);
 
   // Dropdown UI selections (supports Master list + '__CUSTOM__' walk-in/manual entry)
   selectedCustomerOption: string = '';
@@ -3178,9 +3420,21 @@ export class ProductionSheetComponent implements OnInit {
     return isA4 && quantity > 0;
   }
 
-  get a4ParentSheetsRequired(): number {
+  get a4BaseSheetsRequired(): number {
     const quantity = Math.max(0, Number(this.jobSheetForm?.get('quantity')?.value) || 0);
     return Math.ceil(quantity / 8);
+  }
+
+  get selectedWastagePercent(): number {
+    return Math.min(15, Math.max(0, Number(this.extSpecs.wastagePercent) || 0));
+  }
+
+  get a4WasteSheets(): number {
+    return Math.ceil(this.a4BaseSheetsRequired * (this.selectedWastagePercent / 100));
+  }
+
+  get a4ParentSheetsRequired(): number {
+    return this.a4BaseSheetsRequired + this.a4WasteSheets;
   }
 
   get a4RimEquivalent(): number {
@@ -3244,6 +3498,12 @@ export class ProductionSheetComponent implements OnInit {
       wastagePercent: 0,
       printingColorType: '',
       customInkNames: '',
+      plateType: '',
+      plateSizeCode: '',
+      filmType: '',
+      printingCostMethod: 'Per Sheet',
+      printingCostRate: null as number | null,
+      printingCostQuantity: null as number | null,
       customMethodRate: null as number | null,
       customMethodUnit: 'Impression',
       customMethodSetup: null as number | null,
@@ -3414,7 +3674,7 @@ export class ProductionSheetComponent implements OnInit {
   formatColorDropdownLabel(col: string): string {
     const numMatch = (col || '').match(/\d+/);
     const n = numMatch ? Number(numMatch[0]) : 1;
-    const rate = this.getProcessRate('PrintingColor', col, n * 350);
+    const rate = this.getProcessRate('PrintingColor', col, n * 500);
     const label = n === 4 ? '4 Colors (CMYK)' : col;
     return `${label} — Rs. ${rate.toLocaleString('en-PK')} / 1,000 Sheets`;
   }
@@ -3497,6 +3757,29 @@ export class ProductionSheetComponent implements OnInit {
     const sideNorm = (v.printingSide || '').toLowerCase();
     const sideMult = (sideNorm.includes('double') || sideNorm.includes('both') || sideNorm.includes('2')) ? 2 : 1;
     return colors * sideMult;
+  }
+
+  get calculatedPrintingCost(): number {
+    const rate = Math.max(0, Number(this.extSpecs.printingCostRate) || 0);
+    const quantity = Math.max(
+      0,
+      Number(this.extSpecs.printingCostQuantity) || Number(this.jobSheetForm?.get('quantity')?.value) || 0
+    );
+    if (rate <= 0) return 0;
+
+    let total = 0;
+    switch (this.extSpecs.printingCostMethod) {
+      case 'Per 1,000':
+        total = rate * Math.ceil(quantity / 1000);
+        break;
+      case 'Lump Sum':
+        total = rate;
+        break;
+      default:
+        total = rate * quantity;
+        break;
+    }
+    return Math.round(total * 100) / 100;
   }
 
   get estimatedPrintingDurationDays(): number | null {
@@ -3616,7 +3899,7 @@ export class ProductionSheetComponent implements OnInit {
     const machVal = (v.printingMachine || '').trim();
     if (!machVal) {
       this.selectedMachineOption = '';
-    } else if (this.printingMachineOptions.includes(machVal)) {
+    } else if (this.printingMachineOptions.some(machine => machine.name === machVal)) {
       this.selectedMachineOption = machVal;
     } else {
       this.selectedMachineOption = '';
@@ -3691,8 +3974,12 @@ export class ProductionSheetComponent implements OnInit {
 
     let printingCost = 0;
     const printingNotes: string[] = [];
-    if (qty > 0 && (v.printingMachine || colorCount > 0 || methodLabel)) {
-      if (methodVal === 'Digital Printing B&W') {
+    if (qty > 0 && (v.printingMachine || colorCount > 0 || methodLabel || this.calculatedPrintingCost > 0)) {
+      if (this.calculatedPrintingCost > 0) {
+        printingCost = this.calculatedPrintingCost;
+        const configuredQty = Number(this.extSpecs.printingCostQuantity) || qty;
+        printingNotes.push(`${this.extSpecs.printingCostMethod || 'Per Sheet'} · ${configuredQty.toLocaleString('en-PK')} sheets`);
+      } else if (methodVal === 'Digital Printing B&W') {
         const rate = this.getProcessRate('PrintingMethod', 'Digital Printing B&W', 12);
         printingCost = rate * qty * sideMult;
         printingNotes.push(`Rs. ${rate}/A4 Side`);
@@ -3736,7 +4023,7 @@ export class ProductionSheetComponent implements OnInit {
           const setup = Math.max(0, Number(this.extSpecs.customMachineSetup) || 0);
           printingCost = (plRate * colorsEff * sideMult) + (pRate * colorsEff * blocks * sideMult) + setup;
         } else if (colorCount > 0) {
-          const colorRate = this.getProcessRate('PrintingColor', v.printingColors, colorCount * 350);
+          const colorRate = this.getProcessRate('PrintingColor', v.printingColors, colorCount * 500);
           printingCost = colorRate * blocks * sideMult;
           printingNotes.push(`Ref Rs. ${colorRate}/1,000`);
         }

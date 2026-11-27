@@ -129,6 +129,19 @@ public class UpdatePaperCardPriceDto
     public decimal RatePerKg { get; set; }
 }
 
+public class PrintingMachinePriceDto
+{
+    public int Id { get; set; }
+    public string MachineName { get; set; } = string.Empty;
+    public decimal RatePerPlate { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+public class UpdatePrintingMachinePriceDto
+{
+    public decimal RatePerPlate { get; set; }
+}
+
 public class CalculateJobSheetCostRequestDto
 {
     public int Quantity { get; set; }

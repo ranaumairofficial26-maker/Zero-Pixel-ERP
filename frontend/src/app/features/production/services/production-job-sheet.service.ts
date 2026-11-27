@@ -72,6 +72,13 @@ export interface PaperCardPrice {
   updatedAt: string;
 }
 
+export interface PrintingMachinePrice {
+  id: number;
+  machineName: string;
+  ratePerPlate: number;
+  updatedAt: string;
+}
+
 export interface CalculateJobSheetCostRequest {
   quantity: number;
   paperSize?: string;
@@ -207,6 +214,14 @@ export class ProductionJobSheetService {
 
   updatePaperCardPrice(materialId: number, ratePerKg: number): Observable<PaperCardPrice> {
     return this.http.put<PaperCardPrice>(`${this.apiUrl}/paper-card-prices/${materialId}`, { ratePerKg }).pipe(timeout(15000));
+  }
+
+  getPrintingMachinePrices(): Observable<PrintingMachinePrice[]> {
+    return this.http.get<PrintingMachinePrice[]>(`${this.apiUrl}/printing-machine-prices`).pipe(timeout(15000));
+  }
+
+  updatePrintingMachinePrice(id: number, ratePerPlate: number): Observable<PrintingMachinePrice> {
+    return this.http.put<PrintingMachinePrice>(`${this.apiUrl}/printing-machine-prices/${id}`, { ratePerPlate }).pipe(timeout(15000));
   }
 
   calculateJobCost(request: CalculateJobSheetCostRequest): Observable<CalculateJobSheetCostResponse> {

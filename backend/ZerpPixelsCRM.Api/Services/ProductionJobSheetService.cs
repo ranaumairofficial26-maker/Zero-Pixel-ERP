@@ -85,16 +85,16 @@ public class ProductionJobSheetService : IProductionJobSheetService
         var defaults = new List<ProductionProcessRate>
         {
             // 2.2 Printing Colors (illustrative per 1,000 press sheets, single-side reference only)
-            new() { Process = "PrintingColor", OptionKey = "1 Color", OptionLabel = "1 Color", Price = 350m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
-            new() { Process = "PrintingColor", OptionKey = "2 Colors", OptionLabel = "2 Colors", Price = 700m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
-            new() { Process = "PrintingColor", OptionKey = "3 Colors", OptionLabel = "3 Colors", Price = 1050m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 3 },
-            new() { Process = "PrintingColor", OptionKey = "4 Colors", OptionLabel = "4 Colors (CMYK)", Price = 1400m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 4 },
-            new() { Process = "PrintingColor", OptionKey = "5 Colors", OptionLabel = "5 Colors", Price = 1750m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
-            new() { Process = "PrintingColor", OptionKey = "6 Colors", OptionLabel = "6 Colors", Price = 2100m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 6 },
-            new() { Process = "PrintingColor", OptionKey = "7 Colors", OptionLabel = "7 Colors", Price = 2450m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 7 },
-            new() { Process = "PrintingColor", OptionKey = "8 Colors", OptionLabel = "8 Colors", Price = 2800m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 8 },
-            new() { Process = "PrintingColor", OptionKey = "9 Colors", OptionLabel = "9 Colors", Price = 3150m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 9 },
-            new() { Process = "PrintingColor", OptionKey = "10 Colors", OptionLabel = "10 Colors", Price = 3500m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 10 },
+            new() { Process = "PrintingColor", OptionKey = "1 Color", OptionLabel = "1 Color", Price = 500m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
+            new() { Process = "PrintingColor", OptionKey = "2 Colors", OptionLabel = "2 Colors", Price = 1000m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
+            new() { Process = "PrintingColor", OptionKey = "3 Colors", OptionLabel = "3 Colors", Price = 1500m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 3 },
+            new() { Process = "PrintingColor", OptionKey = "4 Colors", OptionLabel = "4 Colors (CMYK)", Price = 2000m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 4 },
+            new() { Process = "PrintingColor", OptionKey = "5 Colors", OptionLabel = "5 Colors", Price = 2500m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
+            new() { Process = "PrintingColor", OptionKey = "6 Colors", OptionLabel = "6 Colors", Price = 3000m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 6 },
+            new() { Process = "PrintingColor", OptionKey = "7 Colors", OptionLabel = "7 Colors", Price = 3500m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 7 },
+            new() { Process = "PrintingColor", OptionKey = "8 Colors", OptionLabel = "8 Colors", Price = 4000m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 8 },
+            new() { Process = "PrintingColor", OptionKey = "9 Colors", OptionLabel = "9 Colors", Price = 4500m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 9 },
+            new() { Process = "PrintingColor", OptionKey = "10 Colors", OptionLabel = "10 Colors", Price = 5000m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 10 },
 
             // 2.4 Printing Methods
             new() { Process = "PrintingMethod", OptionKey = "Offset Printing", OptionLabel = "Offset Printing", Price = 350m, PricingUnit = "Color Rate Unit", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
@@ -212,6 +212,51 @@ public class ProductionJobSheetService : IProductionJobSheetService
             MaterialName = material.MaterialName,
             RatePerKg = material.DefaultRatePerKg.Value,
             UpdatedAt = material.UpdatedAt
+        };
+    }
+
+    public async Task<List<PrintingMachinePriceDto>> GetPrintingMachinePricesAsync()
+    {
+        var managedNames = new[] { "ROTA GTO 46", "ROTA GTO 52", "Solna 125", "Heidelberg" };
+        return await _db.PrintingMachineRates
+            .AsNoTracking()
+            .Where(m => m.IsActive && managedNames.Contains(m.MachineName))
+            .OrderBy(m => m.DisplayOrder)
+            .Select(m => new PrintingMachinePriceDto
+            {
+                Id = m.Id,
+                MachineName = m.MachineName,
+                RatePerPlate = m.PrintPerPlate,
+                UpdatedAt = m.UpdatedAt
+            })
+            .ToListAsync();
+    }
+
+    public async Task<PrintingMachinePriceDto> UpdatePrintingMachinePriceAsync(
+        int id,
+        UpdatePrintingMachinePriceDto dto)
+    {
+        if (dto.RatePerPlate <= 0m)
+            throw new ArgumentException("Rate per plate must be greater than zero.");
+
+        var managedNames = new[] { "ROTA GTO 46", "ROTA GTO 52", "Solna 125", "Heidelberg" };
+        var machine = await _db.PrintingMachineRates.FirstOrDefaultAsync(m => m.Id == id)
+            ?? throw new KeyNotFoundException($"Printing machine with ID {id} not found.");
+
+        if (!managedNames.Contains(machine.MachineName))
+            throw new ArgumentException("This printing machine price cannot be managed here.");
+
+        machine.PrintPerPlate = Math.Round(dto.RatePerPlate, 2, MidpointRounding.AwayFromZero);
+        machine.PrintPerSet = machine.PrintPerPlate * 4m;
+        machine.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        return new PrintingMachinePriceDto
+        {
+            Id = machine.Id,
+            MachineName = machine.MachineName,
+            RatePerPlate = machine.PrintPerPlate,
+            UpdatedAt = machine.UpdatedAt
         };
     }
 
@@ -367,7 +412,7 @@ public class ProductionJobSheetService : IProductionJobSheetService
                 else if (colorCount > 0)
                 {
                     // Reference fallback only when no machine is chosen yet
-                    var colorRate = FindRate("PrintingColor", $"{colorCount} Color{(colorCount > 1 ? "s" : "")}", colorCount * 350m);
+                    var colorRate = FindRate("PrintingColor", $"{colorCount} Color{(colorCount > 1 ? "s" : "")}", colorCount * 500m);
                     printingCost = colorRate * blocks * sideMult;
                 }
             }
