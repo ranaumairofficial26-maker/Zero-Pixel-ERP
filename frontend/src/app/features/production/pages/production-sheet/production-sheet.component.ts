@@ -3383,8 +3383,7 @@ export class ProductionSheetComponent implements OnInit {
     if (!gsmCtrl) return;
 
     const defaultGsm = matched?.defaultGsm ? Number(matched.defaultGsm) : null;
-    const isCard = value.trim().toLowerCase().includes('card');
-    gsmCtrl.setValue(!isCard && defaultGsm && this.gsmOptions?.includes(defaultGsm) ? defaultGsm : null);
+    gsmCtrl.setValue(this.gsmOptions === null && defaultGsm ? defaultGsm : null);
   }
 
   onMachineOptionChange(value: string): void {
