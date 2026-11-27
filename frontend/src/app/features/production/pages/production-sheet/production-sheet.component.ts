@@ -203,14 +203,20 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
               <!-- Job Name / Description -->
               <div class="form-field">
                 <label for="jobName" class="field-label required">Job Name / Description</label>
-                <input 
-                  type="text" 
+                <select
                   id="jobName" 
                   formControlName="jobName" 
-                  class="form-control"
-                  placeholder="Enter printing job name (e.g. Business Cards Printing)"
+                  class="form-select"
+                  (change)="onJobNameChange()"
                   [class.is-invalid]="isFieldInvalid('jobName')"
-                />
+                >
+                  <option value="">-- Select job name --</option>
+                  <option value="Brochers">Brochers</option>
+                  <option value="Envelope">Envelope</option>
+                  <option value="Posters">Posters</option>
+                  <option value="Flyers / Leaflets">Flyers / Leaflets</option>
+                  <option value="Letter heads / Pads">Letter heads / Pads</option>
+                </select>
                 <div class="invalid-feedback" *ngIf="isFieldInvalid('jobName')">
                   Job name or description is required.
                 </div>
@@ -233,7 +239,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 </div>
               </div>
 
-              <!-- Job Size (Dropdown + Custom) -->
+              <!-- Job Size (filtered by the selected job name) -->
               <div class="form-field">
                 <label for="paperSizeSelect" class="field-label">Job Size</label>
                 <select
@@ -242,25 +248,16 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   [ngModel]="selectedPaperSizeOption"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="onPaperSizeOptionChange($event)"
+                  [disabled]="jobSizeOptions.length === 0"
                 >
-                  <option value="">-- Select Paper Size --</option>
-                  <option *ngFor="let ps of paperSizes" [value]="ps.sizeName">
-                    {{ ps.sizeName }}
+                  <option value="">-- Select Job Size --</option>
+                  <option *ngFor="let size of jobSizeOptions" [value]="size">
+                    {{ size }}
                   </option>
-                  <option value="__CUSTOM__">Other / Custom Size</option>
                 </select>
-                <input
-                  *ngIf="selectedPaperSizeOption === '__CUSTOM__'"
-                  type="text"
-                  id="paperSize"
-                  formControlName="paperSize"
-                  class="form-control"
-                  style="margin-top: 0.45rem;"
-                  placeholder="Enter custom size (e.g. 23 × 36 inches)"
-                />
               </div>
 
-              <!-- Paper / Card Type (Dropdown + Custom) -->
+              <!-- Paper / Card Type (database-backed dropdown) -->
               <div class="form-field">
                 <label for="paperTypeSelect" class="field-label">Paper / Card Type</label>
                 <select
@@ -270,35 +267,44 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="onPaperTypeOptionChange($event)"
                 >
-                  <option value="">-- Select Paper / Material --</option>
+                  <option value="">-- Select Paper / Card Type --</option>
                   <option *ngFor="let m of materials" [value]="m.materialName">
                     {{ m.materialName }}
                   </option>
-                  <option value="__CUSTOM__">Other / Custom Material</option>
                 </select>
-                <input
-                  *ngIf="selectedPaperTypeOption === '__CUSTOM__'"
-                  type="text"
-                  id="paperType"
-                  formControlName="paperType"
-                  class="form-control"
-                  style="margin-top: 0.45rem;"
-                  placeholder="Enter material name (e.g. Art Card)"
-                />
               </div>
 
               <!-- GSM -->
               <div class="form-field">
                 <label for="gsm" class="field-label">GSM</label>
-                <input 
-                  type="number" 
-                  id="gsm" 
-                  formControlName="gsm" 
-                  class="form-control"
-                  placeholder="Enter paper GSM (e.g. 300)"
-                  min="1"
-                  [class.is-invalid]="isFieldInvalid('gsm')"
-                />
+                <ng-container *ngIf="gsmOptions as options; else manualGsmInput">
+                  <select
+                    id="gsmPreset"
+                    class="form-select"
+                    [ngModel]="isCustomGsm ? '__CUSTOM__' : jobSheetForm.get('gsm')?.value"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="onGsmOptionChange($event)"
+                    [class.is-invalid]="isFieldInvalid('gsm')"
+                  >
+                    <option [ngValue]="null">-- Select GSM --</option>
+                    <option *ngFor="let gsm of options" [ngValue]="gsm">
+                      {{ gsmOptionLabel(gsm) }}
+                    </option>
+                    <option *ngIf="hasCustomGsmOption" value="__CUSTOM__">Custom</option>
+                  </select>
+                  <ng-container *ngIf="isCustomGsm" [ngTemplateOutlet]="manualGsmInput"></ng-container>
+                </ng-container>
+                <ng-template #manualGsmInput>
+                  <input
+                    type="number"
+                    id="gsm"
+                    formControlName="gsm"
+                    class="form-control"
+                    placeholder="Enter GSM manually"
+                    min="1"
+                    [class.is-invalid]="isFieldInvalid('gsm')"
+                  />
+                </ng-template>
                 <div class="invalid-feedback" *ngIf="isFieldInvalid('gsm')">
                   GSM must be a positive number.
                 </div>
@@ -2965,6 +2971,79 @@ export class ProductionSheetComponent implements OnInit {
   selectedPaperTypeOption: string = '';
   selectedMachineOption: string = '';
   selectedJobSupplierId: number | null = null;
+  isCustomGsm = false;
+
+  private readonly jobSizesByName: Readonly<Record<string, readonly string[]>> = {
+    'Letter heads / Pads': [
+      'A5 size',
+      'A4 size',
+      'Letter size',
+      '4.7 x 7 Rough Pads',
+      '5.35 x 8.5 N/L Division',
+      '7 x 9.5 Center Pads size'
+    ],
+    'Flyers / Leaflets': [
+      'A3',
+      'A4',
+      'A5',
+      'Flyer 1 Letter size (8.125 x 11.125)',
+      'Flyer 2 A4 size (8.269 x 11.27)',
+      'A5 is Half of A4',
+      'A3 is Double of A4',
+      'A2 is Double of A3',
+      'B1-Fold Leaflet A4',
+      'Tri-Fold Leaflet Legal (8.5 x 14)'
+    ],
+    'Brochers': [
+      'Small Profiler 4 pages',
+      'Small Profiler 8 pages',
+      'Small Profiler 12 pages',
+      'Small Profiler 16 pages'
+    ],
+    'Envelope': [
+      '9 x 4',
+      '4.7 x 7',
+      'A4 size',
+      'A5 size',
+      'Files folder / Doctor files'
+    ],
+    'Posters': [
+      'A3',
+      'A4',
+      '1.7 x 2.2',
+      '19 x 29',
+      '14 x 19',
+      '12 x 18'
+    ]
+  };
+
+  get jobSizeOptions(): readonly string[] {
+    const jobName = (this.jobSheetForm?.get('jobName')?.value || '').trim();
+    return this.jobSizesByName[jobName] || [];
+  }
+
+  private readonly cardGsmOptions: readonly number[] = [
+    210, 240, 250, 260, 270, 280, 300, 350
+  ];
+
+  private readonly paperGsmOptions: readonly number[] = [
+    55, 68, 70, 80, 90, 100, 113, 128, 140
+  ];
+
+  get gsmOptions(): readonly number[] | null {
+    const materialName = (this.jobSheetForm?.get('paperType')?.value || '').trim().toLowerCase();
+    if (materialName.includes('card')) return this.cardGsmOptions;
+    if (materialName.includes('paper')) return this.paperGsmOptions;
+    return null;
+  }
+
+  get hasCustomGsmOption(): boolean {
+    return this.gsmOptions !== null;
+  }
+
+  gsmOptionLabel(gsm: number): string {
+    return gsm === 90 && this.hasCustomGsmOption ? '90/95 GSM' : `${gsm} GSM`;
+  }
 
   // Extended Printing & Finishing Costing Specs (persisted inside costSnapshotJson)
   extSpecs = this.createDefaultExtSpecs();
@@ -3274,23 +3353,38 @@ export class ProductionSheetComponent implements OnInit {
     this.selectedPaperSizeOption = value;
     const ctrl = this.jobSheetForm.get('paperSize');
     if (!ctrl) return;
-    ctrl.setValue(value === '__CUSTOM__' ? '' : value);
+    ctrl.setValue(value);
+  }
+
+  onJobNameChange(): void {
+    const currentSize = (this.jobSheetForm.get('paperSize')?.value || '').trim();
+    if (currentSize && this.jobSizeOptions.includes(currentSize)) return;
+
+    this.selectedPaperSizeOption = '';
+    this.jobSheetForm.get('paperSize')?.setValue('');
+  }
+
+  onGsmOptionChange(value: number | string | null): void {
+    const gsmCtrl = this.jobSheetForm.get('gsm');
+    if (!gsmCtrl) return;
+
+    this.isCustomGsm = value === '__CUSTOM__';
+    gsmCtrl.setValue(this.isCustomGsm || value == null || value === '' ? null : Number(value));
   }
 
   onPaperTypeOptionChange(value: string): void {
     this.selectedPaperTypeOption = value;
+    this.isCustomGsm = false;
     const ctrl = this.jobSheetForm.get('paperType');
     if (!ctrl) return;
-    if (value === '__CUSTOM__') {
-      ctrl.setValue('');
-    } else {
-      ctrl.setValue(value);
-      const matched = this.materials.find(m => m.materialName === value);
-      const gsmCtrl = this.jobSheetForm.get('gsm');
-      if (matched?.defaultGsm && gsmCtrl && !gsmCtrl.value) {
-        gsmCtrl.setValue(matched.defaultGsm);
-      }
-    }
+    ctrl.setValue(value);
+    const matched = this.materials.find(m => m.materialName === value);
+    const gsmCtrl = this.jobSheetForm.get('gsm');
+    if (!gsmCtrl) return;
+
+    const defaultGsm = matched?.defaultGsm ? Number(matched.defaultGsm) : null;
+    const isCard = value.trim().toLowerCase().includes('card');
+    gsmCtrl.setValue(!isCard && defaultGsm && this.gsmOptions?.includes(defaultGsm) ? defaultGsm : null);
   }
 
   onMachineOptionChange(value: string): void {
@@ -3315,21 +3409,28 @@ export class ProductionSheetComponent implements OnInit {
 
     const sizeVal = (v.paperSize || '').trim();
     if (!sizeVal) {
-      if (this.selectedPaperSizeOption !== '__CUSTOM__') this.selectedPaperSizeOption = '';
-    } else if (this.paperSizes.some(p => p.sizeName === sizeVal)) {
+      this.selectedPaperSizeOption = '';
+    } else if (this.jobSizeOptions.includes(sizeVal)) {
       this.selectedPaperSizeOption = sizeVal;
-    } else if (this.paperSizes.length > 0) {
-      this.selectedPaperSizeOption = '__CUSTOM__';
+    } else {
+      this.selectedPaperSizeOption = '';
     }
 
     const typeVal = (v.paperType || '').trim();
     if (!typeVal) {
-      if (this.selectedPaperTypeOption !== '__CUSTOM__') this.selectedPaperTypeOption = '';
+      this.selectedPaperTypeOption = '';
     } else if (this.materials.some(m => m.materialName === typeVal)) {
       this.selectedPaperTypeOption = typeVal;
     } else if (this.materials.length > 0) {
-      this.selectedPaperTypeOption = '__CUSTOM__';
+      this.selectedPaperTypeOption = '';
     }
+
+    const gsmValue = Number(v.gsm) || null;
+    this.isCustomGsm = !!(
+      this.hasCustomGsmOption &&
+      gsmValue &&
+      !this.gsmOptions?.includes(gsmValue)
+    );
 
     const pSheetVal = (v.printingSheetSize || '').trim();
     if (!pSheetVal) {
