@@ -309,6 +309,23 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   GSM must be a positive number.
                 </div>
               </div>
+
+              <!-- Printing Machine -->
+              <div class="form-field">
+                <label for="jobPrintingMachine" class="field-label">Printing Machine</label>
+                <select
+                  id="jobPrintingMachine"
+                  class="form-select"
+                  [ngModel]="selectedMachineOption"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="onMachineOptionChange($event)"
+                >
+                  <option value="">-- Select Printing Machine --</option>
+                  <option *ngFor="let machineName of printingMachineOptions" [value]="machineName">
+                    {{ machineName }}
+                  </option>
+                </select>
+              </div>
             </div>
           </section>
 
@@ -446,32 +463,6 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.customMethodSetup" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Setup Charges (PKR)" />
                 </div>
                 <input type="text" class="form-control" style="margin-top: 0.4rem;" [(ngModel)]="extSpecs.customMethodNotes" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Additional method notes (optional)" />
-              </div>
-
-              <!-- 2.5 Printing Machine (Dynamic from Printing Intelligence Master Data) -->
-              <div class="form-field">
-                <label for="printingMachineSelect" class="field-label">Printing Machine</label>
-                <select
-                  id="printingMachineSelect"
-                  class="form-select"
-                  [ngModel]="selectedMachineOption"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="onMachineOptionChange($event)"
-                >
-                  <option value="">-- Select Printing Machine --</option>
-                  <option *ngFor="let r of machineRates" [value]="r.machineName">
-                    {{ r.machineName }} — Print Rs. {{ r.printPerPlate | number:'1.0-0' }} · Plate Rs. {{ r.printingPlate | number:'1.0-0' }} (Set: Rs. {{ r.printPerSet | number:'1.0-0' }} / Rs. {{ r.platePerSet | number:'1.0-0' }})
-                  </option>
-                  <option value="__CUSTOM__">Other / Custom Machine — Manual Rate</option>
-                </select>
-                <ng-container *ngIf="selectedMachineOption === '__CUSTOM__'">
-                  <input type="text" id="printingMachine" formControlName="printingMachine" class="form-control" style="margin-top: 0.45rem;" placeholder="Enter custom machine name" />
-                  <div class="inline-sub-grid-3" style="margin-top: 0.4rem;">
-                    <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.customMachinePrintRate" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Print / Plate (PKR)" />
-                    <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.customMachinePlateRate" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Plate Cost (PKR)" />
-                    <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.customMachineSetup" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Setup (PKR)" />
-                  </div>
-                </ng-container>
               </div>
 
               <!-- 2.6 Printing Operator + Optional Separate Shift Labour -->
@@ -2963,6 +2954,13 @@ export class ProductionSheetComponent implements OnInit {
   materials: PrintingMaterial[] = [];
   machineRates: PrintingMachineRate[] = [];
   processRates: ProductionProcessRate[] = [];
+  readonly printingMachineOptions: readonly string[] = [
+    'Solna',
+    'GTO 46',
+    'GTO 52',
+    'Solna 125',
+    'Heidelberg'
+  ];
 
   // Dropdown UI selections (supports Master list + '__CUSTOM__' walk-in/manual entry)
   selectedCustomerOption: string = '';
@@ -3442,11 +3440,11 @@ export class ProductionSheetComponent implements OnInit {
 
     const machVal = (v.printingMachine || '').trim();
     if (!machVal) {
-      if (this.selectedMachineOption !== '__CUSTOM__') this.selectedMachineOption = '';
-    } else if (this.machineRates.some(r => r.machineName === machVal)) {
+      this.selectedMachineOption = '';
+    } else if (this.printingMachineOptions.includes(machVal)) {
       this.selectedMachineOption = machVal;
-    } else if (this.machineRates.length > 0) {
-      this.selectedMachineOption = '__CUSTOM__';
+    } else {
+      this.selectedMachineOption = '';
     }
   }
 
