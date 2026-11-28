@@ -231,7 +231,7 @@ public class PrintingIntelligenceSeeder
         {
             new()
             {
-                MaterialName = "ART CARD",
+                MaterialName = "Art Card",
                 DefaultLength = 25m,
                 DefaultWidth = 36m,
                 DefaultGsm = 300m,
@@ -242,6 +242,9 @@ public class PrintingIntelligenceSeeder
                 DefaultConversionFactor = 3100m,
                 IsActive = true
             },
+            new() { MaterialName = "Bleach Board", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
+            new() { MaterialName = "Art Paper", DefaultRatePerKg = 410m, DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
+            new() { MaterialName = "Matt Paper", DefaultRatePerKg = 410m, DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
             new()
             {
                 MaterialName = "Offset Paper",
@@ -254,18 +257,17 @@ public class PrintingIntelligenceSeeder
                 PricingMethod = "RatePerKg",
                 IsActive = true
             },
-            new() { MaterialName = "Art Paper", DefaultRatePerKg = 410m, DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
-            new() { MaterialName = "Matt Paper", DefaultRatePerKg = 410m, DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
-            new() { MaterialName = "Carbonless Paper", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
-            new() { MaterialName = "FLYING PAPER", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
-            new() { MaterialName = "Bleach Card", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
-            new() { MaterialName = "Box Board", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
-            new() { MaterialName = "Sticker", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "DirectSheetPrice", IsActive = true }
+            new() { MaterialName = "Flying Paper", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
+            new() { MaterialName = "Carbonless China", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
+            new() { MaterialName = "Carbonless Indonesia", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "RatePerKg", IsActive = true },
+            new() { MaterialName = "Sticker China", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "DirectSheetPrice", IsActive = true },
+            new() { MaterialName = "Sticker Lyntec", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "DirectSheetPrice", IsActive = true },
+            new() { MaterialName = "Sticker Local / SF", DefaultConversionFactor = 3100m, DefaultSheetsPerRim = 500, PricingMethod = "DirectSheetPrice", IsActive = true }
         };
 
         _context.PrintingMaterials.AddRange(materials);
         await _context.SaveChangesAsync();
-        _logger.LogInformation("Seeded 8 default printing materials successfully");
+        _logger.LogInformation("Seeded 11 default printing materials successfully");
     }
 
     private async Task SeedCostCategoriesAsync()

@@ -125,7 +125,9 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
 
         <!-- Main Form Container -->
         <form [formGroup]="jobSheetForm" (ngSubmit)="onSaveAndPrint()" class="job-sheet-form" novalidate>
-          
+          <div class="job-sheet-layout has-a4-sidebar">
+            <div class="job-sheet-main-column">
+
           <!-- STEP 3: Job Information Section -->
           <section class="form-section">
             <div class="section-header">
@@ -444,62 +446,89 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     <strong>Rs. {{ calculatedPrintingCost | number:'1.0-2' }}</strong>
                   </div>
                 </div>
+
+                <!-- Lamination -->
+                <div class="job-printing-card lamination-cost-card">
+                  <div class="job-printing-card-title">
+                    <span>6</span>
+                    <div>
+                      <strong>Lamination</strong>
+                      <small>Select lamination type (if required)</small>
+                    </div>
+                  </div>
+
+                  <div class="cost-method-row">
+                    <label>Lamination Type</label>
+                    <div class="radio-row">
+                      <label class="radio-inline"><input type="radio" formControlName="lamination" value="" /> None</label>
+                      <label class="radio-inline"><input type="radio" formControlName="lamination" value="Gloss" /> Glossy</label>
+                      <label class="radio-inline"><input type="radio" formControlName="lamination" value="Matte" /> Matte</label>
+                    </div>
+                  </div>
+
+                  <div class="cost-method-row">
+                    <label>Lamination Cost Method</label>
+                    <div class="radio-row">
+                      <label class="radio-inline"><input type="radio" name="laminationCostMethod" value="Per Sheet" [(ngModel)]="extSpecs.laminationCostMethod" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /> Per Sheet</label>
+                      <label class="radio-inline"><input type="radio" name="laminationCostMethod" value="Per 1,000" [(ngModel)]="extSpecs.laminationCostMethod" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /> Per 1,000</label>
+                      <label class="radio-inline"><input type="radio" name="laminationCostMethod" value="Lump Sum" [(ngModel)]="extSpecs.laminationCostMethod" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /> Lump Sum</label>
+                    </div>
+                  </div>
+
+                  <div class="lamination-cost-grid">
+                    <div class="mini-field">
+                      <label for="laminationCostRate">Rate (PKR)</label>
+                      <input id="laminationCostRate" type="number" min="0" step="0.01" class="form-control" [(ngModel)]="extSpecs.laminationCostRate" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="e.g. 0.75" />
+                    </div>
+                    <div class="mini-field">
+                      <label for="laminationCostQuantity">Quantity (Sheets)</label>
+                      <input id="laminationCostQuantity" type="number" min="0" class="form-control" [(ngModel)]="extSpecs.laminationCostQuantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Uses Job Quantity if blank" />
+                    </div>
+                    <div class="printing-cost-total lamination-cost-total">
+                      <span>Lamination Cost</span>
+                      <strong>Rs. {{ calculatedLaminationCost | number:'1.0-2' }}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Spot Color -->
+                <div class="job-printing-card spot-color-card">
+                  <div class="job-printing-card-title">
+                    <span>7</span>
+                    <div>
+                      <strong>Add Spot Color</strong>
+                      <small>Enable and select the required number of spot colors</small>
+                    </div>
+                  </div>
+
+                  <label class="spot-color-toggle">
+                    <input
+                      type="checkbox"
+                      [(ngModel)]="extSpecs.spotColorEnabled"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onSpotColorToggle($event)"
+                    />
+                    <span>Add Spot Color</span>
+                  </label>
+
+                  <div class="mini-field spot-color-count" *ngIf="extSpecs.spotColorEnabled">
+                    <label for="spotColorCount">Number of Spot Colors</label>
+                    <select
+                      id="spotColorCount"
+                      class="form-select"
+                      [(ngModel)]="extSpecs.spotColorCount"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onExtSpecChange()"
+                    >
+                      <option [ngValue]="null">-- Select Colors --</option>
+                      <option *ngFor="let count of spotColorCountOptions" [ngValue]="count">
+                        {{ count }} {{ count === 1 ? 'Color' : 'Colors' }}
+                      </option>
+                    </select>
+                  </div>
+                </div>
               </div>
 
-              <!-- A4 Parent Sheet / Rim Calculation -->
-              <div class="paper-usage-box" *ngIf="showA4PaperCalculation">
-                <div class="paper-usage-heading">
-                  <span class="paper-usage-icon">📐</span>
-                  <div>
-                    <strong>A4 Paper Usage</strong>
-                    <small>25 × 36 parent sheet · 8 A4 per sheet</small>
-                  </div>
-                </div>
-
-                <div class="paper-usage-results">
-                  <div class="paper-usage-result">
-                    <span>Base Sheets</span>
-                    <strong>{{ a4BaseSheetsRequired | number:'1.0-0' }}</strong>
-                    <small>Before wastage</small>
-                  </div>
-                  <div class="paper-usage-result waste-result">
-                    <span>Waste Sheets ({{ selectedWastagePercent }}%)</span>
-                    <strong>{{ a4WasteSheets | number:'1.0-0' }}</strong>
-                    <small>Extra 25 × 36 sheets</small>
-                  </div>
-                  <div class="paper-usage-result">
-                    <span>Total Sheets</span>
-                    <strong>{{ a4ParentSheetsRequired | number:'1.0-0' }}</strong>
-                    <small>Including wastage</small>
-                  </div>
-                  <div class="paper-usage-result">
-                    <span>Rim Required</span>
-                    <strong>{{ a4RimEquivalent | number:'1.0-3' }}</strong>
-                    <small>500 sheets per rim · Buy {{ a4FullRimsRequired }} full rim(s)</small>
-                  </div>
-                </div>
-
-                <div class="paper-usage-formula">
-                  {{ jobSheetForm.get('quantity')?.value | number:'1.0-0' }} ÷ 8 =
-                  {{ a4BaseSheetsRequired }} base sheets ·
-                  {{ a4BaseSheetsRequired }} × {{ selectedWastagePercent }}% =
-                  {{ a4WasteSheets }} waste sheets
-                </div>
-                <div class="paper-usage-formula">
-                  {{ a4BaseSheetsRequired }} + {{ a4WasteSheets }} =
-                  {{ a4ParentSheetsRequired }} total sheets ·
-                  {{ a4ParentSheetsRequired }} ÷ 500 = {{ a4RimEquivalent | number:'1.0-3' }} rim
-                </div>
-                <div class="paper-usage-formula" *ngIf="a4RimWeightKg !== null">
-                  Rim weight: 25 × 36 × {{ jobSheetForm.get('gsm')?.value }} ÷ 3100 =
-                  {{ a4RimWeightKg | number:'1.2-2' }} kg
-                </div>
-                <div class="paper-usage-cost" *ngIf="a4RequiredPaperWeightKg !== null && selectedPaperRatePerKg !== null">
-                  <span>Used paper: <strong>{{ a4RequiredPaperWeightKg | number:'1.2-2' }} kg</strong></span>
-                  <span>Rate: <strong>Rs. {{ selectedPaperRatePerKg | number:'1.0-2' }}/kg</strong></span>
-                  <span>Paper cost: <strong>Rs. {{ a4EstimatedPaperCost | number:'1.0-2' }}</strong></span>
-                </div>
-              </div>
             </div>
           </section>
 
@@ -867,6 +896,66 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
               </div>
             </div>
           </section>
+
+            </div>
+
+            <!-- A4 usage stays visible on the right while the job sheet is completed -->
+            <aside class="a4-usage-sidebar">
+              <div class="paper-usage-box">
+                <div class="paper-usage-heading">
+                  <span class="paper-usage-icon">📐</span>
+                  <div>
+                    <strong>A4 Paper Usage</strong>
+                    <small>25 × 36 parent sheet · 8 A4 per sheet</small>
+                  </div>
+                </div>
+
+                <div class="paper-usage-results">
+                  <div class="paper-usage-result">
+                    <span>Base Sheets</span>
+                    <strong>{{ a4BaseSheetsRequired | number:'1.0-0' }}</strong>
+                    <small>Before wastage</small>
+                  </div>
+                  <div class="paper-usage-result waste-result">
+                    <span>Waste Sheets ({{ selectedWastagePercent }}%)</span>
+                    <strong>{{ a4WasteSheets | number:'1.0-0' }}</strong>
+                    <small>Extra 25 × 36 sheets</small>
+                  </div>
+                  <div class="paper-usage-result">
+                    <span>Total Sheets</span>
+                    <strong>{{ a4ParentSheetsRequired | number:'1.0-0' }}</strong>
+                    <small>Including wastage</small>
+                  </div>
+                  <div class="paper-usage-result">
+                    <span>Rim Required</span>
+                    <strong>{{ a4RimEquivalent | number:'1.0-3' }}</strong>
+                    <small>500 sheets per rim · Buy {{ a4FullRimsRequired }} full rim(s)</small>
+                  </div>
+                </div>
+
+                <div class="paper-usage-formula">
+                  {{ jobSheetForm.get('quantity')?.value | number:'1.0-0' }} ÷ 8 =
+                  {{ a4BaseSheetsRequired }} base sheets ·
+                  {{ a4BaseSheetsRequired }} × {{ selectedWastagePercent }}% =
+                  {{ a4WasteSheets }} waste sheets
+                </div>
+                <div class="paper-usage-formula">
+                  {{ a4BaseSheetsRequired }} + {{ a4WasteSheets }} =
+                  {{ a4ParentSheetsRequired }} total sheets ·
+                  {{ a4ParentSheetsRequired }} ÷ 500 = {{ a4RimEquivalent | number:'1.0-3' }} rim
+                </div>
+                <div class="paper-usage-formula" *ngIf="a4RimWeightKg !== null">
+                  Rim weight: 25 × 36 × {{ jobSheetForm.get('gsm')?.value }} ÷ 3100 =
+                  {{ a4RimWeightKg | number:'1.2-2' }} kg
+                </div>
+                <div class="paper-usage-cost" *ngIf="a4RequiredPaperWeightKg !== null && selectedPaperRatePerKg !== null">
+                  <span>Used paper: <strong>{{ a4RequiredPaperWeightKg | number:'1.2-2' }} kg</strong></span>
+                  <span>Rate: <strong>Rs. {{ selectedPaperRatePerKg | number:'1.0-2' }}/kg</strong></span>
+                  <span>Paper cost: <strong>Rs. {{ a4EstimatedPaperCost | number:'1.0-2' }}</strong></span>
+                </div>
+              </div>
+            </aside>
+          </div>
 
           <!-- INTERNAL COST & SUPPLIER BREAKDOWN (ADMIN ONLY — HIDDEN ON PRINT) -->
           <section class="form-card internal-cost-section no-print">
@@ -1380,7 +1469,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
     }
 
     .screen-view {
-      max-width: 1080px;
+      max-width: 1320px;
       margin: 0 auto;
     }
 
@@ -1570,6 +1659,42 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       gap: 24px;
     }
 
+    .job-sheet-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .job-sheet-layout.has-a4-sidebar {
+      grid-template-columns: minmax(0, 1fr) 380px;
+    }
+
+    .job-sheet-main-column {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .a4-usage-sidebar {
+      position: sticky;
+      top: 18px;
+      z-index: 3;
+    }
+
+    @media (max-width: 1080px) {
+      .job-sheet-layout,
+      .job-sheet-layout.has-a4-sidebar {
+        grid-template-columns: 1fr;
+      }
+
+      .a4-usage-sidebar {
+        position: static;
+        order: -1;
+      }
+    }
+
     /* Form Section Cards */
     .form-section {
       background: #ffffff;
@@ -1645,6 +1770,14 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 
       &.printing-cost-card {
+        grid-column: auto;
+      }
+
+      &.lamination-cost-card {
+        grid-column: auto;
+      }
+
+      &.spot-color-card {
         grid-column: 1 / -1;
       }
     }
@@ -1773,6 +1906,43 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       }
     }
 
+    .lamination-cost-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .lamination-cost-total {
+      grid-column: 1 / -1;
+      min-height: 39px;
+      margin-top: 0;
+    }
+
+    .spot-color-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      width: fit-content;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+
+      input {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        accent-color: #0284c7;
+        cursor: pointer;
+      }
+    }
+
+    .spot-color-count {
+      max-width: 340px;
+      margin-top: 13px;
+    }
+
     @media (max-width: 900px) {
       .job-printing-modules {
         grid-template-columns: 1fr;
@@ -1780,6 +1950,22 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
 
       .job-printing-card.printing-cost-card {
         grid-column: auto;
+      }
+
+      .job-printing-card.lamination-cost-card {
+        grid-column: auto;
+      }
+
+      .job-printing-card.spot-color-card {
+        grid-column: auto;
+      }
+
+      .lamination-cost-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .lamination-cost-total {
+        grid-column: 1 / -1;
       }
 
       .job-printing-fields.plate-grid {
@@ -1790,6 +1976,14 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
     @media (max-width: 560px) {
       .job-printing-fields.two-columns {
         grid-template-columns: 1fr;
+      }
+
+      .lamination-cost-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .lamination-cost-total {
+        grid-column: auto;
       }
     }
 
@@ -3474,6 +3668,7 @@ export class ProductionSheetComponent implements OnInit {
 
   // Extended Printing & Finishing Costing Specs (persisted inside costSnapshotJson)
   extSpecs = this.createDefaultExtSpecs();
+  readonly spotColorCountOptions = Array.from({ length: 10 }, (_, index) => index + 1);
   marginConfig = {
     overheadAmount: 0,
     profitPercent: 20,
@@ -3515,6 +3710,11 @@ export class ProductionSheetComponent implements OnInit {
       operatorShifts: 1,
       rushSurcharge: 0,
       laminationSides: 'Single Side',
+      laminationCostMethod: 'Per Sheet',
+      laminationCostRate: 0.75 as number | null,
+      laminationCostQuantity: null as number | null,
+      spotColorEnabled: false,
+      spotColorCount: null as number | null,
       customLaminationRate: null as number | null,
       customLaminationUnit: 'Sq. Ft.',
       dieToolRequired: false,
@@ -3698,6 +3898,13 @@ export class ProductionSheetComponent implements OnInit {
     this.persistCostAssignments();
   }
 
+  onSpotColorToggle(enabled: boolean): void {
+    if (!enabled) {
+      this.extSpecs.spotColorCount = null;
+    }
+    this.onExtSpecChange();
+  }
+
   saveMasterRate(rate: ProductionProcessRate): void {
     this.savingRateId = rate.id;
     this.sheetService.updateProcessRate(rate.id, {
@@ -3769,6 +3976,32 @@ export class ProductionSheetComponent implements OnInit {
 
     let total = 0;
     switch (this.extSpecs.printingCostMethod) {
+      case 'Per 1,000':
+        total = rate * Math.ceil(quantity / 1000);
+        break;
+      case 'Lump Sum':
+        total = rate;
+        break;
+      default:
+        total = rate * quantity;
+        break;
+    }
+    return Math.round(total * 100) / 100;
+  }
+
+  get calculatedLaminationCost(): number {
+    const laminationType = (this.jobSheetForm?.get('lamination')?.value || '').trim();
+    if (laminationType !== 'Gloss' && laminationType !== 'Matte') return 0;
+
+    const rate = Math.max(0, Number(this.extSpecs.laminationCostRate) || 0);
+    const quantity = Math.max(
+      0,
+      Number(this.extSpecs.laminationCostQuantity) || Number(this.jobSheetForm?.get('quantity')?.value) || 0
+    );
+    if (rate <= 0) return 0;
+
+    let total = 0;
+    switch (this.extSpecs.laminationCostMethod) {
       case 'Per 1,000':
         total = rate * Math.ceil(quantity / 1000);
         break;
@@ -4059,12 +4292,19 @@ export class ProductionSheetComponent implements OnInit {
     let lamCost = 0;
     let lamDetail = 'Not selected';
     if (qty > 0 && this.isActiveFinishing(lamOpt)) {
-      const lamRate = lamOpt === 'Other'
-        ? Math.max(0, Number(this.extSpecs.customLaminationRate) || 0)
-        : this.getProcessRate('Lamination', lamOpt, 2.80);
-      const unitLbl = lamOpt === 'Other' ? (this.extSpecs.customLaminationUnit || 'Sq. Ft.') : (lamOpt === 'Gloss' || lamOpt === 'Matte' ? 'Sq. Unit' : 'Sq. Ft.');
-      lamCost = Math.round(sheetArea * qty * lamSides * lamRate * 100) / 100;
-      lamDetail = `${lamOpt === 'Other' ? (v.laminationOther || 'Custom') : lamOpt} · Rs. ${lamRate}/${unitLbl} × ${(sheetArea * qty * lamSides).toFixed(1)}`;
+      if (lamOpt === 'Gloss' || lamOpt === 'Matte') {
+        const lamRate = Math.max(0, Number(this.extSpecs.laminationCostRate) || 0);
+        const lamQty = Math.max(0, Number(this.extSpecs.laminationCostQuantity) || qty);
+        lamCost = this.calculatedLaminationCost;
+        lamDetail = `${lamOpt === 'Gloss' ? 'Glossy' : 'Matte'} · ${this.extSpecs.laminationCostMethod || 'Per Sheet'} · ${lamQty} sheets × Rs. ${lamRate}`;
+      } else {
+        const lamRate = lamOpt === 'Other'
+          ? Math.max(0, Number(this.extSpecs.customLaminationRate) || 0)
+          : this.getProcessRate('Lamination', lamOpt, 2.80);
+        const unitLbl = lamOpt === 'Other' ? (this.extSpecs.customLaminationUnit || 'Sq. Ft.') : 'Sq. Ft.';
+        lamCost = Math.round(sheetArea * qty * lamSides * lamRate * 100) / 100;
+        lamDetail = `${lamOpt === 'Other' ? (v.laminationOther || 'Custom') : lamOpt} · Rs. ${lamRate}/${unitLbl} × ${(sheetArea * qty * lamSides).toFixed(1)}`;
+      }
     }
 
     // 4. Die Cutting (Cut Qty × Rate + Optional New Die Tool)

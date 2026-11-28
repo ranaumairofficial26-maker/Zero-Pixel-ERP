@@ -152,6 +152,13 @@ public class InvoiceRepository : IInvoiceRepository
         return $"{prefix}{(maxSeq + 1):D4}";
     }
 
+    public async Task<bool> HasReachedIdLimitAsync(long maximumId)
+    {
+        return await _context.Invoices
+            .IgnoreQueryFilters()
+            .AnyAsync(i => i.Id >= maximumId);
+    }
+
     public async Task<Invoice> AddAsync(Invoice invoice)
     {
         invoice.CreatedAt = DateTime.UtcNow;

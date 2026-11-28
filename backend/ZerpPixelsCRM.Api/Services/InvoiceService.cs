@@ -10,6 +10,7 @@ namespace ZerpPixelsCRM.Api.Services;
 
 public class InvoiceService : IInvoiceService
 {
+    private const long MaximumInvoiceId = 100;
     private readonly IInvoiceRepository _invoiceRepository;
     private readonly IClientRepository _clientRepository;
     private readonly InvoicePdfService _invoicePdfService;
@@ -112,6 +113,12 @@ public class InvoiceService : IInvoiceService
 
     public async Task<InvoiceDto> CreateInvoiceAsync(CreateInvoiceDto dto)
     {
+        if (await _invoiceRepository.HasReachedIdLimitAsync(MaximumInvoiceId))
+        {
+            throw new InvalidOperationException(
+                $"Invoice limit reached. New invoices cannot be added after Invoice ID {MaximumInvoiceId}.");
+        }
+
         if (dto.PrintingHandoffId.HasValue)
         {
             if (_dbContext == null || _currentUser == null)

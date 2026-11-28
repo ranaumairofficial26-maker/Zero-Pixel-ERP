@@ -23,6 +23,13 @@ public class UpdateChartOfAccountDto
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
 }
+public class AccountDetails
+{
+    public long AccountId { get; set; }
+    public long AccountType { get; set; }
+
+    public long Source {  get; set; }
+}
 
 public class AccountLedgerLineDto
 {

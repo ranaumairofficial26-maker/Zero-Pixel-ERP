@@ -9,6 +9,8 @@ namespace ZerpPixelsCRM.Api.Services;
 
 public class QuotationService : IQuotationService
 {
+    private const long MaximumQuotationId = 100;
+    private const long MaximumCustomerId = 100;
     private readonly IUnitOfWork _unitOfWork;
     private readonly QuotationPdfService _pdfService;
     private readonly IPrintingOrderService? _printingOrderService;
@@ -70,6 +72,15 @@ public class QuotationService : IQuotationService
 
     public async Task<QuotationDetailsDto> CreateDraftQuotationAsync(CreateQuotationRequest request)
     {
+        var quotationLimitReached = await _unitOfWork.Context.Quotations
+            .IgnoreQueryFilters()
+            .AnyAsync(q => q.QuotationId >= MaximumQuotationId);
+        if (quotationLimitReached)
+        {
+            throw new InvalidOperationException(
+                $"Quotation limit reached. New quotations cannot be added after Quotation ID {MaximumQuotationId}.");
+        }
+
         var quoteNumber = await _unitOfWork.Quotations.GenerateNextQuotationNumberAsync();
         var now = DateTime.UtcNow;
 
@@ -635,6 +646,15 @@ public class QuotationService : IQuotationService
         }
 
         // 3. Auto-create new Client in Customers Directory
+        var customerLimitReached = await _unitOfWork.Context.Clients
+            .IgnoreQueryFilters()
+            .AnyAsync(c => c.ClientId >= MaximumCustomerId);
+        if (customerLimitReached)
+        {
+            throw new InvalidOperationException(
+                $"Customer limit reached. This quotation cannot create a new customer after Customer ID {MaximumCustomerId}. Select an existing customer instead.");
+        }
+
         var newClient = new Client
         {
             CompanyName = cleanName,

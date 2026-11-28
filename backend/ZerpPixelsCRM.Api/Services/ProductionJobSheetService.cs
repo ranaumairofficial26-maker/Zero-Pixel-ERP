@@ -10,6 +10,7 @@ namespace ZerpPixelsCRM.Api.Services;
 
 public class ProductionJobSheetService : IProductionJobSheetService
 {
+    private const long MaximumJobSheetId = 70;
     private readonly IProductionJobSheetRepository _repo;
     private readonly IProductionProcessRateRepository _rateRepo;
     private readonly AppDbContext _db;
@@ -64,6 +65,15 @@ public class ProductionJobSheetService : IProductionJobSheetService
             }
             else
             {
+                var jobSheetLimitReached = await _db.ProductionJobSheets
+                    .IgnoreQueryFilters()
+                    .AnyAsync(s => s.Id >= MaximumJobSheetId);
+                if (jobSheetLimitReached)
+                {
+                    throw new ArgumentException(
+                        $"Production Job Sheet limit reached. New Job Sheets cannot be added after ID {MaximumJobSheetId}.");
+                }
+
                 sheet = new ProductionJobSheet();
                 ApplyDtoToEntity(dto, sheet);
                 sheet = await _repo.AddAsync(sheet);

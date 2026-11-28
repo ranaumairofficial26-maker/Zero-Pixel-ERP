@@ -9,6 +9,7 @@ public interface IInvoiceRepository
     Task<Invoice?> GetByInvoiceNumberAsync(string invoiceNumber);
     Task<Invoice?> GetByIdOrNumberAsync(string idOrNumber);
     Task<string> GetNextInvoiceNumberAsync();
+    Task<bool> HasReachedIdLimitAsync(long maximumId);
     Task<Invoice> AddAsync(Invoice invoice);
     Task<Invoice> UpdateAsync(Invoice invoice);
     Task<bool> DeleteAsync(long id, string? deletedBy = null);

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Entities;
 using ZerpPixelsCRM.Api.Interfaces;
@@ -7,6 +8,7 @@ namespace ZerpPixelsCRM.Api.Services;
 
 public class ClientService : IClientService
 {
+    private const long MaximumCustomerId = 100;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<ClientService> _logger;
 
@@ -44,6 +46,15 @@ public class ClientService : IClientService
 
     public async Task<(ClientDto? client, DuplicateWarningResponse? duplicateWarning)> CreateClientAsync(CreateClientRequest request, bool force = false)
     {
+        var customerLimitReached = await _unitOfWork.Context.Clients
+            .IgnoreQueryFilters()
+            .AnyAsync(c => c.ClientId >= MaximumCustomerId);
+        if (customerLimitReached)
+        {
+            throw new InvalidOperationException(
+                $"Customer limit reached. New customers cannot be added after Customer ID {MaximumCustomerId}.");
+        }
+
         var companyName = request.CompanyName.Trim();
         var contactPerson = string.IsNullOrWhiteSpace(request.ContactPerson) ? null : request.ContactPerson.Trim();
         var phone = request.Phone.Trim();
