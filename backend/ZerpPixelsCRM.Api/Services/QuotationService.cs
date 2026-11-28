@@ -10,7 +10,7 @@ namespace ZerpPixelsCRM.Api.Services;
 public class QuotationService : IQuotationService
 {
     private const long MaximumQuotationId = 100;
-    private const long MaximumCustomerId = 100;
+    private const long MaximumCustomerId = 35;
     private readonly IUnitOfWork _unitOfWork;
     private readonly QuotationPdfService _pdfService;
     private readonly IPrintingOrderService? _printingOrderService;

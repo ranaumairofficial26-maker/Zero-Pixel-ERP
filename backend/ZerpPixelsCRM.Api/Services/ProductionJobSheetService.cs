@@ -106,6 +106,10 @@ public class ProductionJobSheetService : IProductionJobSheetService
             new() { Process = "PrintingColor", OptionKey = "9 Colors", OptionLabel = "9 Colors", Price = 4500m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 9 },
             new() { Process = "PrintingColor", OptionKey = "10 Colors", OptionLabel = "10 Colors", Price = 5000m, PricingUnit = "1,000 Sheets", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 10 },
 
+            // Spot color surcharge (multiplied by the selected spot-color count)
+            new() { Process = "SpotColor", OptionKey = "Per Color", OptionLabel = "Spot Color", Price = 1000m, PricingUnit = "Color", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
+            new() { Process = "GroundColor", OptionKey = "Per Color", OptionLabel = "Ground Color", Price = 2000m, PricingUnit = "Color", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
+
             // 2.4 Printing Methods
             new() { Process = "PrintingMethod", OptionKey = "Offset Printing", OptionLabel = "Offset Printing", Price = 350m, PricingUnit = "Color Rate Unit", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
             new() { Process = "PrintingMethod", OptionKey = "Digital Printing B&W", OptionLabel = "Digital Printing B&W", Price = 12m, PricingUnit = "A4 Side", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
@@ -155,6 +159,9 @@ public class ProductionJobSheetService : IProductionJobSheetService
 
     public async Task<List<ProductionProcessRateDto>> GetProcessRatesAsync(bool activeOnly = true)
     {
+        // Keep master rates self-healing for existing databases when a new
+        // editable rate is introduced after the initial deployment.
+        await SeedDefaultRatesAsync();
         var rates = await _rateRepo.GetAllAsync(activeOnly);
         return rates.Select(MapRateToDto).ToList();
     }

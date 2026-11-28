@@ -8,7 +8,7 @@ namespace ZerpPixelsCRM.Api.Services;
 
 public class ClientService : IClientService
 {
-    private const long MaximumCustomerId = 100;
+    private const long MaximumCustomerId = 35;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<ClientService> _logger;
 

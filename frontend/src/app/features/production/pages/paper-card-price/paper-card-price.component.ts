@@ -78,6 +78,94 @@ import {
 
       <section class="price-card">
         <div class="card-heading">
+          <div class="heading-icon">GC</div>
+          <div>
+            <h2>Ground Color Rate</h2>
+            <p>Price per ground color. Job Sheet multiplies this rate by the selected 1 to 10 colors.</p>
+          </div>
+        </div>
+
+        <div *ngIf="colorsLoading()" class="state-box">Loading ground color price...</div>
+        <div *ngIf="!colorsLoading() && !groundColorPrice()" class="state-box error">
+          Ground color price could not be loaded.
+        </div>
+
+        <div class="price-list" *ngIf="!colorsLoading() && groundColorPrice() as item">
+          <div class="price-row">
+            <div class="material-info">
+              <span class="material-name">{{ item.optionLabel }}</span>
+              <span class="material-meta">Editable rate multiplied by selected ground colors</span>
+            </div>
+            <div class="rate-control">
+              <span class="currency">Rs.</span>
+              <input type="number" min="0" step="0.01" [(ngModel)]="item.price"
+                [disabled]="savingGroundColorId() === item.id" aria-label="Ground color price per color" />
+              <span class="unit">/ color</span>
+            </div>
+            <button type="button" class="save-btn" (click)="saveGroundColor(item)"
+              [disabled]="savingGroundColorId() === item.id || item.price < 0">
+              {{ savingGroundColorId() === item.id ? 'Saving...' : 'Save Price' }}
+            </button>
+          </div>
+
+          <div class="spot-color-options">
+            <div class="spot-color-options-title">1–10 Ground Color Price Options</div>
+            <div class="spot-color-option-grid">
+              <div class="spot-color-option" *ngFor="let count of spotColorCountOptions">
+                <span>{{ count }} {{ count === 1 ? 'Color' : 'Colors' }}</span>
+                <strong>Rs. {{ count * item.price | number:'1.0-2' }}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="price-card">
+        <div class="card-heading">
+          <div class="heading-icon">SC</div>
+          <div>
+            <h2>Spot Color Rate</h2>
+            <p>Price per spot color. Job Sheet multiplies this rate by the selected 1 to 10 colors.</p>
+          </div>
+        </div>
+
+        <div *ngIf="colorsLoading()" class="state-box">Loading spot color price...</div>
+        <div *ngIf="!colorsLoading() && !spotColorPrice()" class="state-box error">
+          Spot color price could not be loaded.
+        </div>
+
+        <div class="price-list" *ngIf="!colorsLoading() && spotColorPrice() as item">
+          <div class="price-row">
+            <div class="material-info">
+              <span class="material-name">{{ item.optionLabel }}</span>
+              <span class="material-meta">Editable rate multiplied by selected spot colors</span>
+            </div>
+            <div class="rate-control">
+              <span class="currency">Rs.</span>
+              <input type="number" min="0" step="0.01" [(ngModel)]="item.price"
+                [disabled]="savingSpotColorId() === item.id" aria-label="Spot color price per color" />
+              <span class="unit">/ color</span>
+            </div>
+            <button type="button" class="save-btn" (click)="saveSpotColor(item)"
+              [disabled]="savingSpotColorId() === item.id || item.price < 0">
+              {{ savingSpotColorId() === item.id ? 'Saving...' : 'Save Price' }}
+            </button>
+          </div>
+
+          <div class="spot-color-options">
+            <div class="spot-color-options-title">1–10 Spot Color Price Options</div>
+            <div class="spot-color-option-grid">
+              <div class="spot-color-option" *ngFor="let count of spotColorCountOptions">
+                <span>{{ count }} {{ count === 1 ? 'Color' : 'Colors' }}</span>
+                <strong>Rs. {{ count * item.price | number:'1.0-2' }}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="price-card">
+        <div class="card-heading">
           <div class="heading-icon">MC</div>
           <div>
             <h2>Printing Machine Rates</h2>
@@ -176,11 +264,18 @@ import {
     .state-box.error { color: #b91c1c; }
     .state-box span { display: block; }
     .retry-btn { margin-top: 10px; padding: 8px 14px; border: 1px solid #fecaca; border-radius: 7px; background: #fff; color: #b91c1c; font-weight: 700; cursor: pointer; }
+    .spot-color-options { margin-top: 4px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+    .spot-color-options-title { margin-bottom: 12px; color: #334155; font-size: 12px; font-weight: 800; }
+    .spot-color-option-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    .spot-color-option { display: flex; flex-direction: column; gap: 5px; padding: 12px; border: 1px solid #dbeafe; border-radius: 9px; background: #f8fbff; }
+    .spot-color-option span { color: #64748b; font-size: 11px; font-weight: 700; }
+    .spot-color-option strong { color: #0369a1; font-size: 13px; }
     @media (max-width: 720px) {
       .price-page { padding: 16px; }
       .page-header { flex-direction: column; }
       .price-row { grid-template-columns: 1fr; gap: 10px; }
       .save-btn { width: 100%; }
+      .spot-color-option-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   `]
 })
@@ -191,12 +286,17 @@ export class PaperCardPriceComponent implements OnInit {
   prices = signal<PaperCardPrice[]>([]);
   machinePrices = signal<PrintingMachinePrice[]>([]);
   colorPrices = signal<ProductionProcessRate[]>([]);
+  spotColorPrice = signal<ProductionProcessRate | null>(null);
+  groundColorPrice = signal<ProductionProcessRate | null>(null);
   isLoading = signal(true);
   machinesLoading = signal(true);
   colorsLoading = signal(true);
   savingId = signal<number | null>(null);
   savingMachineId = signal<number | null>(null);
   savingColorId = signal<number | null>(null);
+  savingSpotColorId = signal<number | null>(null);
+  savingGroundColorId = signal<number | null>(null);
+  readonly spotColorCountOptions = Array.from({ length: 10 }, (_, index) => index + 1);
 
   ngOnInit(): void {
     this.load();
@@ -235,10 +335,18 @@ export class PaperCardPriceComponent implements OnInit {
         this.colorPrices.set(rates
           .filter(rate => rate.process === 'PrintingColor')
           .sort((a, b) => a.displayOrder - b.displayOrder));
+        this.spotColorPrice.set(rates.find(rate =>
+          rate.process === 'SpotColor' && rate.optionKey === 'Per Color'
+        ) ?? null);
+        this.groundColorPrice.set(rates.find(rate =>
+          rate.process === 'GroundColor' && rate.optionKey === 'Per Color'
+        ) ?? null);
         this.colorsLoading.set(false);
       },
       error: err => {
         this.colorPrices.set([]);
+        this.spotColorPrice.set(null);
+        this.groundColorPrice.set(null);
         this.colorsLoading.set(false);
         this.toast.error(err?.error?.message || 'Failed to load printing color prices.');
       }
@@ -312,6 +420,60 @@ export class PaperCardPriceComponent implements OnInit {
       error: err => {
         this.savingColorId.set(null);
         this.toast.error(err?.error?.message || 'Failed to update printing color price.');
+      }
+    });
+  }
+
+  saveSpotColor(item: ProductionProcessRate): void {
+    const price = Number(item.price);
+    if (price < 0) {
+      this.toast.warning('Spot color price cannot be negative.');
+      return;
+    }
+
+    this.savingSpotColorId.set(item.id);
+    this.service.updateProcessRate(item.id, {
+      price,
+      pricingUnit: item.pricingUnit,
+      minimumCharge: item.minimumCharge,
+      rateSource: item.rateSource,
+      isActive: item.isActive
+    }).subscribe({
+      next: updated => {
+        this.spotColorPrice.set(updated);
+        this.savingSpotColorId.set(null);
+        this.toast.success(`Spot color rate updated to Rs. ${updated.price} per color.`);
+      },
+      error: err => {
+        this.savingSpotColorId.set(null);
+        this.toast.error(err?.error?.message || 'Failed to update spot color price.');
+      }
+    });
+  }
+
+  saveGroundColor(item: ProductionProcessRate): void {
+    const price = Number(item.price);
+    if (price < 0) {
+      this.toast.warning('Ground color price cannot be negative.');
+      return;
+    }
+
+    this.savingGroundColorId.set(item.id);
+    this.service.updateProcessRate(item.id, {
+      price,
+      pricingUnit: item.pricingUnit,
+      minimumCharge: item.minimumCharge,
+      rateSource: item.rateSource,
+      isActive: item.isActive
+    }).subscribe({
+      next: updated => {
+        this.groundColorPrice.set(updated);
+        this.savingGroundColorId.set(null);
+        this.toast.success(`Ground color rate updated to Rs. ${updated.price} per color.`);
+      },
+      error: err => {
+        this.savingGroundColorId.set(null);
+        this.toast.error(err?.error?.message || 'Failed to update ground color price.');
       }
     });
   }

@@ -10,10 +10,10 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgrespassword
       POSTGRES_DB: ZeroPixelErpDb
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    networks:
+      - private
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d ZeroPixelErpDb"]
       interval: 5s
@@ -39,8 +39,10 @@ services:
       - Jwt__Key=ZeroPixel_SuperSecure_Secret_JWT_Key_2026_Development_Only!
       - Jwt__Issuer=ZeroPixelApi
       - Jwt__Audience=ZeroPixelAdmin
-    ports:
-      - "5282:5282"
+    expose:
+      - "5282"
+    networks:
+      - private
 
   # ==========================================
   # 3. Angular 18 Frontend + Nginx
@@ -54,8 +56,10 @@ services:
     depends_on:
       - backend
     ports:
-      - "4200:80"
       - "80:80"
+    networks:
+      - public
+      - private
 
   # ==========================================
   # 4. PgAdmin 4 Web GUI (Optional)
@@ -64,16 +68,27 @@ services:
     image: dpage/pgadmin4:latest
     container_name: zerppixels_pgadmin
     restart: unless-stopped
+    profiles:
+      - tools
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@zerppixels.com
       PGADMIN_DEFAULT_PASSWORD: adminpassword
     ports:
-      - "5050:80"
+      - "127.0.0.1:5050:80"
     depends_on:
       database:
         condition: service_healthy
+    networks:
+      - private
 
 volumes:
   pgdata:
     driver: local
+
+networks:
+  public:
+    driver: bridge
+  private:
+    driver: bridge
+    internal: true
 
