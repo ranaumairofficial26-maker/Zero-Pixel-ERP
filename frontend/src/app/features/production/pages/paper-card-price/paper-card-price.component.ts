@@ -64,14 +64,105 @@ import {
               <span class="unit">/ kg</span>
             </div>
 
-            <button
-              type="button"
-              class="save-btn"
-              (click)="save(item)"
-              [disabled]="savingId() === item.materialId || !(item.ratePerKg > 0)"
-            >
-              {{ savingId() === item.materialId ? 'Saving...' : 'Save Price' }}
-            </button>
+            <div class="row-actions">
+              <button type="button" class="save-btn" (click)="save(item)"
+                [disabled]="savingId() === item.materialId || !(item.ratePerKg > 0)">
+                {{ savingId() === item.materialId ? 'Saving...' : 'Save Price' }}
+              </button>
+              <button type="button" class="remove-btn" (click)="removePaper(item)"
+                [disabled]="removingPaperId() === item.materialId">
+                {{ removingPaperId() === item.materialId ? 'Removing...' : 'Remove' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="custom-option-box paper-custom-box">
+            <div class="custom-option-heading">
+              <strong>Add Custom Paper / Card</strong>
+              <span>The new material will appear in Production Job Sheet paper dropdowns.</span>
+            </div>
+            <div class="custom-option-grid fixed-unit-grid">
+              <label>
+                <span>Paper / Card Name</span>
+                <input type="text" [(ngModel)]="newPaperName" maxlength="150" placeholder="e.g. Kraft Paper" />
+              </label>
+              <label>
+                <span>Price (PKR)</span>
+                <input type="number" min="0.01" step="0.01" [(ngModel)]="newPaperPrice" placeholder="0" />
+              </label>
+              <div class="fixed-unit"><span>Pricing Unit</span><strong>kg</strong></div>
+              <button type="button" class="save-btn add-option-btn" (click)="addPaper()"
+                [disabled]="addingPaper() || !newPaperName.trim() || !(newPaperPrice && newPaperPrice > 0)">
+                {{ addingPaper() ? 'Adding...' : 'Add Custom Option' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="price-card die-block-card">
+        <div class="card-heading">
+          <div class="heading-icon">DB</div>
+          <div>
+            <h2>Die &amp; Block Making Prices</h2>
+            <p>Set prices for Point 7 dropdown options, or add and remove custom options.</p>
+          </div>
+        </div>
+
+        <div *ngIf="dieBlockLoading()" class="state-box">Loading Die &amp; Block Making prices...</div>
+        <div *ngIf="!dieBlockLoading() && dieBlockPrices().length === 0" class="state-box error">
+          No Die &amp; Block Making options found. Add a custom option below.
+        </div>
+
+        <div class="price-list" *ngIf="!dieBlockLoading()">
+          <div class="price-row die-block-row" *ngFor="let item of dieBlockPrices()">
+            <div class="material-info">
+              <span class="material-name">{{ item.optionLabel }}</span>
+              <span class="material-meta">Point 7 dropdown option</span>
+            </div>
+
+            <div class="rate-control">
+              <span class="currency">Rs.</span>
+              <input type="number" min="0" step="0.01" [(ngModel)]="item.price"
+                [disabled]="savingDieBlockId() === item.id" aria-label="Price for {{ item.optionLabel }}" />
+              <span class="unit">/ {{ item.pricingUnit }}</span>
+            </div>
+
+            <div class="row-actions">
+              <button type="button" class="save-btn" (click)="saveDieBlock(item)"
+                [disabled]="savingDieBlockId() === item.id || item.price < 0">
+                {{ savingDieBlockId() === item.id ? 'Saving...' : 'Save Price' }}
+              </button>
+              <button type="button" class="remove-btn" (click)="removeDieBlock(item)"
+                [disabled]="removingDieBlockId() === item.id">
+                {{ removingDieBlockId() === item.id ? 'Removing...' : 'Remove' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="custom-option-box">
+            <div class="custom-option-heading">
+              <strong>Add Custom Option</strong>
+              <span>This option will appear in the Production Job Sheet Point 7 dropdown.</span>
+            </div>
+            <div class="custom-option-grid">
+              <label>
+                <span>Option Name</span>
+                <input type="text" [(ngModel)]="newDieBlockName" maxlength="80" placeholder="e.g. Wooden Block" />
+              </label>
+              <label>
+                <span>Price (PKR)</span>
+                <input type="number" min="0" step="0.01" [(ngModel)]="newDieBlockPrice" placeholder="0" />
+              </label>
+              <label>
+                <span>Pricing Unit</span>
+                <input type="text" [(ngModel)]="newDieBlockUnit" maxlength="60" placeholder="Job" />
+              </label>
+              <button type="button" class="save-btn add-option-btn" (click)="addDieBlock()"
+                [disabled]="addingDieBlock() || !newDieBlockName.trim()">
+                {{ addingDieBlock() ? 'Adding...' : 'Add Custom Option' }}
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -190,10 +281,38 @@ import {
                 [disabled]="savingMachineId() === item.id" aria-label="Rate per plate for {{ item.machineName }}" />
               <span class="unit">/ plate</span>
             </div>
-            <button type="button" class="save-btn" (click)="saveMachine(item)"
-              [disabled]="savingMachineId() === item.id || !(item.ratePerPlate > 0)">
-              {{ savingMachineId() === item.id ? 'Saving...' : 'Save Price' }}
-            </button>
+            <div class="row-actions">
+              <button type="button" class="save-btn" (click)="saveMachine(item)"
+                [disabled]="savingMachineId() === item.id || !(item.ratePerPlate > 0)">
+                {{ savingMachineId() === item.id ? 'Saving...' : 'Save Price' }}
+              </button>
+              <button type="button" class="remove-btn" (click)="removeMachine(item)"
+                [disabled]="removingMachineId() === item.id">
+                {{ removingMachineId() === item.id ? 'Removing...' : 'Remove' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="custom-option-box machine-custom-box">
+            <div class="custom-option-heading">
+              <strong>Add Custom Printing Machine</strong>
+              <span>The new machine will appear in Production Job Sheet machine dropdowns.</span>
+            </div>
+            <div class="custom-option-grid fixed-unit-grid">
+              <label>
+                <span>Machine Name</span>
+                <input type="text" [(ngModel)]="newMachineName" maxlength="100" placeholder="e.g. Komori 4 Color" />
+              </label>
+              <label>
+                <span>Price (PKR)</span>
+                <input type="number" min="0.01" step="0.01" [(ngModel)]="newMachinePrice" placeholder="0" />
+              </label>
+              <div class="fixed-unit"><span>Pricing Unit</span><strong>plate</strong></div>
+              <button type="button" class="save-btn add-option-btn" (click)="addMachine()"
+                [disabled]="addingMachine() || !newMachineName.trim() || !(newMachinePrice && newMachinePrice > 0)">
+                {{ addingMachine() ? 'Adding...' : 'Add Custom Option' }}
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -231,6 +350,27 @@ import {
           </div>
         </div>
       </section>
+
+      <div class="action-popup" *ngIf="actionPopup() as popup" [class.error]="popup.type === 'error'">
+        <div class="popup-icon">{{ popup.type === 'error' ? '!' : '✓' }}</div>
+        <div>
+          <strong>{{ popup.type === 'error' ? 'Action Failed' : 'Success' }}</strong>
+          <span>{{ popup.message }}</span>
+        </div>
+        <button type="button" (click)="actionPopup.set(null)" aria-label="Close notification">×</button>
+      </div>
+
+      <div class="confirm-backdrop" *ngIf="confirmDialog() as dialog" (click)="closeConfirmDialog()">
+        <div class="confirm-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+          <div class="confirm-icon">!</div>
+          <h3>{{ dialog.title }}</h3>
+          <p>{{ dialog.message }}</p>
+          <div class="confirm-actions">
+            <button type="button" class="cancel-btn" (click)="closeConfirmDialog()">Cancel</button>
+            <button type="button" class="confirm-remove-btn" (click)="confirmRemoval()">Remove</button>
+          </div>
+        </div>
+      </div>
     </div>
   `,
   styles: [`
@@ -260,6 +400,51 @@ import {
     .save-btn { padding: 10px 12px; border: 0; border-radius: 8px; background: #0284c7; color: #fff; font-size: 12px; font-weight: 750; cursor: pointer; }
     .save-btn:hover:not(:disabled) { background: #0369a1; }
     .save-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .die-block-card .card-heading { background: linear-gradient(135deg, #faf5ff, #fff); }
+    .die-block-card .heading-icon { background: #7c3aed; }
+    .die-block-row { grid-template-columns: minmax(180px, 1fr) minmax(220px, 320px) 220px; }
+    .row-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .remove-btn { padding: 10px 12px; border: 1px solid #fecaca; border-radius: 8px; background: #fff; color: #b91c1c; font-size: 12px; font-weight: 750; cursor: pointer; }
+    .remove-btn:hover:not(:disabled) { background: #fef2f2; }
+    .remove-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .custom-option-box { margin-top: 8px; padding: 18px; border: 1px dashed #c4b5fd; border-radius: 11px; background: #faf5ff; }
+    .custom-option-heading strong, .custom-option-heading span { display: block; }
+    .custom-option-heading strong { color: #5b21b6; font-size: 14px; }
+    .custom-option-heading span { margin-top: 3px; color: #64748b; font-size: 11px; }
+    .custom-option-grid { display: grid; grid-template-columns: minmax(180px, 1fr) 150px 130px auto; gap: 12px; align-items: end; margin-top: 14px; }
+    .custom-option-grid label > span { display: block; margin-bottom: 5px; color: #475569; font-size: 11px; font-weight: 750; }
+    .custom-option-grid input { border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+    .custom-option-grid input:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1); }
+    .fixed-unit { min-height: 39px; padding: 7px 10px; border: 1px solid #ddd6fe; border-radius: 8px; background: #fff; box-sizing: border-box; }
+    .fixed-unit span, .fixed-unit strong { display: block; }
+    .fixed-unit span { color: #64748b; font-size: 9px; font-weight: 700; }
+    .fixed-unit strong { margin-top: 2px; color: #5b21b6; font-size: 12px; }
+    .paper-custom-box, .machine-custom-box { background: #f8fbff; border-color: #93c5fd; }
+    .paper-custom-box .custom-option-heading strong, .machine-custom-box .custom-option-heading strong { color: #0369a1; }
+    .paper-custom-box .add-option-btn, .machine-custom-box .add-option-btn { background: #0284c7; }
+    .add-option-btn { background: #7c3aed; white-space: nowrap; }
+    .add-option-btn:hover:not(:disabled) { background: #6d28d9; }
+    .action-popup { position: fixed; z-index: 1200; top: 22px; right: 22px; display: grid; grid-template-columns: 38px minmax(220px, 1fr) auto; align-items: center; gap: 11px; max-width: 390px; padding: 14px 15px; border: 1px solid #86efac; border-radius: 12px; background: #f0fdf4; color: #14532d; box-shadow: 0 18px 45px rgba(15, 23, 42, 0.22); animation: popup-in 180ms ease-out; }
+    .action-popup.error { border-color: #fca5a5; background: #fef2f2; color: #7f1d1d; }
+    .popup-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #16a34a; color: #fff; font-size: 20px; font-weight: 900; }
+    .action-popup.error .popup-icon { background: #dc2626; }
+    .action-popup strong, .action-popup span { display: block; }
+    .action-popup strong { font-size: 13px; }
+    .action-popup span { margin-top: 2px; font-size: 11.5px; line-height: 1.4; }
+    .action-popup > button { border: 0; background: transparent; color: currentColor; font-size: 22px; cursor: pointer; }
+    .confirm-backdrop { position: fixed; z-index: 1300; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(4px); animation: fade-in 150ms ease-out; }
+    .confirm-dialog { width: min(420px, 100%); padding: 26px; border: 1px solid #fecaca; border-radius: 16px; background: #fff; text-align: center; box-shadow: 0 25px 70px rgba(15, 23, 42, 0.35); animation: dialog-in 180ms ease-out; }
+    .confirm-icon { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 50%; background: #fee2e2; color: #dc2626; font-size: 27px; font-weight: 900; }
+    .confirm-dialog h3 { margin: 0; color: #0f172a; font-size: 19px; }
+    .confirm-dialog p { margin: 9px 0 22px; color: #64748b; font-size: 13px; line-height: 1.5; }
+    .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .cancel-btn, .confirm-remove-btn { padding: 11px 14px; border-radius: 9px; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .cancel-btn { border: 1px solid #cbd5e1; background: #fff; color: #334155; }
+    .confirm-remove-btn { border: 1px solid #dc2626; background: #dc2626; color: #fff; }
+    .confirm-remove-btn:hover { background: #b91c1c; }
+    @keyframes popup-in { from { opacity: 0; transform: translateY(-10px) scale(.98); } to { opacity: 1; transform: none; } }
+    @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes dialog-in { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
     .state-box { padding: 30px; text-align: center; color: #64748b; }
     .state-box.error { color: #b91c1c; }
     .state-box span { display: block; }
@@ -274,6 +459,8 @@ import {
       .price-page { padding: 16px; }
       .page-header { flex-direction: column; }
       .price-row { grid-template-columns: 1fr; gap: 10px; }
+      .die-block-row { grid-template-columns: 1fr; }
+      .custom-option-grid { grid-template-columns: 1fr; }
       .save-btn { width: 100%; }
       .spot-color-option-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -288,18 +475,58 @@ export class PaperCardPriceComponent implements OnInit {
   colorPrices = signal<ProductionProcessRate[]>([]);
   spotColorPrice = signal<ProductionProcessRate | null>(null);
   groundColorPrice = signal<ProductionProcessRate | null>(null);
+  dieBlockPrices = signal<ProductionProcessRate[]>([]);
   isLoading = signal(true);
   machinesLoading = signal(true);
   colorsLoading = signal(true);
+  dieBlockLoading = signal(true);
   savingId = signal<number | null>(null);
+  removingPaperId = signal<number | null>(null);
+  addingPaper = signal(false);
   savingMachineId = signal<number | null>(null);
+  removingMachineId = signal<number | null>(null);
+  addingMachine = signal(false);
   savingColorId = signal<number | null>(null);
   savingSpotColorId = signal<number | null>(null);
   savingGroundColorId = signal<number | null>(null);
+  savingDieBlockId = signal<number | null>(null);
+  removingDieBlockId = signal<number | null>(null);
+  addingDieBlock = signal(false);
+  newDieBlockName = '';
+  newDieBlockPrice: number | null = null;
+  newDieBlockUnit = 'Job';
+  newPaperName = '';
+  newPaperPrice: number | null = null;
+  newMachineName = '';
+  newMachinePrice: number | null = null;
+  actionPopup = signal<{ message: string; type: 'success' | 'error' } | null>(null);
+  confirmDialog = signal<{ title: string; message: string; onConfirm: () => void } | null>(null);
+  private actionPopupTimer: ReturnType<typeof setTimeout> | null = null;
   readonly spotColorCountOptions = Array.from({ length: 10 }, (_, index) => index + 1);
 
   ngOnInit(): void {
     this.load();
+  }
+
+  private showActionPopup(message: string, type: 'success' | 'error' = 'success'): void {
+    if (this.actionPopupTimer) clearTimeout(this.actionPopupTimer);
+    this.actionPopup.set({ message, type });
+    this.actionPopupTimer = setTimeout(() => this.actionPopup.set(null), 3500);
+  }
+
+  private openConfirmDialog(title: string, message: string, onConfirm: () => void): void {
+    this.confirmDialog.set({ title, message, onConfirm });
+  }
+
+  closeConfirmDialog(): void {
+    this.confirmDialog.set(null);
+  }
+
+  confirmRemoval(): void {
+    const dialog = this.confirmDialog();
+    if (!dialog) return;
+    this.confirmDialog.set(null);
+    dialog.onConfirm();
   }
 
   load(): void {
@@ -330,6 +557,7 @@ export class PaperCardPriceComponent implements OnInit {
     });
 
     this.colorsLoading.set(true);
+    this.dieBlockLoading.set(true);
     this.service.getProcessRates().subscribe({
       next: rates => {
         this.colorPrices.set(rates
@@ -341,13 +569,19 @@ export class PaperCardPriceComponent implements OnInit {
         this.groundColorPrice.set(rates.find(rate =>
           rate.process === 'GroundColor' && rate.optionKey === 'Per Color'
         ) ?? null);
+        this.dieBlockPrices.set(rates
+          .filter(rate => rate.process === 'DieBlockMaking')
+          .sort((a, b) => a.displayOrder - b.displayOrder));
         this.colorsLoading.set(false);
+        this.dieBlockLoading.set(false);
       },
       error: err => {
         this.colorPrices.set([]);
         this.spotColorPrice.set(null);
         this.groundColorPrice.set(null);
+        this.dieBlockPrices.set([]);
         this.colorsLoading.set(false);
+        this.dieBlockLoading.set(false);
         this.toast.error(err?.error?.message || 'Failed to load printing color prices.');
       }
     });
@@ -367,11 +601,135 @@ export class PaperCardPriceComponent implements OnInit {
           p.materialId === updated.materialId ? updated : p
         ));
         this.savingId.set(null);
-        this.toast.success(`${updated.materialName} rate updated to Rs. ${updated.ratePerKg}/kg.`);
+        this.showActionPopup(`${updated.materialName} rate updated to Rs. ${updated.ratePerKg}/kg.`);
       },
       error: err => {
         this.savingId.set(null);
         this.toast.error(err?.error?.message || 'Failed to update paper price.');
+      }
+    });
+  }
+
+  addPaper(): void {
+    const materialName = this.newPaperName.trim();
+    const ratePerKg = Number(this.newPaperPrice);
+    if (!materialName || !(ratePerKg > 0)) {
+      this.toast.warning('Enter a paper/card name and a price greater than zero.');
+      return;
+    }
+
+    this.addingPaper.set(true);
+    this.service.createPaperCardPrice(materialName, ratePerKg).subscribe({
+      next: created => {
+        this.prices.update(items => [...items, created]);
+        this.newPaperName = '';
+        this.newPaperPrice = null;
+        this.addingPaper.set(false);
+        this.showActionPopup(`${created.materialName} added to paper options.`);
+      },
+      error: err => {
+        this.addingPaper.set(false);
+        this.toast.error(err?.error?.message || 'Failed to add custom paper/card.');
+      }
+    });
+  }
+
+  removePaper(item: PaperCardPrice): void {
+    this.openConfirmDialog(
+      'Remove Paper / Card?',
+      `Are you sure you want to remove "${item.materialName}" from paper options?`,
+      () => this.confirmRemovePaper(item)
+    );
+  }
+
+  private confirmRemovePaper(item: PaperCardPrice): void {
+    this.removingPaperId.set(item.materialId);
+    this.service.removePaperCardPrice(item.materialId).subscribe({
+      next: () => {
+        this.prices.update(items => items.filter(p => p.materialId !== item.materialId));
+        this.removingPaperId.set(null);
+        this.showActionPopup(`${item.materialName} removed.`);
+      },
+      error: err => {
+        this.removingPaperId.set(null);
+        this.toast.error(err?.error?.message || 'Failed to remove custom paper/card.');
+      }
+    });
+  }
+
+  saveDieBlock(item: ProductionProcessRate): void {
+    const price = Number(item.price);
+    if (price < 0) {
+      this.toast.warning('Die & Block Making price cannot be negative.');
+      return;
+    }
+
+    this.savingDieBlockId.set(item.id);
+    this.service.updateProcessRate(item.id, {
+      price,
+      pricingUnit: item.pricingUnit || 'Job',
+      minimumCharge: item.minimumCharge,
+      rateSource: 'Admin Configured',
+      isActive: true
+    }).subscribe({
+      next: updated => {
+        this.dieBlockPrices.update(items => items.map(p => p.id === updated.id ? updated : p));
+        this.savingDieBlockId.set(null);
+        this.showActionPopup(`${updated.optionLabel} price updated to Rs. ${updated.price}.`);
+      },
+      error: err => {
+        this.savingDieBlockId.set(null);
+        this.toast.error(err?.error?.message || 'Failed to update Die & Block Making price.');
+      }
+    });
+  }
+
+  addDieBlock(): void {
+    const optionLabel = this.newDieBlockName.trim();
+    const price = Math.max(0, Number(this.newDieBlockPrice) || 0);
+    const pricingUnit = this.newDieBlockUnit.trim() || 'Job';
+    if (!optionLabel) {
+      this.toast.warning('Custom option name is required.');
+      return;
+    }
+
+    this.addingDieBlock.set(true);
+    this.service.createDieBlockMakingRate({ optionLabel, price, pricingUnit }).subscribe({
+      next: created => {
+        this.dieBlockPrices.update(items => [...items, created]
+          .sort((a, b) => a.displayOrder - b.displayOrder));
+        this.newDieBlockName = '';
+        this.newDieBlockPrice = null;
+        this.newDieBlockUnit = 'Job';
+        this.addingDieBlock.set(false);
+        this.showActionPopup(`${created.optionLabel} added to Point 7 dropdown.`);
+      },
+      error: err => {
+        this.addingDieBlock.set(false);
+        this.toast.error(err?.error?.message || 'Failed to add custom option.');
+      }
+    });
+  }
+
+  removeDieBlock(item: ProductionProcessRate): void {
+    this.openConfirmDialog(
+      'Remove Die & Block Option?',
+      `Are you sure you want to remove "${item.optionLabel}" from the Point 7 dropdown?`,
+      () => this.confirmRemoveDieBlock(item)
+    );
+  }
+
+  private confirmRemoveDieBlock(item: ProductionProcessRate): void {
+    this.removingDieBlockId.set(item.id);
+    this.service.removeDieBlockMakingRate(item.id).subscribe({
+      next: () => {
+        this.dieBlockPrices.update(items => items.filter(p => p.id !== item.id));
+        this.removingDieBlockId.set(null);
+        this.showActionPopup(`${item.optionLabel} removed.`);
+      },
+      error: err => {
+        this.removingDieBlockId.set(null);
+        this.toast.error(err?.error?.message || 'Failed to remove the option.');
       }
     });
   }
@@ -388,11 +746,58 @@ export class PaperCardPriceComponent implements OnInit {
       next: updated => {
         this.machinePrices.update(items => items.map(p => p.id === updated.id ? updated : p));
         this.savingMachineId.set(null);
-        this.toast.success(`${updated.machineName} rate updated to Rs. ${updated.ratePerPlate}/plate.`);
+        this.showActionPopup(`${updated.machineName} rate updated to Rs. ${updated.ratePerPlate}/plate.`);
       },
       error: err => {
         this.savingMachineId.set(null);
         this.toast.error(err?.error?.message || 'Failed to update printing machine price.');
+      }
+    });
+  }
+
+  addMachine(): void {
+    const machineName = this.newMachineName.trim();
+    const ratePerPlate = Number(this.newMachinePrice);
+    if (!machineName || !(ratePerPlate > 0)) {
+      this.toast.warning('Enter a machine name and a price greater than zero.');
+      return;
+    }
+
+    this.addingMachine.set(true);
+    this.service.createPrintingMachinePrice(machineName, ratePerPlate).subscribe({
+      next: created => {
+        this.machinePrices.update(items => [...items, created]);
+        this.newMachineName = '';
+        this.newMachinePrice = null;
+        this.addingMachine.set(false);
+        this.showActionPopup(`${created.machineName} added to machine options.`);
+      },
+      error: err => {
+        this.addingMachine.set(false);
+        this.toast.error(err?.error?.message || 'Failed to add custom printing machine.');
+      }
+    });
+  }
+
+  removeMachine(item: PrintingMachinePrice): void {
+    this.openConfirmDialog(
+      'Remove Printing Machine?',
+      `Are you sure you want to remove "${item.machineName}" from printing machine options?`,
+      () => this.confirmRemoveMachine(item)
+    );
+  }
+
+  private confirmRemoveMachine(item: PrintingMachinePrice): void {
+    this.removingMachineId.set(item.id);
+    this.service.removePrintingMachinePrice(item.id).subscribe({
+      next: () => {
+        this.machinePrices.update(items => items.filter(p => p.id !== item.id));
+        this.removingMachineId.set(null);
+        this.showActionPopup(`${item.machineName} removed.`);
+      },
+      error: err => {
+        this.removingMachineId.set(null);
+        this.toast.error(err?.error?.message || 'Failed to remove custom printing machine.');
       }
     });
   }
@@ -415,7 +820,7 @@ export class PaperCardPriceComponent implements OnInit {
       next: updated => {
         this.colorPrices.update(items => items.map(p => p.id === updated.id ? updated : p));
         this.savingColorId.set(null);
-        this.toast.success(`${updated.optionLabel} price updated to Rs. ${updated.price}.`);
+        this.showActionPopup(`${updated.optionLabel} price updated to Rs. ${updated.price}.`);
       },
       error: err => {
         this.savingColorId.set(null);
@@ -442,7 +847,7 @@ export class PaperCardPriceComponent implements OnInit {
       next: updated => {
         this.spotColorPrice.set(updated);
         this.savingSpotColorId.set(null);
-        this.toast.success(`Spot color rate updated to Rs. ${updated.price} per color.`);
+        this.showActionPopup(`Spot color rate updated to Rs. ${updated.price} per color.`);
       },
       error: err => {
         this.savingSpotColorId.set(null);
@@ -469,7 +874,7 @@ export class PaperCardPriceComponent implements OnInit {
       next: updated => {
         this.groundColorPrice.set(updated);
         this.savingGroundColorId.set(null);
-        this.toast.success(`Ground color rate updated to Rs. ${updated.price} per color.`);
+        this.showActionPopup(`Ground color rate updated to Rs. ${updated.price} per color.`);
       },
       error: err => {
         this.savingGroundColorId.set(null);

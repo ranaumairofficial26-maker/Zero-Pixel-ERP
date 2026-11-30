@@ -116,6 +116,13 @@ public class UpdateProductionProcessRateDto
     public bool IsActive { get; set; } = true;
 }
 
+public class CreateDieBlockMakingRateDto
+{
+    public string OptionLabel { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public string PricingUnit { get; set; } = "Job";
+}
+
 public class PaperCardPriceDto
 {
     public int MaterialId { get; set; }
@@ -129,6 +136,12 @@ public class UpdatePaperCardPriceDto
     public decimal RatePerKg { get; set; }
 }
 
+public class CreatePaperCardPriceDto
+{
+    public string MaterialName { get; set; } = string.Empty;
+    public decimal RatePerKg { get; set; }
+}
+
 public class PrintingMachinePriceDto
 {
     public int Id { get; set; }
@@ -139,6 +152,12 @@ public class PrintingMachinePriceDto
 
 public class UpdatePrintingMachinePriceDto
 {
+    public decimal RatePerPlate { get; set; }
+}
+
+public class CreatePrintingMachinePriceDto
+{
+    public string MachineName { get; set; } = string.Empty;
     public decimal RatePerPlate { get; set; }
 }
 
