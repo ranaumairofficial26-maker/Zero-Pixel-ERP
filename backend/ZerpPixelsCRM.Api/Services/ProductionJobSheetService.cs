@@ -139,11 +139,11 @@ public class ProductionJobSheetService : IProductionJobSheetService
             new() { Process = "DieCutting", OptionKey = "Die Tool", OptionLabel = "New Die Tool Charge", Price = 4000m, PricingUnit = "Tool", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
 
             // Point 8: Binding / Finishing
-            new() { Process = "Binding", OptionKey = "Plain Binding", OptionLabel = "Plain Binding", Price = 0m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
-            new() { Process = "Binding", OptionKey = "Gum Binding", OptionLabel = "Gum Binding", Price = 50m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
+            new() { Process = "Binding", OptionKey = "Plain Binding", OptionLabel = "Plain binding", Price = 0m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
+            new() { Process = "Binding", OptionKey = "Gum Binding", OptionLabel = "Gum binding", Price = 50m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
             new() { Process = "Binding", OptionKey = "Spiral Binding", OptionLabel = "Spiral Binding", Price = 70m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 3 },
             new() { Process = "Binding", OptionKey = "Hard Binding", OptionLabel = "Hard Binding", Price = 250m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 4 },
-            new() { Process = "Binding", OptionKey = "Center pin", OptionLabel = "Center pin", Price = 10m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
+            new() { Process = "Binding", OptionKey = "Center pin", OptionLabel = "Center Pin", Price = 10m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
 
             // 3.4 UV Coating
             new() { Process = "UvCoating", OptionKey = "Not Required", OptionLabel = "Not Required", Price = 0m, PricingUnit = "Sq. Ft.", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
@@ -161,19 +161,39 @@ public class ProductionJobSheetService : IProductionJobSheetService
         await _rateRepo.SeedMissingRatesAsync(defaults);
 
         var legacyBindingKeys = new[] { "None", "Perfect Binding", "Saddle Stitch", "Hardcover", "Wire-O" };
-        var legacyBindingDefaults = await _db.ProductionProcessRates
-            .Where(r => r.Process == "Binding" &&
-                        r.IsActive &&
-                        r.RateSource == src &&
-                        legacyBindingKeys.Contains(r.OptionKey))
+        var bindingRates = await _db.ProductionProcessRates
+            .Where(r => r.Process == "Binding")
             .ToListAsync();
-        if (legacyBindingDefaults.Count > 0)
+
+        var bindingRatesChanged = false;
+        foreach (var legacyRate in bindingRates.Where(r => r.IsActive && legacyBindingKeys.Contains(r.OptionKey)))
         {
-            foreach (var legacyRate in legacyBindingDefaults)
-            {
-                legacyRate.IsActive = false;
-                legacyRate.LastUpdated = now;
-            }
+            legacyRate.IsActive = false;
+            legacyRate.LastUpdated = now;
+            bindingRatesChanged = true;
+        }
+
+        var requestedLabels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Plain Binding"] = "Plain binding",
+            ["Gum Binding"] = "Gum binding",
+            ["Spiral Binding"] = "Spiral Binding",
+            ["Hard Binding"] = "Hard Binding",
+            ["Center pin"] = "Center Pin"
+        };
+        foreach (var rate in bindingRates.Where(r => requestedLabels.ContainsKey(r.OptionKey)))
+        {
+            var requestedLabel = requestedLabels[rate.OptionKey];
+            if (rate.OptionLabel == requestedLabel)
+                continue;
+
+            rate.OptionLabel = requestedLabel;
+            rate.LastUpdated = now;
+            bindingRatesChanged = true;
+        }
+
+        if (bindingRatesChanged)
+        {
             await _db.SaveChangesAsync();
         }
     }
