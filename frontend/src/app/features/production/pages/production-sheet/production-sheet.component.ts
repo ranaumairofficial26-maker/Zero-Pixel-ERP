@@ -486,11 +486,6 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                         <option value="Custom">Custom</option>
                       </select>
                     </div>
-                    <div class="mini-field film-field">
-                      <label>Film Type</label>
-                      <label class="radio-inline"><input type="radio" name="filmType" value="Positive" [(ngModel)]="extSpecs.filmType" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /> Positive</label>
-                      <label class="radio-inline"><input type="radio" name="filmType" value="Negative" [(ngModel)]="extSpecs.filmType" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /> Negative</label>
-                    </div>
                   </div>
                 </div>
 
@@ -535,6 +530,43 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                       <span>Lamination Cost</span>
                       <strong>Rs. {{ calculatedLaminationCost | number:'1.0-2' }}</strong>
                     </div>
+                  </div>
+                </div>
+
+                <!-- Point 7: Die & Block Making -->
+                <div class="job-printing-card die-block-making-card">
+                  <div class="job-printing-card-title">
+                    <span>7</span>
+                    <div>
+                      <strong>Die &amp; Block Making</strong>
+                      <small>Select the required die or block process</small>
+                    </div>
+                  </div>
+
+                  <label class="spot-color-toggle die-block-point-toggle">
+                    <input
+                      type="checkbox"
+                      [(ngModel)]="extSpecs.dieBlockMakingEnabled"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onDieBlockMakingEnabledChange($event)"
+                    />
+                    <span>Die &amp; Block Making</span>
+                  </label>
+
+                  <div class="mini-field die-block-point-select" *ngIf="extSpecs.dieBlockMakingEnabled">
+                    <label for="dieBlockMakingType">Die &amp; Block Making Type</label>
+                    <select
+                      id="dieBlockMakingType"
+                      class="form-select"
+                      [(ngModel)]="extSpecs.dieBlockMakingType"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onExtSpecChange()"
+                    >
+                      <option value="">-- Select Type --</option>
+                      <option *ngFor="let r of dieBlockMakingRates" [value]="r.optionKey">
+                        {{ r.optionLabel }} — Rs. {{ r.price | number:'1.0-2' }} / {{ r.pricingUnit }}
+                      </option>
+                    </select>
                   </div>
                 </div>
 
@@ -1027,6 +1059,35 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 <strong>Edit Default Production Process Rates (PostgreSQL Master)</strong>
                 <span>Historical job sheets keep their saved rate snapshots.</span>
               </div>
+              <div class="die-block-price-card">
+                <div class="die-block-price-card__header">
+                  <div>
+                    <strong>Die &amp; Block Making Prices</strong>
+                    <span>Add, update, or remove dropdown options. Prices are editable when confirmed.</span>
+                  </div>
+                </div>
+                <div class="die-block-price-list">
+                  <div class="die-block-price-row" *ngFor="let r of dieBlockMakingRates">
+                    <strong>{{ r.optionLabel }}</strong>
+                    <input type="number" min="0" step="1" class="cost-num-input" [(ngModel)]="r.price" [ngModelOptions]="{ standalone: true }" aria-label="Price" />
+                    <input type="text" class="form-control" [(ngModel)]="r.pricingUnit" [ngModelOptions]="{ standalone: true }" aria-label="Pricing unit" />
+                    <button type="button" class="btn-save-rate" (click)="saveMasterRate(r)" [disabled]="savingRateId === r.id">
+                      {{ savingRateId === r.id ? '...' : 'Save' }}
+                    </button>
+                    <button type="button" class="btn-remove-rate" (click)="removeDieBlockMakingRate(r)" [disabled]="removingDieBlockRateId === r.id">
+                      {{ removingDieBlockRateId === r.id ? '...' : 'Remove' }}
+                    </button>
+                  </div>
+                </div>
+                <div class="die-block-price-add">
+                  <input type="text" class="form-control" [(ngModel)]="newDieBlockOptionName" [ngModelOptions]="{ standalone: true }" placeholder="Custom option name" maxlength="80" />
+                  <input type="number" min="0" step="1" class="cost-num-input" [(ngModel)]="newDieBlockOptionPrice" [ngModelOptions]="{ standalone: true }" placeholder="Price" />
+                  <input type="text" class="form-control" [(ngModel)]="newDieBlockOptionUnit" [ngModelOptions]="{ standalone: true }" placeholder="Unit (e.g. Job)" />
+                  <button type="button" class="btn-save-rate" (click)="addDieBlockMakingRate()" [disabled]="addingDieBlockRate">
+                    {{ addingDieBlockRate ? 'Adding...' : 'Add Option' }}
+                  </button>
+                </div>
+              </div>
               <div class="rm-table-wrap">
                 <table class="rm-table">
                   <thead>
@@ -1040,7 +1101,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     </tr>
                   </thead>
                   <tbody>
-                    <tr *ngFor="let r of processRates">
+                    <tr *ngFor="let r of standardProcessRates">
                       <td><span class="rm-proc-tag">{{ r.process }}</span></td>
                       <td><strong>{{ r.optionLabel }}</strong></td>
                       <td>{{ r.pricingUnit }}</td>
@@ -1059,7 +1120,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
               </div>
             </div>
 
-            <!-- 6.1 Seven Cost Stages Table -->
+            <!-- Production Cost Stages Table -->
             <div class="internal-cost-table-wrap">
               <table class="internal-cost-table">
                 <thead>
@@ -1120,19 +1181,19 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
             <div class="margin-controls-grid">
               <div class="mc-field">
                 <label>Overhead (PKR)</label>
-                <input type="number" min="0" class="form-control" [(ngModel)]="marginConfig.overheadAmount" [ngModelOptions]="{ standalone: true }" (ngModelChange)="persistCostAssignments()" />
+                <input type="number" min="0" class="form-control" [(ngModel)]="marginConfig.overheadAmount" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onPricingConfigChange()" />
               </div>
               <div class="mc-field">
                 <label>Profit / Markup (%)</label>
-                <input type="number" min="0" step="1" class="form-control" [(ngModel)]="marginConfig.profitPercent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="persistCostAssignments()" />
+                <input type="number" min="0" step="1" class="form-control" [(ngModel)]="marginConfig.profitPercent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onPricingConfigChange()" />
               </div>
               <div class="mc-field">
                 <label>Tax (%)</label>
-                <input type="number" min="0" step="1" class="form-control" [(ngModel)]="marginConfig.taxPercent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="persistCostAssignments()" />
+                <input type="number" min="0" step="1" class="form-control" [(ngModel)]="marginConfig.taxPercent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onPricingConfigChange()" />
               </div>
               <div class="mc-field">
                 <label>Discount (PKR)</label>
-                <input type="number" min="0" class="form-control" [(ngModel)]="marginConfig.discountAmount" [ngModelOptions]="{ standalone: true }" (ngModelChange)="persistCostAssignments()" />
+                <input type="number" min="0" class="form-control" [(ngModel)]="marginConfig.discountAmount" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onPricingConfigChange()" />
               </div>
             </div>
 
@@ -1407,6 +1468,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
               <thead>
                 <tr>
                   <th>Lamination</th>
+                  <th>Die &amp; Block Making</th>
                   <th>Die Cutting</th>
                   <th>Binding</th>
                   <th>UV Coating</th>
@@ -1416,13 +1478,14 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
               <tbody>
                 <tr>
                   <td class="bold-cell">{{ formVal.lamination === 'Other' ? (formVal.laminationOther || 'Other') : (formVal.lamination || 'None') }}</td>
+                  <td class="bold-cell">{{ extSpecs.dieBlockMakingEnabled ? (extSpecs.dieBlockMakingType || 'Required — Type Not Selected') : 'Not Required' }}</td>
                   <td class="bold-cell">{{ formVal.dieCutting || 'Not Required' }}</td>
                   <td class="bold-cell">{{ formVal.binding === 'Other' ? (formVal.bindingOther || 'Other') : (formVal.binding || 'None') }}</td>
                   <td class="bold-cell">{{ formVal.uvCoating || 'Not Required' }}</td>
                   <td class="bold-cell">{{ formVal.packing || 'Standard Carton Packing' }}</td>
                 </tr>
                 <tr *ngIf="formVal.packingInstructions">
-                  <td colspan="5" class="packing-inst-row">
+                  <td colspan="6" class="packing-inst-row">
                     <strong>Packing Instructions:</strong> {{ formVal.packingInstructions }}
                   </td>
                 </tr>
@@ -1823,6 +1886,25 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       &.spot-color-card {
         grid-column: auto;
       }
+
+      &.die-block-making-card {
+        grid-column: 1 / -1;
+        border-color: #c4b5fd;
+        background: linear-gradient(145deg, #faf5ff 0%, #ffffff 100%);
+      }
+    }
+
+    .die-block-point-toggle {
+      width: fit-content;
+      padding: 8px 10px;
+      border: 1px solid #ddd6fe;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    .die-block-point-select {
+      max-width: 520px;
+      margin-top: 10px;
     }
 
     .job-printing-card-title {
@@ -1872,7 +1954,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       }
 
       &.plate-grid {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
 
@@ -3123,6 +3205,79 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       border-radius: 10px;
     }
 
+    .die-block-making-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      justify-content: center;
+    }
+
+    .die-block-checkbox {
+      width: fit-content;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      font-size: 0.88rem;
+    }
+
+    .die-block-price-card {
+      margin-bottom: 0.85rem;
+      padding: 0.8rem;
+      border: 1px solid #d8b4fe;
+      border-radius: 9px;
+      background: #faf5ff;
+    }
+
+    .die-block-price-card__header {
+      margin-bottom: 0.65rem;
+
+      strong, span { display: block; }
+      strong { color: #6b21a8; }
+      span { margin-top: 0.15rem; color: #64748b; font-size: 0.74rem; }
+    }
+
+    .die-block-price-list {
+      display: grid;
+      gap: 0.45rem;
+    }
+
+    .die-block-price-row,
+    .die-block-price-add {
+      display: grid;
+      grid-template-columns: minmax(150px, 1fr) 110px 110px auto auto;
+      gap: 0.45rem;
+      align-items: center;
+    }
+
+    .die-block-price-add {
+      grid-template-columns: minmax(180px, 1fr) 110px 130px auto;
+      margin-top: 0.7rem;
+      padding-top: 0.7rem;
+      border-top: 1px dashed #d8b4fe;
+    }
+
+    .btn-remove-rate {
+      padding: 0.3rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid #fecaca;
+      background: #fff;
+      color: #b91c1c;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+
+      &:hover:not(:disabled) { background: #fef2f2; }
+      &:disabled { opacity: 0.5; cursor: not-allowed; }
+    }
+
+    @media (max-width: 900px) {
+      .die-block-price-row,
+      .die-block-price-add {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
     .rm-header {
       display: flex;
       justify-content: space-between;
@@ -3676,19 +3831,26 @@ export class ProductionSheetComponent implements OnInit {
   materials: PrintingMaterial[] = [];
   machineRates: PrintingMachineRate[] = [];
   processRates: ProductionProcessRate[] = [];
-  get printingMachineOptions(): ReadonlyArray<{ name: string; ratePerPlate: number }> {
-    const managedNames = ['ROTA GTO 46', 'ROTA GTO 52', 'Solna 125', 'Heidelberg'];
+  dieBlockMakingRates: ProductionProcessRate[] = [];
+  standardProcessRates: ProductionProcessRate[] = [];
+  newDieBlockOptionName = '';
+  newDieBlockOptionPrice: number | null = null;
+  newDieBlockOptionUnit = 'Job';
+  addingDieBlockRate = false;
+  removingDieBlockRateId: number | null = null;
+  printingMachineOptions: ReadonlyArray<{ name: string; ratePerPlate: number }> = [
+    { name: 'ROTA GTO 46', ratePerPlate: 280 },
+    { name: 'ROTA GTO 52', ratePerPlate: 280 },
+    { name: 'Solna 125', ratePerPlate: 550 },
+    { name: 'Heidelberg', ratePerPlate: 1000 }
+  ];
+
+  private syncPrintingMachineOptions(): void {
     const liveRates = this.machineRates
-      .filter(rate => managedNames.includes(rate.machineName))
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .map(rate => ({ name: rate.machineName, ratePerPlate: Number(rate.printPerPlate) }));
 
-    return liveRates.length > 0 ? liveRates : [
-      { name: 'ROTA GTO 46', ratePerPlate: 280 },
-      { name: 'ROTA GTO 52', ratePerPlate: 280 },
-      { name: 'Solna 125', ratePerPlate: 550 },
-      { name: 'Heidelberg', ratePerPlate: 1000 }
-    ];
+    if (liveRates.length > 0) this.printingMachineOptions = liveRates;
   }
   readonly wastagePercentOptions: readonly number[] = Array.from({ length: 15 }, (_, index) => index + 1);
 
@@ -3852,11 +4014,13 @@ export class ProductionSheetComponent implements OnInit {
     { key: 'paper', label: 'Paper / Stock', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
     { key: 'printing', label: 'Printing & Plates', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
     { key: 'lamination', label: 'Lamination', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
+    { key: 'dieBlockMaking', label: 'Die & Block Making', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
     { key: 'dieCutting', label: 'Die Cutting', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
     { key: 'binding', label: 'Binding', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
     { key: 'uvCoating', label: 'UV Coating', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
     { key: 'packing', label: 'Packing & Delivery', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null }
   ];
+  selectedCostItems: SelectedCostItem[] = [];
 
   private createDefaultExtSpecs() {
     return {
@@ -3888,6 +4052,8 @@ export class ProductionSheetComponent implements OnInit {
       groundColorCount: null as number | null,
       customLaminationRate: null as number | null,
       customLaminationUnit: 'Sq. Ft.',
+      dieBlockMakingEnabled: false,
+      dieBlockMakingType: '',
       dieToolRequired: false,
       dieToolCost: 4000,
       dieCuttingQuantity: null as number | null,
@@ -4007,6 +4173,7 @@ export class ProductionSheetComponent implements OnInit {
     this.calcService.getMachineRates().subscribe({
       next: (list) => {
         this.machineRates = (list || []).filter(r => r.isActive);
+        this.syncPrintingMachineOptions();
         this.syncDropdownStatesFromForm();
         this.recalculateCostStages();
       },
@@ -4016,6 +4183,7 @@ export class ProductionSheetComponent implements OnInit {
     this.sheetService.getProcessRates().subscribe({
       next: (list) => {
         this.processRates = list || [];
+        this.syncProcessRateLists();
         const dieToolRate = this.getProcessRate('DieCutting', 'Die Tool', 4000);
         if (!this.currentSheetId() && this.extSpecs.dieToolCost === 4000) {
           this.extSpecs.dieToolCost = dieToolRate;
@@ -4040,6 +4208,70 @@ export class ProductionSheetComponent implements OnInit {
        r.optionLabel.toLowerCase() === optionKey.toLowerCase())
     );
     return match ? Number(match.price) : fallback;
+  }
+
+  private syncProcessRateLists(): void {
+    this.dieBlockMakingRates = this.processRates
+      .filter(r => r.isActive && r.process.toLowerCase() === 'dieblockmaking')
+      .sort((a, b) => a.displayOrder - b.displayOrder || a.optionLabel.localeCompare(b.optionLabel));
+    this.standardProcessRates = this.processRates
+      .filter(r => r.process.toLowerCase() !== 'dieblockmaking');
+  }
+
+  onDieBlockMakingEnabledChange(enabled: boolean): void {
+    if (!enabled) {
+      this.extSpecs.dieBlockMakingType = '';
+    }
+    this.onExtSpecChange();
+  }
+
+  addDieBlockMakingRate(): void {
+    const optionLabel = this.newDieBlockOptionName.trim();
+    const price = Math.max(0, Number(this.newDieBlockOptionPrice) || 0);
+    const pricingUnit = this.newDieBlockOptionUnit.trim() || 'Job';
+    if (!optionLabel) {
+      this.toast.error('Enter a Die & Block Making option name.');
+      return;
+    }
+
+    this.addingDieBlockRate = true;
+    this.sheetService.createDieBlockMakingRate({ optionLabel, price, pricingUnit }).subscribe({
+      next: (created) => {
+        this.processRates = [...this.processRates, created];
+        this.syncProcessRateLists();
+        this.newDieBlockOptionName = '';
+        this.newDieBlockOptionPrice = null;
+        this.newDieBlockOptionUnit = 'Job';
+        this.addingDieBlockRate = false;
+        this.toast.success('Die & Block Making option added.');
+      },
+      error: (err) => {
+        this.addingDieBlockRate = false;
+        this.toast.error(err?.error?.message || 'Could not add the option.');
+      }
+    });
+  }
+
+  removeDieBlockMakingRate(rate: ProductionProcessRate): void {
+    if (!window.confirm(`Remove "${rate.optionLabel}" from Die & Block Making options?`)) return;
+
+    this.removingDieBlockRateId = rate.id;
+    this.sheetService.removeDieBlockMakingRate(rate.id).subscribe({
+      next: () => {
+        this.processRates = this.processRates.filter(r => r.id !== rate.id);
+        this.syncProcessRateLists();
+        if (this.extSpecs.dieBlockMakingType === rate.optionKey) {
+          this.extSpecs.dieBlockMakingType = '';
+          this.recalculateCostStages();
+        }
+        this.removingDieBlockRateId = null;
+        this.toast.success('Die & Block Making option removed.');
+      },
+      error: (err) => {
+        this.removingDieBlockRateId = null;
+        this.toast.error(err?.error?.message || 'Could not remove the option.');
+      }
+    });
   }
 
   formatColorDropdownLabel(col: string): string {
@@ -4485,6 +4717,20 @@ export class ProductionSheetComponent implements OnInit {
       }
     }
 
+    // Die & Block Making (flat editable master price per selected unit/job)
+    const dieBlockOpt = (this.extSpecs.dieBlockMakingType || '').trim();
+    let dieBlockCost = 0;
+    let dieBlockDetail = 'Not selected';
+    if (this.extSpecs.dieBlockMakingEnabled) {
+      if (dieBlockOpt) {
+        const matchedRate = this.dieBlockMakingRates.find(r => r.optionKey === dieBlockOpt);
+        dieBlockCost = Math.max(0, Number(matchedRate?.price) || 0);
+        dieBlockDetail = `${matchedRate?.optionLabel || dieBlockOpt} · Rs. ${dieBlockCost}/${matchedRate?.pricingUnit || 'Job'}`;
+      } else {
+        dieBlockDetail = 'Required — type not selected';
+      }
+    }
+
     // 4. Die Cutting (Cut Qty × Rate + Optional New Die Tool)
     const dieOpt = (v.dieCutting || '').trim();
     let dieCost = 0;
@@ -4554,6 +4800,7 @@ export class ProductionSheetComponent implements OnInit {
       paper: { detail: paperSpec, cost: paperCost },
       printing: { detail: printingSpec, cost: printingCost },
       lamination: { detail: lamDetail, cost: lamCost },
+      dieBlockMaking: { detail: dieBlockDetail, cost: dieBlockCost },
       dieCutting: { detail: dieDetail, cost: dieCost },
       binding: { detail: bindDetail, cost: bindCost },
       uvCoating: { detail: uvDetail, cost: uvCost },
@@ -4569,6 +4816,7 @@ export class ProductionSheetComponent implements OnInit {
         row.cost = next.cost;
       }
     }
+    this.selectedCostItems = this.buildSelectedCostItems();
   }
 
   onManualCostChange(row: JobCostStageRow): void {
@@ -4577,6 +4825,7 @@ export class ProductionSheetComponent implements OnInit {
     row.cost = Math.max(0, Number(row.cost) || 0);
     row.lastUpdatedBy = user?.fullName || user?.email || 'Admin';
     row.lastUpdatedAt = new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    this.selectedCostItems = this.buildSelectedCostItems();
     this.persistCostAssignments();
   }
 
@@ -4584,6 +4833,12 @@ export class ProductionSheetComponent implements OnInit {
     row.manualOverride = false;
     row.overrideReason = '';
     row.cost = row.autoCost;
+    this.selectedCostItems = this.buildSelectedCostItems();
+    this.persistCostAssignments();
+  }
+
+  onPricingConfigChange(): void {
+    this.selectedCostItems = this.buildSelectedCostItems();
     this.persistCostAssignments();
   }
 
@@ -4739,7 +4994,7 @@ export class ProductionSheetComponent implements OnInit {
     return Math.round((stagesSum + overhead) * 100) / 100;
   }
 
-  get selectedCostItems(): SelectedCostItem[] {
+  private buildSelectedCostItems(): SelectedCostItem[] {
     if (!this.jobSheetForm) return [];
 
     const items: SelectedCostItem[] = [];
@@ -4889,6 +5144,7 @@ export class ProductionSheetComponent implements OnInit {
     };
 
     addSimpleStage('lamination');
+    addSimpleStage('dieBlockMaking');
 
     const dieRow = stage('dieCutting');
     if (dieRow && dieRow.detail !== 'Not selected') {

@@ -126,6 +126,11 @@ public class ProductionJobSheetService : IProductionJobSheetService
             new() { Process = "Lamination", OptionKey = "Soft Touch", OptionLabel = "Soft Touch Lamination", Price = 7m, PricingUnit = "Sq. Ft.", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 4 },
             new() { Process = "Lamination", OptionKey = "Velvet", OptionLabel = "Velvet Lamination", Price = 9m, PricingUnit = "Sq. Ft.", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
 
+            // Die & Block Making (price is entered by Admin when confirmed)
+            new() { Process = "DieBlockMaking", OptionKey = "Block Making", OptionLabel = "Block Making", Price = 0m, PricingUnit = "Job", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
+            new() { Process = "DieBlockMaking", OptionKey = "Rubber Block", OptionLabel = "Rubber Block", Price = 0m, PricingUnit = "Job", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
+            new() { Process = "DieBlockMaking", OptionKey = "Die Punching", OptionLabel = "Die Punching", Price = 0m, PricingUnit = "Job", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 3 },
+
             // 3.2 Die Cutting
             new() { Process = "DieCutting", OptionKey = "Not Required", OptionLabel = "Not Required", Price = 0m, PricingUnit = "Piece", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
             new() { Process = "DieCutting", OptionKey = "Simple Die Cutting", OptionLabel = "Simple Die Cutting", Price = 2m, PricingUnit = "Piece", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
@@ -189,13 +194,79 @@ public class ProductionJobSheetService : IProductionJobSheetService
         return MapRateToDto(updated);
     }
 
+    public async Task<ProductionProcessRateDto> CreateDieBlockMakingRateAsync(CreateDieBlockMakingRateDto dto)
+    {
+        var label = (dto.OptionLabel ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(label))
+            throw new ArgumentException("Option name is required.");
+        if (label.Length > 80)
+            throw new ArgumentException("Option name cannot exceed 80 characters.");
+        if (dto.Price < 0m)
+            throw new ArgumentException("Rate price cannot be negative.");
+        if (!string.IsNullOrWhiteSpace(dto.PricingUnit) && dto.PricingUnit.Trim().Length > 60)
+            throw new ArgumentException("Pricing unit cannot exceed 60 characters.");
+
+        var duplicate = await _db.ProductionProcessRates.FirstOrDefaultAsync(r =>
+            r.Process == "DieBlockMaking" && r.OptionKey.ToLower() == label.ToLower());
+        if (duplicate != null)
+        {
+            if (duplicate.IsActive)
+                throw new ArgumentException($"Die & Block Making option '{label}' already exists.");
+
+            duplicate.OptionLabel = label;
+            duplicate.Price = Math.Round(dto.Price, 2, MidpointRounding.AwayFromZero);
+            duplicate.PricingUnit = string.IsNullOrWhiteSpace(dto.PricingUnit) ? "Job" : dto.PricingUnit.Trim();
+            duplicate.RateSource = "Admin Custom Rate";
+            duplicate.IsActive = true;
+            duplicate.LastUpdated = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            return MapRateToDto(duplicate);
+        }
+
+        var nextOrder = (await _db.ProductionProcessRates
+            .Where(r => r.Process == "DieBlockMaking")
+            .MaxAsync(r => (int?)r.DisplayOrder) ?? 0) + 1;
+        var now = DateTime.UtcNow;
+        var entity = new ProductionProcessRate
+        {
+            Process = "DieBlockMaking",
+            OptionKey = label,
+            OptionLabel = label,
+            Price = Math.Round(dto.Price, 2, MidpointRounding.AwayFromZero),
+            PricingUnit = string.IsNullOrWhiteSpace(dto.PricingUnit) ? "Job" : dto.PricingUnit.Trim(),
+            RateSource = "Admin Custom Rate",
+            EffectiveDate = now,
+            LastUpdated = now,
+            IsActive = true,
+            DisplayOrder = nextOrder
+        };
+
+        _db.ProductionProcessRates.Add(entity);
+        await _db.SaveChangesAsync();
+        return MapRateToDto(entity);
+    }
+
+    public async Task<bool> RemoveDieBlockMakingRateAsync(long id)
+    {
+        var entity = await _db.ProductionProcessRates.FirstOrDefaultAsync(r => r.Id == id);
+        if (entity == null)
+            return false;
+        if (!entity.Process.Equals("DieBlockMaking", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Only Die & Block Making options can be removed here.");
+
+        entity.IsActive = false;
+        entity.LastUpdated = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return true;
+    }
+
     public async Task<List<PaperCardPriceDto>> GetPaperCardPricesAsync()
     {
-        var managedNames = new[] { "Art Paper", "Matt Paper", "Offset Paper" };
         return await _db.PrintingMaterials
             .AsNoTracking()
-            .Where(m => m.IsActive && managedNames.Contains(m.MaterialName))
-            .OrderBy(m => m.MaterialName == "Art Paper" ? 1 : m.MaterialName == "Matt Paper" ? 2 : 3)
+            .Where(m => m.IsActive && m.PricingMethod == "RatePerKg" && m.DefaultRatePerKg.HasValue)
+            .OrderBy(m => m.MaterialName == "Art Paper" ? 1 : m.MaterialName == "Matt Paper" ? 2 : m.MaterialName == "Offset Paper" ? 3 : 4)
+            .ThenBy(m => m.MaterialName)
             .Select(m => new PaperCardPriceDto
             {
                 MaterialId = m.MaterialId,
@@ -211,12 +282,8 @@ public class ProductionJobSheetService : IProductionJobSheetService
         if (dto.RatePerKg <= 0m)
             throw new ArgumentException("Rate per kg must be greater than zero.");
 
-        var managedNames = new[] { "Art Paper", "Matt Paper", "Offset Paper" };
         var material = await _db.PrintingMaterials.FirstOrDefaultAsync(m => m.MaterialId == materialId)
             ?? throw new KeyNotFoundException($"Printing material with ID {materialId} not found.");
-
-        if (!managedNames.Contains(material.MaterialName))
-            throw new ArgumentException("Only Art Paper, Matt Paper and Offset Paper prices can be managed here.");
 
         material.DefaultRatePerKg = Math.Round(dto.RatePerKg, 2, MidpointRounding.AwayFromZero);
         material.PricingMethod = "RatePerKg";
@@ -232,12 +299,64 @@ public class ProductionJobSheetService : IProductionJobSheetService
         };
     }
 
+    public async Task<PaperCardPriceDto> CreatePaperCardPriceAsync(CreatePaperCardPriceDto dto)
+    {
+        var name = (dto.MaterialName ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Paper or card name is required.");
+        if (name.Length > 150)
+            throw new ArgumentException("Paper or card name cannot exceed 150 characters.");
+        if (dto.RatePerKg <= 0m)
+            throw new ArgumentException("Rate per kg must be greater than zero.");
+
+        var existing = await _db.PrintingMaterials.FirstOrDefaultAsync(m => m.MaterialName.ToLower() == name.ToLower());
+        if (existing != null)
+        {
+            if (existing.IsActive)
+                throw new ArgumentException($"Paper or card option '{name}' already exists.");
+            existing.MaterialName = name;
+            existing.DefaultRatePerKg = Math.Round(dto.RatePerKg, 2, MidpointRounding.AwayFromZero);
+            existing.DefaultSheetsPerRim ??= 500;
+            existing.DefaultConversionFactor ??= 3100m;
+            existing.PricingMethod = "RatePerKg";
+            existing.IsActive = true;
+            existing.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            return MapPaperCardPrice(existing);
+        }
+
+        var now = DateTime.UtcNow;
+        var material = new PrintingMaterial
+        {
+            MaterialName = name,
+            DefaultRatePerKg = Math.Round(dto.RatePerKg, 2, MidpointRounding.AwayFromZero),
+            DefaultSheetsPerRim = 500,
+            DefaultConversionFactor = 3100m,
+            PricingMethod = "RatePerKg",
+            IsActive = true,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        _db.PrintingMaterials.Add(material);
+        await _db.SaveChangesAsync();
+        return MapPaperCardPrice(material);
+    }
+
+    public async Task<bool> RemovePaperCardPriceAsync(int materialId)
+    {
+        var material = await _db.PrintingMaterials.FirstOrDefaultAsync(m => m.MaterialId == materialId);
+        if (material == null) return false;
+        material.IsActive = false;
+        material.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return true;
+    }
+
     public async Task<List<PrintingMachinePriceDto>> GetPrintingMachinePricesAsync()
     {
-        var managedNames = new[] { "ROTA GTO 46", "ROTA GTO 52", "Solna 125", "Heidelberg" };
         return await _db.PrintingMachineRates
             .AsNoTracking()
-            .Where(m => m.IsActive && managedNames.Contains(m.MachineName))
+            .Where(m => m.IsActive)
             .OrderBy(m => m.DisplayOrder)
             .Select(m => new PrintingMachinePriceDto
             {
@@ -256,12 +375,8 @@ public class ProductionJobSheetService : IProductionJobSheetService
         if (dto.RatePerPlate <= 0m)
             throw new ArgumentException("Rate per plate must be greater than zero.");
 
-        var managedNames = new[] { "ROTA GTO 46", "ROTA GTO 52", "Solna 125", "Heidelberg" };
         var machine = await _db.PrintingMachineRates.FirstOrDefaultAsync(m => m.Id == id)
             ?? throw new KeyNotFoundException($"Printing machine with ID {id} not found.");
-
-        if (!managedNames.Contains(machine.MachineName))
-            throw new ArgumentException("This printing machine price cannot be managed here.");
 
         machine.PrintPerPlate = Math.Round(dto.RatePerPlate, 2, MidpointRounding.AwayFromZero);
         machine.PrintPerSet = machine.PrintPerPlate * 4m;
@@ -275,6 +390,59 @@ public class ProductionJobSheetService : IProductionJobSheetService
             RatePerPlate = machine.PrintPerPlate,
             UpdatedAt = machine.UpdatedAt
         };
+    }
+
+    public async Task<PrintingMachinePriceDto> CreatePrintingMachinePriceAsync(CreatePrintingMachinePriceDto dto)
+    {
+        var name = (dto.MachineName ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Printing machine name is required.");
+        if (name.Length > 100)
+            throw new ArgumentException("Printing machine name cannot exceed 100 characters.");
+        if (dto.RatePerPlate <= 0m)
+            throw new ArgumentException("Rate per plate must be greater than zero.");
+
+        var existing = await _db.PrintingMachineRates.FirstOrDefaultAsync(m => m.MachineName.ToLower() == name.ToLower());
+        if (existing != null)
+        {
+            if (existing.IsActive)
+                throw new ArgumentException($"Printing machine '{name}' already exists.");
+            existing.MachineName = name;
+            existing.PrintPerPlate = Math.Round(dto.RatePerPlate, 2, MidpointRounding.AwayFromZero);
+            existing.PrintPerSet = existing.PrintPerPlate * 4m;
+            existing.IsActive = true;
+            existing.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            return MapPrintingMachinePrice(existing);
+        }
+
+        var nextOrder = (await _db.PrintingMachineRates.MaxAsync(m => (int?)m.DisplayOrder) ?? 0) + 1;
+        var now = DateTime.UtcNow;
+        var machine = new PrintingMachineRate
+        {
+            MachineName = name,
+            PrintPerPlate = Math.Round(dto.RatePerPlate, 2, MidpointRounding.AwayFromZero),
+            PrintPerSet = Math.Round(dto.RatePerPlate, 2, MidpointRounding.AwayFromZero) * 4m,
+            PrintingPlate = 0m,
+            PlatePerSet = 0m,
+            DisplayOrder = nextOrder,
+            IsActive = true,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        _db.PrintingMachineRates.Add(machine);
+        await _db.SaveChangesAsync();
+        return MapPrintingMachinePrice(machine);
+    }
+
+    public async Task<bool> RemovePrintingMachinePriceAsync(int id)
+    {
+        var machine = await _db.PrintingMachineRates.FirstOrDefaultAsync(m => m.Id == id);
+        if (machine == null) return false;
+        machine.IsActive = false;
+        machine.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return true;
     }
 
     public async Task<CalculateJobSheetCostResponseDto> CalculateJobCostAsync(CalculateJobSheetCostRequestDto req)
@@ -570,6 +738,22 @@ public class ProductionJobSheetService : IProductionJobSheetService
         LastUpdated = r.LastUpdated,
         IsActive = r.IsActive,
         DisplayOrder = r.DisplayOrder
+    };
+
+    private static PaperCardPriceDto MapPaperCardPrice(PrintingMaterial material) => new()
+    {
+        MaterialId = material.MaterialId,
+        MaterialName = material.MaterialName,
+        RatePerKg = material.DefaultRatePerKg ?? 0m,
+        UpdatedAt = material.UpdatedAt
+    };
+
+    private static PrintingMachinePriceDto MapPrintingMachinePrice(PrintingMachineRate machine) => new()
+    {
+        Id = machine.Id,
+        MachineName = machine.MachineName,
+        RatePerPlate = machine.PrintPerPlate,
+        UpdatedAt = machine.UpdatedAt
     };
 
     private static void ApplyDtoToEntity(SaveProductionJobSheetDto dto, ProductionJobSheet s)

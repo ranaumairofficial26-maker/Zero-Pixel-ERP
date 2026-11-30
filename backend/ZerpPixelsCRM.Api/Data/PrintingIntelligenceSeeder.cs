@@ -335,7 +335,6 @@ public class PrintingIntelligenceSeeder
                 existing.PrintingPlate = item.PrintingPlate;
                 existing.PlatePerSet = item.PlatePerSet;
                 existing.DisplayOrder = item.Order;
-                existing.IsActive = true;
                 existing.UpdatedAt = DateTime.UtcNow;
             }
         }

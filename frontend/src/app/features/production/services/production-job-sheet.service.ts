@@ -65,6 +65,12 @@ export interface UpdateProductionProcessRateRequest {
   isActive: boolean;
 }
 
+export interface CreateDieBlockMakingRateRequest {
+  optionLabel: string;
+  price: number;
+  pricingUnit: string;
+}
+
 export interface PaperCardPrice {
   materialId: number;
   materialName: string;
@@ -208,6 +214,14 @@ export class ProductionJobSheetService {
     return this.http.put<ProductionProcessRate>(`${this.apiUrl}/rates/${id}`, payload).pipe(timeout(15000));
   }
 
+  createDieBlockMakingRate(payload: CreateDieBlockMakingRateRequest): Observable<ProductionProcessRate> {
+    return this.http.post<ProductionProcessRate>(`${this.apiUrl}/die-block-making-rates`, payload).pipe(timeout(15000));
+  }
+
+  removeDieBlockMakingRate(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/die-block-making-rates/${id}`).pipe(timeout(15000));
+  }
+
   getPaperCardPrices(): Observable<PaperCardPrice[]> {
     return this.http.get<PaperCardPrice[]>(`${this.apiUrl}/paper-card-prices`).pipe(timeout(15000));
   }
@@ -216,12 +230,28 @@ export class ProductionJobSheetService {
     return this.http.put<PaperCardPrice>(`${this.apiUrl}/paper-card-prices/${materialId}`, { ratePerKg }).pipe(timeout(15000));
   }
 
+  createPaperCardPrice(materialName: string, ratePerKg: number): Observable<PaperCardPrice> {
+    return this.http.post<PaperCardPrice>(`${this.apiUrl}/paper-card-prices`, { materialName, ratePerKg }).pipe(timeout(15000));
+  }
+
+  removePaperCardPrice(materialId: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/paper-card-prices/${materialId}`).pipe(timeout(15000));
+  }
+
   getPrintingMachinePrices(): Observable<PrintingMachinePrice[]> {
     return this.http.get<PrintingMachinePrice[]>(`${this.apiUrl}/printing-machine-prices`).pipe(timeout(15000));
   }
 
   updatePrintingMachinePrice(id: number, ratePerPlate: number): Observable<PrintingMachinePrice> {
     return this.http.put<PrintingMachinePrice>(`${this.apiUrl}/printing-machine-prices/${id}`, { ratePerPlate }).pipe(timeout(15000));
+  }
+
+  createPrintingMachinePrice(machineName: string, ratePerPlate: number): Observable<PrintingMachinePrice> {
+    return this.http.post<PrintingMachinePrice>(`${this.apiUrl}/printing-machine-prices`, { machineName, ratePerPlate }).pipe(timeout(15000));
+  }
+
+  removePrintingMachinePrice(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/printing-machine-prices/${id}`).pipe(timeout(15000));
   }
 
   calculateJobCost(request: CalculateJobSheetCostRequest): Observable<CalculateJobSheetCostResponse> {
