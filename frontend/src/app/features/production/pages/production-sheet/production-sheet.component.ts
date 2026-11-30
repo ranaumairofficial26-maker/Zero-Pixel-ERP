@@ -571,7 +571,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 </div>
 
                 <!-- Point 8: Binding / Finishing -->
-                <div class="job-printing-card">
+                <div class="job-printing-card binding-finishing-card">
                   <div class="job-printing-card-title">
                     <span>8</span>
                     <div>
@@ -580,7 +580,17 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     </div>
                   </div>
 
-                  <div class="mini-field">
+                  <label class="spot-color-toggle die-block-point-toggle">
+                    <input
+                      type="checkbox"
+                      [(ngModel)]="extSpecs.bindingFinishingEnabled"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onBindingFinishingEnabledChange($event)"
+                    />
+                    <span>Binding/Finishing</span>
+                  </label>
+
+                  <div class="mini-field die-block-point-select" *ngIf="extSpecs.bindingFinishingEnabled">
                     <label for="jobBindingFinishing">Binding/Finishing Type</label>
                     <select id="jobBindingFinishing" formControlName="binding" class="form-select">
                       <option value="">-- Select Binding/Finishing --</option>
@@ -1902,7 +1912,11 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       }
 
       &.die-block-making-card {
-        grid-column: 1 / -1;
+        border-color: #c4b5fd;
+        background: linear-gradient(145deg, #faf5ff 0%, #ffffff 100%);
+      }
+
+      &.binding-finishing-card {
         border-color: #c4b5fd;
         background: linear-gradient(145deg, #faf5ff 0%, #ffffff 100%);
       }
@@ -4068,6 +4082,7 @@ export class ProductionSheetComponent implements OnInit {
       customLaminationUnit: 'Sq. Ft.',
       dieBlockMakingEnabled: false,
       dieBlockMakingType: '',
+      bindingFinishingEnabled: false,
       dieToolRequired: false,
       dieToolCost: 4000,
       dieCuttingQuantity: null as number | null,
@@ -4149,6 +4164,12 @@ export class ProductionSheetComponent implements OnInit {
     // Live auto-calculation whenever production specs change
     this.jobSheetForm.valueChanges.subscribe(() => {
       this.recalculateCostStages();
+    });
+
+    this.jobSheetForm.get('binding')?.valueChanges.subscribe(value => {
+      if (value) {
+        this.extSpecs.bindingFinishingEnabled = true;
+      }
     });
 
     // Load master rates, active suppliers & saved sheets
@@ -4235,6 +4256,13 @@ export class ProductionSheetComponent implements OnInit {
   onDieBlockMakingEnabledChange(enabled: boolean): void {
     if (!enabled) {
       this.extSpecs.dieBlockMakingType = '';
+    }
+    this.onExtSpecChange();
+  }
+
+  onBindingFinishingEnabledChange(enabled: boolean): void {
+    if (!enabled) {
+      this.jobSheetForm.get('binding')?.setValue('');
     }
     this.onExtSpecChange();
   }
@@ -5356,6 +5384,8 @@ export class ProductionSheetComponent implements OnInit {
 
     this.syncDropdownStatesFromForm();
     this.restoreCostAssignments(s.jobCardNumber, s.costSnapshotJson);
+    this.extSpecs.bindingFinishingEnabled =
+      this.extSpecs.bindingFinishingEnabled || !!this.jobSheetForm.get('binding')?.value;
     this.toast.info(`Loaded sheet #${s.jobCardNumber} from database`);
   }
 
