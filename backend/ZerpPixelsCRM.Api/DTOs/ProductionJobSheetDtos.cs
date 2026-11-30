@@ -123,6 +123,13 @@ public class CreateDieBlockMakingRateDto
     public string PricingUnit { get; set; } = "Job";
 }
 
+public class CreateBindingRateDto
+{
+    public string OptionLabel { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public string PricingUnit { get; set; } = "Book";
+}
+
 public class PaperCardPriceDto
 {
     public int MaterialId { get; set; }

@@ -71,6 +71,12 @@ export interface CreateDieBlockMakingRateRequest {
   pricingUnit: string;
 }
 
+export interface CreateBindingRateRequest {
+  optionLabel: string;
+  price: number;
+  pricingUnit: string;
+}
+
 export interface PaperCardPrice {
   materialId: number;
   materialName: string;
@@ -220,6 +226,14 @@ export class ProductionJobSheetService {
 
   removeDieBlockMakingRate(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/die-block-making-rates/${id}`).pipe(timeout(15000));
+  }
+
+  createBindingRate(payload: CreateBindingRateRequest): Observable<ProductionProcessRate> {
+    return this.http.post<ProductionProcessRate>(`${this.apiUrl}/binding-rates`, payload).pipe(timeout(15000));
+  }
+
+  removeBindingRate(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/binding-rates/${id}`).pipe(timeout(15000));
   }
 
   getPaperCardPrices(): Observable<PaperCardPrice[]> {

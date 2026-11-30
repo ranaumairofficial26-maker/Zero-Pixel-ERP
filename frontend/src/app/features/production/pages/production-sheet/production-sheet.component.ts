@@ -594,11 +594,9 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     <label for="jobBindingFinishing">Binding/Finishing Type</label>
                     <select id="jobBindingFinishing" formControlName="binding" class="form-select">
                       <option value="">-- Select Binding/Finishing --</option>
-                      <option value="Plain Binding">Plain Binding</option>
-                      <option value="Gum Binding">Gum Binding</option>
-                      <option value="Spiral Binding">Spiral Binding</option>
-                      <option value="Hard Binding">Hard Binding</option>
-                      <option value="Center pin">Center pin</option>
+                      <option *ngFor="let rate of bindingFinishingRates" [value]="rate.optionKey">
+                        {{ rate.optionLabel }} — Rs. {{ rate.price | number:'1.0-2' }} / {{ rate.pricingUnit }}
+                      </option>
                     </select>
                   </div>
                 </div>
@@ -831,11 +829,9 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 <label for="binding" class="field-label">Binding</label>
                 <select id="binding" formControlName="binding" class="form-select">
                   <option value="">-- Select Binding --</option>
-                  <option value="Plain Binding">Plain Binding</option>
-                  <option value="Gum Binding">Gum Binding</option>
-                  <option value="Spiral Binding">Spiral Binding</option>
-                  <option value="Hard Binding">Hard Binding</option>
-                  <option value="Center pin">Center pin</option>
+                  <option *ngFor="let rate of bindingFinishingRates" [value]="rate.optionKey">
+                    {{ rate.optionLabel }} — Rs. {{ rate.price | number:'1.0-2' }} / {{ rate.pricingUnit }}
+                  </option>
                 </select>
                 <div class="finishing-sub-box no-print" *ngIf="isActiveFinishing(jobSheetForm.get('binding')?.value)">
                   <div class="inline-sub-grid-3">
@@ -3860,6 +3856,7 @@ export class ProductionSheetComponent implements OnInit {
   machineRates: PrintingMachineRate[] = [];
   processRates: ProductionProcessRate[] = [];
   dieBlockMakingRates: ProductionProcessRate[] = [];
+  bindingFinishingRates: ProductionProcessRate[] = [];
   standardProcessRates: ProductionProcessRate[] = [];
   newDieBlockOptionName = '';
   newDieBlockOptionPrice: number | null = null;
@@ -4249,8 +4246,11 @@ export class ProductionSheetComponent implements OnInit {
     this.dieBlockMakingRates = this.processRates
       .filter(r => r.isActive && r.process.toLowerCase() === 'dieblockmaking')
       .sort((a, b) => a.displayOrder - b.displayOrder || a.optionLabel.localeCompare(b.optionLabel));
+    this.bindingFinishingRates = this.processRates
+      .filter(r => r.isActive && r.process.toLowerCase() === 'binding')
+      .sort((a, b) => a.displayOrder - b.displayOrder || a.optionLabel.localeCompare(b.optionLabel));
     this.standardProcessRates = this.processRates
-      .filter(r => r.process.toLowerCase() !== 'dieblockmaking');
+      .filter(r => !['dieblockmaking', 'binding'].includes(r.process.toLowerCase()));
   }
 
   onDieBlockMakingEnabledChange(enabled: boolean): void {

@@ -138,13 +138,12 @@ public class ProductionJobSheetService : IProductionJobSheetService
             new() { Process = "DieCutting", OptionKey = "Complex Die Cutting", OptionLabel = "Complex Die Cutting", Price = 8m, PricingUnit = "Piece", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 4 },
             new() { Process = "DieCutting", OptionKey = "Die Tool", OptionLabel = "New Die Tool Charge", Price = 4000m, PricingUnit = "Tool", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
 
-            // 3.3 Binding
-            new() { Process = "Binding", OptionKey = "None", OptionLabel = "None", Price = 0m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
-            new() { Process = "Binding", OptionKey = "Perfect Binding", OptionLabel = "Perfect Binding", Price = 50m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
-            new() { Process = "Binding", OptionKey = "Saddle Stitch", OptionLabel = "Saddle Stitch", Price = 10m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 3 },
-            new() { Process = "Binding", OptionKey = "Spiral Binding", OptionLabel = "Spiral Binding", Price = 70m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 4 },
-            new() { Process = "Binding", OptionKey = "Hardcover", OptionLabel = "Hardcover", Price = 250m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
-            new() { Process = "Binding", OptionKey = "Wire-O", OptionLabel = "Wire-O", Price = 100m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 6 },
+            // Point 8: Binding / Finishing
+            new() { Process = "Binding", OptionKey = "Plain Binding", OptionLabel = "Plain Binding", Price = 0m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
+            new() { Process = "Binding", OptionKey = "Gum Binding", OptionLabel = "Gum Binding", Price = 50m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
+            new() { Process = "Binding", OptionKey = "Spiral Binding", OptionLabel = "Spiral Binding", Price = 70m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 3 },
+            new() { Process = "Binding", OptionKey = "Hard Binding", OptionLabel = "Hard Binding", Price = 250m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 4 },
+            new() { Process = "Binding", OptionKey = "Center pin", OptionLabel = "Center pin", Price = 10m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
 
             // 3.4 UV Coating
             new() { Process = "UvCoating", OptionKey = "Not Required", OptionLabel = "Not Required", Price = 0m, PricingUnit = "Sq. Ft.", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
@@ -160,6 +159,23 @@ public class ProductionJobSheetService : IProductionJobSheetService
         };
 
         await _rateRepo.SeedMissingRatesAsync(defaults);
+
+        var legacyBindingKeys = new[] { "None", "Perfect Binding", "Saddle Stitch", "Hardcover", "Wire-O" };
+        var legacyBindingDefaults = await _db.ProductionProcessRates
+            .Where(r => r.Process == "Binding" &&
+                        r.IsActive &&
+                        r.RateSource == src &&
+                        legacyBindingKeys.Contains(r.OptionKey))
+            .ToListAsync();
+        if (legacyBindingDefaults.Count > 0)
+        {
+            foreach (var legacyRate in legacyBindingDefaults)
+            {
+                legacyRate.IsActive = false;
+                legacyRate.LastUpdated = now;
+            }
+            await _db.SaveChangesAsync();
+        }
     }
 
     public async Task<List<ProductionProcessRateDto>> GetProcessRatesAsync(bool activeOnly = true)
@@ -253,6 +269,72 @@ public class ProductionJobSheetService : IProductionJobSheetService
             return false;
         if (!entity.Process.Equals("DieBlockMaking", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Only Die & Block Making options can be removed here.");
+
+        entity.IsActive = false;
+        entity.LastUpdated = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<ProductionProcessRateDto> CreateBindingRateAsync(CreateBindingRateDto dto)
+    {
+        var label = (dto.OptionLabel ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(label))
+            throw new ArgumentException("Option name is required.");
+        if (label.Length > 80)
+            throw new ArgumentException("Option name cannot exceed 80 characters.");
+        if (dto.Price < 0m)
+            throw new ArgumentException("Rate price cannot be negative.");
+        if (!string.IsNullOrWhiteSpace(dto.PricingUnit) && dto.PricingUnit.Trim().Length > 60)
+            throw new ArgumentException("Pricing unit cannot exceed 60 characters.");
+
+        var duplicate = await _db.ProductionProcessRates.FirstOrDefaultAsync(r =>
+            r.Process == "Binding" && r.OptionKey.ToLower() == label.ToLower());
+        if (duplicate != null)
+        {
+            if (duplicate.IsActive)
+                throw new ArgumentException($"Binding/Finishing option '{label}' already exists.");
+
+            duplicate.OptionLabel = label;
+            duplicate.Price = Math.Round(dto.Price, 2, MidpointRounding.AwayFromZero);
+            duplicate.PricingUnit = string.IsNullOrWhiteSpace(dto.PricingUnit) ? "Book" : dto.PricingUnit.Trim();
+            duplicate.RateSource = "Admin Custom Rate";
+            duplicate.IsActive = true;
+            duplicate.LastUpdated = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            return MapRateToDto(duplicate);
+        }
+
+        var nextOrder = (await _db.ProductionProcessRates
+            .Where(r => r.Process == "Binding")
+            .MaxAsync(r => (int?)r.DisplayOrder) ?? 0) + 1;
+        var now = DateTime.UtcNow;
+        var entity = new ProductionProcessRate
+        {
+            Process = "Binding",
+            OptionKey = label,
+            OptionLabel = label,
+            Price = Math.Round(dto.Price, 2, MidpointRounding.AwayFromZero),
+            PricingUnit = string.IsNullOrWhiteSpace(dto.PricingUnit) ? "Book" : dto.PricingUnit.Trim(),
+            RateSource = "Admin Custom Rate",
+            EffectiveDate = now,
+            LastUpdated = now,
+            IsActive = true,
+            DisplayOrder = nextOrder
+        };
+
+        _db.ProductionProcessRates.Add(entity);
+        await _db.SaveChangesAsync();
+        return MapRateToDto(entity);
+    }
+
+    public async Task<bool> RemoveBindingRateAsync(long id)
+    {
+        var entity = await _db.ProductionProcessRates.FirstOrDefaultAsync(r => r.Id == id);
+        if (entity == null)
+            return false;
+        if (!entity.Process.Equals("Binding", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Only Binding/Finishing options can be removed here.");
 
         entity.IsActive = false;
         entity.LastUpdated = DateTime.UtcNow;

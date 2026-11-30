@@ -24,7 +24,7 @@ import {
             <span>Paper Card Price</span>
           </div>
           <h1>Paper Card Price</h1>
-          <p>Manage paper, printing machine and color rates used by Production Job Sheet calculations.</p>
+          <p>Manage paper, machine, color, Die/Block and Binding/Finishing rates used by Production Job Sheet calculations.</p>
         </div>
         <a class="back-btn" routerLink="/admin/production-sheet">← Back to Job Sheet</a>
       </header>
@@ -161,6 +161,73 @@ import {
               <button type="button" class="save-btn add-option-btn" (click)="addDieBlock()"
                 [disabled]="addingDieBlock() || !newDieBlockName.trim()">
                 {{ addingDieBlock() ? 'Adding...' : 'Add Custom Option' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="price-card binding-card">
+        <div class="card-heading">
+          <div class="heading-icon">BF</div>
+          <div>
+            <h2>Binding / Finishing Prices</h2>
+            <p>Manage prices and options used by the Production Job Sheet Point 8 dropdown.</p>
+          </div>
+        </div>
+
+        <div *ngIf="bindingLoading()" class="state-box">Loading Binding/Finishing prices...</div>
+        <div *ngIf="!bindingLoading() && bindingPrices().length === 0" class="state-box error">
+          No Binding/Finishing options found. Add an option below.
+        </div>
+
+        <div class="price-list" *ngIf="!bindingLoading()">
+          <div class="price-row binding-row" *ngFor="let item of bindingPrices()">
+            <div class="material-info">
+              <span class="material-name">{{ item.optionLabel }}</span>
+              <span class="material-meta">Point 8 dropdown option</span>
+            </div>
+
+            <div class="rate-control">
+              <span class="currency">Rs.</span>
+              <input type="number" min="0" step="0.01" [(ngModel)]="item.price"
+                [disabled]="savingBindingId() === item.id" aria-label="Price for {{ item.optionLabel }}" />
+              <span class="unit">/ {{ item.pricingUnit }}</span>
+            </div>
+
+            <div class="row-actions">
+              <button type="button" class="save-btn" (click)="saveBinding(item)"
+                [disabled]="savingBindingId() === item.id || item.price < 0">
+                {{ savingBindingId() === item.id ? 'Saving...' : 'Save Price' }}
+              </button>
+              <button type="button" class="remove-btn" (click)="removeBinding(item)"
+                [disabled]="removingBindingId() === item.id">
+                {{ removingBindingId() === item.id ? 'Removing...' : 'Remove' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="custom-option-box">
+            <div class="custom-option-heading">
+              <strong>Add Binding / Finishing Option</strong>
+              <span>The new option will appear in the Production Job Sheet Point 8 dropdown.</span>
+            </div>
+            <div class="custom-option-grid">
+              <label>
+                <span>Option Name</span>
+                <input type="text" [(ngModel)]="newBindingName" maxlength="80" placeholder="e.g. Thread Binding" />
+              </label>
+              <label>
+                <span>Price (PKR)</span>
+                <input type="number" min="0" step="0.01" [(ngModel)]="newBindingPrice" placeholder="0" />
+              </label>
+              <label>
+                <span>Pricing Unit</span>
+                <input type="text" [(ngModel)]="newBindingUnit" maxlength="60" placeholder="Book" />
+              </label>
+              <button type="button" class="save-btn add-option-btn" (click)="addBinding()"
+                [disabled]="addingBinding() || !newBindingName.trim()">
+                {{ addingBinding() ? 'Adding...' : 'Add Custom Option' }}
               </button>
             </div>
           </div>
@@ -476,10 +543,12 @@ export class PaperCardPriceComponent implements OnInit {
   spotColorPrice = signal<ProductionProcessRate | null>(null);
   groundColorPrice = signal<ProductionProcessRate | null>(null);
   dieBlockPrices = signal<ProductionProcessRate[]>([]);
+  bindingPrices = signal<ProductionProcessRate[]>([]);
   isLoading = signal(true);
   machinesLoading = signal(true);
   colorsLoading = signal(true);
   dieBlockLoading = signal(true);
+  bindingLoading = signal(true);
   savingId = signal<number | null>(null);
   removingPaperId = signal<number | null>(null);
   addingPaper = signal(false);
@@ -492,9 +561,15 @@ export class PaperCardPriceComponent implements OnInit {
   savingDieBlockId = signal<number | null>(null);
   removingDieBlockId = signal<number | null>(null);
   addingDieBlock = signal(false);
+  savingBindingId = signal<number | null>(null);
+  removingBindingId = signal<number | null>(null);
+  addingBinding = signal(false);
   newDieBlockName = '';
   newDieBlockPrice: number | null = null;
   newDieBlockUnit = 'Job';
+  newBindingName = '';
+  newBindingPrice: number | null = null;
+  newBindingUnit = 'Book';
   newPaperName = '';
   newPaperPrice: number | null = null;
   newMachineName = '';
@@ -558,6 +633,7 @@ export class PaperCardPriceComponent implements OnInit {
 
     this.colorsLoading.set(true);
     this.dieBlockLoading.set(true);
+    this.bindingLoading.set(true);
     this.service.getProcessRates().subscribe({
       next: rates => {
         this.colorPrices.set(rates
@@ -572,16 +648,22 @@ export class PaperCardPriceComponent implements OnInit {
         this.dieBlockPrices.set(rates
           .filter(rate => rate.process === 'DieBlockMaking')
           .sort((a, b) => a.displayOrder - b.displayOrder));
+        this.bindingPrices.set(rates
+          .filter(rate => rate.process === 'Binding')
+          .sort((a, b) => a.displayOrder - b.displayOrder));
         this.colorsLoading.set(false);
         this.dieBlockLoading.set(false);
+        this.bindingLoading.set(false);
       },
       error: err => {
         this.colorPrices.set([]);
         this.spotColorPrice.set(null);
         this.groundColorPrice.set(null);
         this.dieBlockPrices.set([]);
+        this.bindingPrices.set([]);
         this.colorsLoading.set(false);
         this.dieBlockLoading.set(false);
+        this.bindingLoading.set(false);
         this.toast.error(err?.error?.message || 'Failed to load printing color prices.');
       }
     });
@@ -730,6 +812,83 @@ export class PaperCardPriceComponent implements OnInit {
       error: err => {
         this.removingDieBlockId.set(null);
         this.toast.error(err?.error?.message || 'Failed to remove the option.');
+      }
+    });
+  }
+
+  saveBinding(item: ProductionProcessRate): void {
+    const price = Number(item.price);
+    if (price < 0) {
+      this.toast.warning('Binding/Finishing price cannot be negative.');
+      return;
+    }
+
+    this.savingBindingId.set(item.id);
+    this.service.updateProcessRate(item.id, {
+      price,
+      pricingUnit: item.pricingUnit || 'Book',
+      minimumCharge: item.minimumCharge,
+      rateSource: 'Admin Configured',
+      isActive: true
+    }).subscribe({
+      next: updated => {
+        this.bindingPrices.update(items => items.map(p => p.id === updated.id ? updated : p));
+        this.savingBindingId.set(null);
+        this.showActionPopup(`${updated.optionLabel} price updated to Rs. ${updated.price}.`);
+      },
+      error: err => {
+        this.savingBindingId.set(null);
+        this.toast.error(err?.error?.message || 'Failed to update Binding/Finishing price.');
+      }
+    });
+  }
+
+  addBinding(): void {
+    const optionLabel = this.newBindingName.trim();
+    const price = Math.max(0, Number(this.newBindingPrice) || 0);
+    const pricingUnit = this.newBindingUnit.trim() || 'Book';
+    if (!optionLabel) {
+      this.toast.warning('Binding/Finishing option name is required.');
+      return;
+    }
+
+    this.addingBinding.set(true);
+    this.service.createBindingRate({ optionLabel, price, pricingUnit }).subscribe({
+      next: created => {
+        this.bindingPrices.update(items => [...items, created]
+          .sort((a, b) => a.displayOrder - b.displayOrder));
+        this.newBindingName = '';
+        this.newBindingPrice = null;
+        this.newBindingUnit = 'Book';
+        this.addingBinding.set(false);
+        this.showActionPopup(`${created.optionLabel} added to Point 8 dropdown.`);
+      },
+      error: err => {
+        this.addingBinding.set(false);
+        this.toast.error(err?.error?.message || 'Failed to add Binding/Finishing option.');
+      }
+    });
+  }
+
+  removeBinding(item: ProductionProcessRate): void {
+    this.openConfirmDialog(
+      'Remove Binding / Finishing Option?',
+      `Are you sure you want to remove "${item.optionLabel}" from the Point 8 dropdown?`,
+      () => this.confirmRemoveBinding(item)
+    );
+  }
+
+  private confirmRemoveBinding(item: ProductionProcessRate): void {
+    this.removingBindingId.set(item.id);
+    this.service.removeBindingRate(item.id).subscribe({
+      next: () => {
+        this.bindingPrices.update(items => items.filter(p => p.id !== item.id));
+        this.removingBindingId.set(null);
+        this.showActionPopup(`${item.optionLabel} removed.`);
+      },
+      error: err => {
+        this.removingBindingId.set(null);
+        this.toast.error(err?.error?.message || 'Failed to remove Binding/Finishing option.');
       }
     });
   }
