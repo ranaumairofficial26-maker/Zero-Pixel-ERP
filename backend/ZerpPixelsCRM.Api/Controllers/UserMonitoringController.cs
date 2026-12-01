@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.Entities;
+using ZerpPixelsCRM.Api.Repositories.Interfaces;
 
 namespace ZerpPixelsCRM.Api.Controllers;
 
@@ -16,9 +16,9 @@ namespace ZerpPixelsCRM.Api.Controllers;
 [Authorize(Roles = "Admin")]
 public class UserMonitoringController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly IUserMonitoringRepository _db;
 
-    public UserMonitoringController(AppDbContext db)
+    public UserMonitoringController(IUserMonitoringRepository db)
     {
         _db = db;
     }

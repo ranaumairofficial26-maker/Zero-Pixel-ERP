@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.Entities;
+using ZerpPixelsCRM.Api.Repositories.Interfaces;
 using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Controllers;
@@ -14,10 +14,10 @@ namespace ZerpPixelsCRM.Api.Controllers;
 [Route("api/printing-invoice-handoffs")]
 public class PrintingInvoiceHandoffsController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    private readonly IPrintingInvoiceHandoffRepository _db;
     private readonly ICurrentUserContext _user;
 
-    public PrintingInvoiceHandoffsController(AppDbContext db, ICurrentUserContext user)
+    public PrintingInvoiceHandoffsController(IPrintingInvoiceHandoffRepository db, ICurrentUserContext user)
     {
         _db = db;
         _user = user;

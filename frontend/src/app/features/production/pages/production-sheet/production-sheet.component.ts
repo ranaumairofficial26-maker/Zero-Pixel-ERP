@@ -570,6 +570,37 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   </div>
                 </div>
 
+                <!-- Point 8: Binding / Finishing -->
+                <div class="job-printing-card binding-finishing-card">
+                  <div class="job-printing-card-title">
+                    <span>8</span>
+                    <div>
+                      <strong>Binding/Finishing</strong>
+                      <small>Select the required binding or finishing type</small>
+                    </div>
+                  </div>
+
+                  <label class="spot-color-toggle die-block-point-toggle">
+                    <input
+                      type="checkbox"
+                      [(ngModel)]="extSpecs.bindingFinishingEnabled"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onBindingFinishingEnabledChange($event)"
+                    />
+                    <span>Binding/Finishing</span>
+                  </label>
+
+                  <div class="mini-field die-block-point-select" *ngIf="extSpecs.bindingFinishingEnabled">
+                    <label for="jobBindingFinishing">Binding/Finishing Type</label>
+                    <select id="jobBindingFinishing" formControlName="binding" class="form-select">
+                      <option value="">-- Select Binding/Finishing --</option>
+                      <option *ngFor="let rate of bindingFinishingRates" [value]="rate.optionKey">
+                        {{ rate.optionLabel }} — Rs. {{ rate.price | number:'1.0-2' }} / {{ rate.pricingUnit }}
+                      </option>
+                    </select>
+                  </div>
+                </div>
+
               </div>
 
             </div>
@@ -798,27 +829,16 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 <label for="binding" class="field-label">Binding</label>
                 <select id="binding" formControlName="binding" class="form-select">
                   <option value="">-- Select Binding --</option>
-                  <option value="None">None — Rs. 0</option>
-                  <option value="Perfect Binding">Perfect Binding — Rs. {{ getProcessRate('Binding', 'Perfect Binding', 50) | number:'1.0-0' }} / Book</option>
-                  <option value="Saddle Stitch">Saddle Stitch — Rs. {{ getProcessRate('Binding', 'Saddle Stitch', 10) | number:'1.0-0' }} / Book</option>
-                  <option value="Spiral Binding">Spiral Binding — Rs. {{ getProcessRate('Binding', 'Spiral Binding', 70) | number:'1.0-0' }} / Book</option>
-                  <option value="Hardcover">Hardcover — Rs. {{ getProcessRate('Binding', 'Hardcover', 250) | number:'1.0-0' }} / Book</option>
-                  <option value="Wire-O">Wire-O — Rs. {{ getProcessRate('Binding', 'Wire-O', 100) | number:'1.0-0' }} / Book</option>
-                  <option value="Other">Other / Custom — Manual</option>
+                  <option *ngFor="let rate of bindingFinishingRates" [value]="rate.optionKey">
+                    {{ rate.optionLabel }} — Rs. {{ rate.price | number:'1.0-2' }} / {{ rate.pricingUnit }}
+                  </option>
                 </select>
                 <div class="finishing-sub-box no-print" *ngIf="isActiveFinishing(jobSheetForm.get('binding')?.value)">
                   <div class="inline-sub-grid-3">
                     <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.bindingQuantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Books Qty (default Job Qty)" />
-                    <input *ngIf="jobSheetForm.get('binding')?.value === 'Other'" type="number" min="0" class="form-control" [(ngModel)]="extSpecs.customBindingRate" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Rate / Book (PKR)" />
                     <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.bindingSetupCost" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Setup / Extra (PKR)" />
                   </div>
                 </div>
-              </div>
-
-              <!-- Conditional: Binding Other -->
-              <div class="form-field" *ngIf="jobSheetForm.get('binding')?.value === 'Other'">
-                <label for="bindingOther" class="field-label required">Specify Custom Binding Type</label>
-                <input type="text" id="bindingOther" formControlName="bindingOther" class="form-control" placeholder="e.g. Section Sewn, Thread Bound" />
               </div>
 
               <!-- 3.4 UV Coating -->
@@ -1888,7 +1908,11 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       }
 
       &.die-block-making-card {
-        grid-column: 1 / -1;
+        border-color: #c4b5fd;
+        background: linear-gradient(145deg, #faf5ff 0%, #ffffff 100%);
+      }
+
+      &.binding-finishing-card {
         border-color: #c4b5fd;
         background: linear-gradient(145deg, #faf5ff 0%, #ffffff 100%);
       }
@@ -3832,6 +3856,7 @@ export class ProductionSheetComponent implements OnInit {
   machineRates: PrintingMachineRate[] = [];
   processRates: ProductionProcessRate[] = [];
   dieBlockMakingRates: ProductionProcessRate[] = [];
+  bindingFinishingRates: ProductionProcessRate[] = [];
   standardProcessRates: ProductionProcessRate[] = [];
   newDieBlockOptionName = '';
   newDieBlockOptionPrice: number | null = null;
@@ -4054,6 +4079,7 @@ export class ProductionSheetComponent implements OnInit {
       customLaminationUnit: 'Sq. Ft.',
       dieBlockMakingEnabled: false,
       dieBlockMakingType: '',
+      bindingFinishingEnabled: false,
       dieToolRequired: false,
       dieToolCost: 4000,
       dieCuttingQuantity: null as number | null,
@@ -4137,6 +4163,12 @@ export class ProductionSheetComponent implements OnInit {
       this.recalculateCostStages();
     });
 
+    this.jobSheetForm.get('binding')?.valueChanges.subscribe(value => {
+      if (value) {
+        this.extSpecs.bindingFinishingEnabled = true;
+      }
+    });
+
     // Load master rates, active suppliers & saved sheets
     this.loadCostMasterData();
     this.loadSavedSheets();
@@ -4214,13 +4246,23 @@ export class ProductionSheetComponent implements OnInit {
     this.dieBlockMakingRates = this.processRates
       .filter(r => r.isActive && r.process.toLowerCase() === 'dieblockmaking')
       .sort((a, b) => a.displayOrder - b.displayOrder || a.optionLabel.localeCompare(b.optionLabel));
+    this.bindingFinishingRates = this.processRates
+      .filter(r => r.isActive && r.process.toLowerCase() === 'binding')
+      .sort((a, b) => a.displayOrder - b.displayOrder || a.optionLabel.localeCompare(b.optionLabel));
     this.standardProcessRates = this.processRates
-      .filter(r => r.process.toLowerCase() !== 'dieblockmaking');
+      .filter(r => !['dieblockmaking', 'binding'].includes(r.process.toLowerCase()));
   }
 
   onDieBlockMakingEnabledChange(enabled: boolean): void {
     if (!enabled) {
       this.extSpecs.dieBlockMakingType = '';
+    }
+    this.onExtSpecChange();
+  }
+
+  onBindingFinishingEnabledChange(enabled: boolean): void {
+    if (!enabled) {
+      this.jobSheetForm.get('binding')?.setValue('');
     }
     this.onExtSpecChange();
   }
@@ -5342,6 +5384,8 @@ export class ProductionSheetComponent implements OnInit {
 
     this.syncDropdownStatesFromForm();
     this.restoreCostAssignments(s.jobCardNumber, s.costSnapshotJson);
+    this.extSpecs.bindingFinishingEnabled =
+      this.extSpecs.bindingFinishingEnabled || !!this.jobSheetForm.get('binding')?.value;
     this.toast.info(`Loaded sheet #${s.jobCardNumber} from database`);
   }
 

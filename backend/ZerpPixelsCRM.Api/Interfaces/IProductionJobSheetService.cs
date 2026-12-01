@@ -15,6 +15,8 @@ public interface IProductionJobSheetService
     Task<ProductionProcessRateDto> UpdateProcessRateAsync(long id, UpdateProductionProcessRateDto dto);
     Task<ProductionProcessRateDto> CreateDieBlockMakingRateAsync(CreateDieBlockMakingRateDto dto);
     Task<bool> RemoveDieBlockMakingRateAsync(long id);
+    Task<ProductionProcessRateDto> CreateBindingRateAsync(CreateBindingRateDto dto);
+    Task<bool> RemoveBindingRateAsync(long id);
     Task<List<PaperCardPriceDto>> GetPaperCardPricesAsync();
     Task<PaperCardPriceDto> UpdatePaperCardPriceAsync(int materialId, UpdatePaperCardPriceDto dto);
     Task<PaperCardPriceDto> CreatePaperCardPriceAsync(CreatePaperCardPriceDto dto);

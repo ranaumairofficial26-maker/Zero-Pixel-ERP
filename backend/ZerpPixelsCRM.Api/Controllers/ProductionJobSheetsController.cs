@@ -82,6 +82,36 @@ public class ProductionJobSheetsController : ControllerBase
         }
     }
 
+    [HttpPost("binding-rates")]
+    public async Task<ActionResult<ProductionProcessRateDto>> CreateBindingRate(
+        [FromBody] CreateBindingRateDto dto)
+    {
+        try
+        {
+            var created = await _service.CreateBindingRateAsync(dto);
+            return Ok(created);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpDelete("binding-rates/{id:long}")]
+    public async Task<ActionResult> RemoveBindingRate(long id)
+    {
+        try
+        {
+            return await _service.RemoveBindingRateAsync(id)
+                ? NoContent()
+                : NotFound(new { message = $"Binding/Finishing option with ID {id} not found." });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpGet("paper-card-prices")]
     public async Task<ActionResult<List<PaperCardPriceDto>>> GetPaperCardPrices()
     {

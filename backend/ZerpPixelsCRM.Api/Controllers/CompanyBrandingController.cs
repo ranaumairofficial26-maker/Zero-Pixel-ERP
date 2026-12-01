@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.Entities;
+using ZerpPixelsCRM.Api.Repositories.Interfaces;
 using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Controllers;
@@ -22,11 +22,11 @@ public class CompanyBrandingController : ControllerBase
     private const long MaxDecodedPixels = 12_000_000; // 12 MP decompression-bomb threshold
     private static readonly byte[] PngSignature = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
 
-    private readonly AppDbContext _db;
+    private readonly ICompanyBrandingRepository _db;
     private readonly ICurrentUserContext _currentUser;
     private readonly SecurityAuditService? _securityAudit;
 
-    public CompanyBrandingController(AppDbContext db, ICurrentUserContext currentUser, SecurityAuditService? securityAudit = null)
+    public CompanyBrandingController(ICompanyBrandingRepository db, ICurrentUserContext currentUser, SecurityAuditService? securityAudit = null)
     {
         _db = db;
         _currentUser = currentUser;
@@ -384,7 +384,7 @@ public class CompanyBrandingController : ControllerBase
     /// existing ZeroPixel logo, stamp, signature, and disclaimer assets if Admin has not saved one yet.
     /// Never overwrites an existing saved profile.
     /// </summary>
-    public static async Task SeedAdminDefaultBrandingAsync(AppDbContext db)
+    public static async Task SeedAdminDefaultBrandingAsync(ICompanyBrandingRepository db)
     {
         var admin = await db.AdminUsers
             .AsNoTracking()

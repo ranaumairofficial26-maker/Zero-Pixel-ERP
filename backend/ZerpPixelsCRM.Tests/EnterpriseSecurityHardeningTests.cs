@@ -261,7 +261,8 @@ public class EnterpriseSecurityHardeningTests
         var audit = new SecurityAuditService(config);
 
         using var dbB = CreateInMemoryDbContext(dbName, userBCtx);
-        var controllerB = new CompanyBrandingController(dbB, userBCtx, audit);
+        var brandingRepository = new CompanyBrandingRepository(dbB);
+        var controllerB = new CompanyBrandingController(brandingRepository, userBCtx, audit);
 
         // 1. User B attempting to fetch User A's branding must receive 403 Forbid
         var crossAccess = await controllerB.GetBrandingByUser(10);

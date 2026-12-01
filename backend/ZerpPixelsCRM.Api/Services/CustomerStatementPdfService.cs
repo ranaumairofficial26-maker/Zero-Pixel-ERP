@@ -2,9 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
-using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Entities;
+using ZerpPixelsCRM.Api.Repositories.Interfaces;
 using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Services;
@@ -28,7 +28,7 @@ public class CustomerStatementPdfService
         {
             var sp = _httpContextAccessor?.HttpContext?.RequestServices;
             var user = sp?.GetService<ICurrentUserContext>();
-            var db = sp?.GetService<AppDbContext>();
+            var db = sp?.GetService<ICompanyBrandingRepository>();
             if (user == null || db == null || user.UserId <= 0) return null;
             return db.CompanyBrandingProfiles.AsNoTracking().FirstOrDefault(b => b.UserId == user.UserId);
         }
@@ -41,38 +41,9 @@ public class CustomerStatementPdfService
     private static readonly string BorderColor = "#CBD5E1";
     private static readonly string BgLight = "#F8FAFC";
     private static readonly string SuccessGreen = "#15803D";
-    private static byte[]? _cachedLogoBytes;
-
     static CustomerStatementPdfService()
     {
         QuestPDF.Settings.License = LicenseType.Community;
-    }
-
-    private static byte[]? GetLogoBytes()
-    {
-        if (_cachedLogoBytes != null) return _cachedLogoBytes;
-
-        var paths = new[]
-        {
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "zeropixel_logo.png"),
-            Path.Combine(Directory.GetCurrentDirectory(), "Assets", "zeropixel_logo.png"),
-            Path.Combine(Directory.GetCurrentDirectory(), "backend", "ZerpPixelsCRM.Api", "Assets", "zeropixel_logo.png"),
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "Assets", "zeropixel_logo.png")
-        };
-
-        foreach (var p in paths)
-        {
-            try
-            {
-                if (File.Exists(p))
-                {
-                    _cachedLogoBytes = File.ReadAllBytes(p);
-                    return _cachedLogoBytes;
-                }
-            }
-            catch { }
-        }
-        return null;
     }
 
     public byte[] GenerateStatementPdf(FinanceCustomerStatementDto statement)
