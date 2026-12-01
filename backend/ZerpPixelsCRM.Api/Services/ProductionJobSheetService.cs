@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
-using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Entities;
 using ZerpPixelsCRM.Api.Interfaces;
@@ -13,12 +12,12 @@ public class ProductionJobSheetService : IProductionJobSheetService
     private const long MaximumJobSheetId = 70;
     private readonly IProductionJobSheetRepository _repo;
     private readonly IProductionProcessRateRepository _rateRepo;
-    private readonly AppDbContext _db;
+    private readonly IProductionJobSheetDataRepository _db;
 
     public ProductionJobSheetService(
         IProductionJobSheetRepository repo,
         IProductionProcessRateRepository rateRepo,
-        AppDbContext db)
+        IProductionJobSheetDataRepository db)
     {
         _repo = repo;
         _rateRepo = rateRepo;

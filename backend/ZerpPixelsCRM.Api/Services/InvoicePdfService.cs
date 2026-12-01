@@ -2,8 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
-using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.Entities;
+using ZerpPixelsCRM.Api.Repositories.Interfaces;
 using ZerpPixelsCRM.Api.Security;
 
 namespace ZerpPixelsCRM.Api.Services;
@@ -23,7 +23,7 @@ public class InvoicePdfService
         {
             var sp = _httpContextAccessor?.HttpContext?.RequestServices;
             var user = sp?.GetService<ICurrentUserContext>();
-            var db = sp?.GetService<AppDbContext>();
+            var db = sp?.GetService<ICompanyBrandingRepository>();
             if (user == null || db == null || user.UserId <= 0) return null;
             return db.CompanyBrandingProfiles.AsNoTracking().FirstOrDefault(b => b.UserId == user.UserId);
         }
