@@ -319,65 +319,188 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 </div>
               </div>
 
-              <!-- Paper Wastage -->
-              <div class="form-field">
-                <label for="paperWastagePercent" class="field-label">Paper Wastage</label>
-                <select
-                  id="paperWastagePercent"
-                  class="form-select"
-                  [(ngModel)]="extSpecs.wastagePercent"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="onExtSpecChange()"
-                >
-                  <option [ngValue]="0">-- No Wastage --</option>
-                  <option *ngFor="let percentage of wastagePercentOptions" [ngValue]="percentage">
-                    {{ percentage }}%
-                  </option>
-                </select>
+              <div class="paper-wastage-plate-row">
+                <!-- Paper Wastage -->
+                <div class="form-field paper-wastage-field">
+                  <label for="paperWastagePercent" class="field-label">Paper Wastage</label>
+                  <select
+                    id="paperWastagePercent"
+                    class="form-select"
+                    [(ngModel)]="extSpecs.wastagePercent"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="onExtSpecChange()"
+                  >
+                    <option [ngValue]="0">-- No Wastage --</option>
+                    <option *ngFor="let percentage of wastagePercentOptions" [ngValue]="percentage">
+                      {{ percentage }}%
+                    </option>
+                  </select>
+                </div>
+
+                <!-- Plate / CTP -->
+                <div class="job-printing-card plate-ctp-card">
+                  <div class="job-printing-card-title">
+                    <span>3</span>
+                    <div>
+                      <strong>Plate / CTP (Prepress)</strong>
+                      <small>Select plate method and film type</small>
+                    </div>
+                  </div>
+                  <div class="job-printing-fields plate-grid">
+                    <div class="mini-field">
+                      <label for="plateType">Plate Type</label>
+                      <select id="plateType" class="form-select" [(ngModel)]="extSpecs.plateType" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()">
+                        <option value="CTP">CTP</option>
+                        <option value="POSITIVE">POSITIVE</option>
+                        <option value="NEGITIVE">NEGITIVE</option>
+                      </select>
+                    </div>
+                    <div class="mini-field">
+                      <label for="plateSizeCode">Plate Size / Code</label>
+                      <select
+                        id="plateSizeCode"
+                        class="form-select"
+                        [ngModel]="selectedMachineOption"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="onMachineOptionChange($event)"
+                      >
+                        <option value="">-- Select Machine --</option>
+                        <option *ngFor="let machine of jobSheetMachineOptions" [value]="machine.name">
+                          {{ machine.name }} — Rs. {{ machine.ratePerPlate | number:'1.0-0' }} / plate
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="printing-cost-total" *ngIf="calculatedPositiveNegativePlateCost > 0">
+                    <span>{{ extSpecs.plateType }} Prepress · Rs. {{ positiveNegativeRatePerSqIn }}/sq. in.</span>
+                    <strong>Rs. {{ calculatedPositiveNegativePlateCost | number:'1.0-2' }}</strong>
+                  </div>
+                </div>
               </div>
 
               <!-- Printing Machine -->
-              <div class="form-field">
-                <label for="jobPrintingMachine" class="field-label">Printing Machine</label>
-                <select
-                  id="jobPrintingMachine"
-                  class="form-select"
-                  [ngModel]="selectedMachineOption"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="onMachineOptionChange($event)"
-                >
-                  <option value="">-- Select Printing Machine --</option>
-                  <option *ngFor="let machine of printingMachineOptions" [value]="machine.name">
-                    {{ machine.name }} — Rs. {{ machine.ratePerPlate | number:'1.0-0' }} / plate
-                  </option>
-                </select>
+              <div class="job-printing-card printing-machine-card">
+                <div class="job-printing-card-title">
+                  <span>4</span>
+                  <div>
+                    <strong>Printing Machine</strong>
+                    <small>Select machine and per-plate rate</small>
+                  </div>
+                </div>
+                <div class="mini-field">
+                  <label for="jobPrintingMachine">Printing Machine</label>
+                  <select
+                    id="jobPrintingMachine"
+                    class="form-select"
+                    [ngModel]="selectedMachineOption"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="onMachineOptionChange($event)"
+                  >
+                    <option value="">-- Select Printing Machine --</option>
+                    <option *ngFor="let machine of printingMachineOptions" [value]="machine.name">
+                      {{ machine.name }} — Rs. {{ machine.ratePerPlate | number:'1.0-0' }} / plate
+                    </option>
+                  </select>
+                </div>
               </div>
 
               <div class="job-printing-modules">
                 <!-- Printing Color -->
                 <div class="job-printing-card">
                   <div class="job-printing-card-title">
-                    <span>3</span>
+                    <span>5</span>
                     <div>
                       <strong>Printing Color</strong>
-                      <small>Select printing side and colors</small>
+                      <small>Rs. 500 per selected color</small>
                     </div>
                   </div>
-                  <div class="job-printing-fields two-columns">
-                    <div class="mini-field">
-                      <label for="jobPrintingSide">Printing Side</label>
-                      <select id="jobPrintingSide" formControlName="printingSide" class="form-select">
-                        <option value="">-- Select Printing Side --</option>
-                        <option value="Single Side">Single Side</option>
-                        <option value="Double Side">Double Side</option>
-                      </select>
+                  <div class="printing-color-side-list">
+                    <div
+                      class="printing-color-side-row"
+                      [class.selected]="extSpecs.singleSideColorEnabled"
+                    >
+                      <label class="printing-side-name">
+                        <input
+                          type="checkbox"
+                          [(ngModel)]="extSpecs.singleSideColorEnabled"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="onPrintingColorSideToggle('single', $event)"
+                        />
+                        Single Side
+                      </label>
+                      <div class="printing-color-inputs" *ngIf="extSpecs.singleSideColorEnabled">
+                        <select
+                          id="singleSidePrintingColors"
+                          class="form-select printing-color-select"
+                          [(ngModel)]="extSpecs.singleSideColorCount"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="syncPrintingColorSelections()"
+                        >
+                          <option [ngValue]="null">-- Select Color --</option>
+                          <option *ngFor="let count of printingSideColorOptions" [ngValue]="count">
+                            {{ count }} {{ count === 1 ? 'Color' : 'Colors' }} — Rs. {{ count * printingSideRatePerColor | number:'1.0-0' }}
+                          </option>
+                          <option [ngValue]="-1">Custom</option>
+                        </select>
+                        <div class="custom-printing-color" *ngIf="extSpecs.singleSideColorCount === -1">
+                          <input
+                            type="number"
+                            min="1"
+                            class="form-control"
+                            [(ngModel)]="extSpecs.singleSideCustomColorCount"
+                            [ngModelOptions]="{ standalone: true }"
+                            (ngModelChange)="syncPrintingColorSelections()"
+                            placeholder="Enter colors"
+                          />
+                          <small *ngIf="extSpecs.singleSideCustomColorCount">
+                            Rs. {{ extSpecs.singleSideCustomColorCount * printingSideRatePerColor | number:'1.0-0' }}
+                          </small>
+                        </div>
+                      </div>
                     </div>
-                    <div class="mini-field">
-                      <label for="jobPrintingColors">Printing Color</label>
-                      <select id="jobPrintingColors" formControlName="printingColors" class="form-select">
-                        <option value="">-- Select Printing Color --</option>
-                        <option *ngFor="let color of printingColorsOptions" [value]="color">{{ formatColorDropdownLabel(color) }}</option>
-                      </select>
+
+                    <div
+                      class="printing-color-side-row"
+                      [class.selected]="extSpecs.doubleColorEnabled"
+                    >
+                      <label class="printing-side-name">
+                        <input
+                          type="checkbox"
+                          [(ngModel)]="extSpecs.doubleColorEnabled"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="onPrintingColorSideToggle('double', $event)"
+                        />
+                        Double Color
+                      </label>
+                      <div class="printing-color-inputs" *ngIf="extSpecs.doubleColorEnabled">
+                        <select
+                          id="doubleSidePrintingColors"
+                          class="form-select printing-color-select"
+                          [(ngModel)]="extSpecs.doubleColorCount"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="syncPrintingColorSelections()"
+                        >
+                          <option [ngValue]="null">-- Select Color --</option>
+                          <option *ngFor="let count of printingSideColorOptions" [ngValue]="count">
+                            {{ count }} {{ count === 1 ? 'Color' : 'Colors' }} — Rs. {{ count * printingSideRatePerColor | number:'1.0-0' }}
+                          </option>
+                          <option [ngValue]="-1">Custom</option>
+                        </select>
+                        <div class="custom-printing-color" *ngIf="extSpecs.doubleColorCount === -1">
+                          <input
+                            type="number"
+                            min="1"
+                            class="form-control"
+                            [(ngModel)]="extSpecs.doubleCustomColorCount"
+                            [ngModelOptions]="{ standalone: true }"
+                            (ngModelChange)="syncPrintingColorSelections()"
+                            placeholder="Enter colors"
+                          />
+                          <small *ngIf="extSpecs.doubleCustomColorCount">
+                            Rs. {{ extSpecs.doubleCustomColorCount * printingSideRatePerColor | number:'1.0-0' }}
+                          </small>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -385,7 +508,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 <!-- Spot Color -->
                 <div class="job-printing-card spot-color-card">
                   <div class="job-printing-card-title">
-                    <span>4</span>
+                    <span>6</span>
                     <div>
                       <strong>Add Spot Color</strong>
                       <small>Rs. 1,000 per selected color</small>
@@ -457,42 +580,10 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   </div>
                 </div>
 
-                <!-- Plate / CTP -->
-                <div class="job-printing-card">
-                  <div class="job-printing-card-title">
-                    <span>5</span>
-                    <div>
-                      <strong>Plate / CTP (Prepress)</strong>
-                      <small>Select plate method and film type</small>
-                    </div>
-                  </div>
-                  <div class="job-printing-fields plate-grid">
-                    <div class="mini-field">
-                      <label for="plateType">Plate Type</label>
-                      <select id="plateType" class="form-select" [(ngModel)]="extSpecs.plateType" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()">
-                        <option value="CTP">CTP</option>
-                        <option value="POSITIVE">POSITIVE</option>
-                        <option value="NEGITIVE">NEGITIVE</option>
-                      </select>
-                    </div>
-                    <div class="mini-field">
-                      <label for="plateSizeCode">Plate Size / Code</label>
-                      <select id="plateSizeCode" class="form-select" [(ngModel)]="extSpecs.plateSizeCode" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()">
-                        <option value="">-- Select Plate Size --</option>
-                        <option value="5A">5A</option>
-                        <option value="450 × 370">450 × 370</option>
-                        <option value="510 × 400">510 × 400</option>
-                        <option value="645 × 510">645 × 510</option>
-                        <option value="Custom">Custom</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
                 <!-- Lamination -->
                 <div class="job-printing-card lamination-cost-card">
                   <div class="job-printing-card-title">
-                    <span>6</span>
+                    <span>7</span>
                     <div>
                       <strong>Lamination</strong>
                       <small>Select lamination type (if required)</small>
@@ -533,10 +624,10 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   </div>
                 </div>
 
-                <!-- Point 7: Die & Block Making -->
+                <!-- Point 8: Die & Block Making -->
                 <div class="job-printing-card die-block-making-card">
                   <div class="job-printing-card-title">
-                    <span>7</span>
+                    <span>8</span>
                     <div>
                       <strong>Die &amp; Block Making</strong>
                       <small>Select the required die or block process</small>
@@ -570,10 +661,10 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   </div>
                 </div>
 
-                <!-- Point 8: Binding / Finishing -->
+                <!-- Point 9: Binding / Finishing -->
                 <div class="job-printing-card binding-finishing-card">
                   <div class="job-printing-card-title">
-                    <span>8</span>
+                    <span>9</span>
                     <div>
                       <strong>Binding/Finishing</strong>
                       <small>Select the required binding or finishing type</small>
@@ -968,8 +1059,8 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 <div class="paper-usage-heading">
                   <span class="paper-usage-icon">📐</span>
                   <div>
-                    <strong>A4 Paper Usage</strong>
-                    <small>25 × 36 parent sheet · 8 A4 per sheet</small>
+                    <strong>Parent Sheet to A4 Calculation</strong>
+                    <small>25 × 36 parent sheet · yields 8 A4 sheets</small>
                   </div>
                 </div>
 
@@ -1881,6 +1972,42 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       }
     }
 
+    .paper-wastage-plate-row {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      gap: 18px 24px;
+    }
+
+    .paper-wastage-field {
+      padding-top: 14px;
+    }
+
+    .plate-ctp-card {
+      min-width: 0;
+    }
+
+    .printing-machine-card {
+      grid-column: 1 / -1;
+
+      .mini-field {
+        max-width: 520px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .paper-wastage-plate-row {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+
+      .paper-wastage-field {
+        padding-top: 0;
+      }
+
+    }
+
     .job-printing-modules {
       grid-column: 1 / -1;
       display: grid;
@@ -1966,6 +2093,78 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
         margin-top: 1px;
         color: #64748b;
         font-size: 9.5px;
+      }
+    }
+
+    .printing-color-side-list {
+      display: grid;
+      gap: 9px;
+    }
+
+    .printing-color-side-row {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-items: center;
+      gap: 10px;
+      min-height: 38px;
+      padding: 8px 11px;
+      border: 1px solid #dbe3ee;
+      border-radius: 8px;
+      background: #f8fafc;
+      cursor: pointer;
+
+      &.selected {
+        border-color: #38bdf8;
+        background: #f0f9ff;
+        box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.08);
+      }
+    }
+
+    .printing-side-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+
+      input {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        accent-color: #0284c7;
+        cursor: pointer;
+      }
+    }
+
+    .printing-color-select {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      padding-top: 7px;
+      padding-bottom: 7px;
+      font-size: 11px;
+    }
+
+    .printing-color-inputs {
+      display: grid;
+      gap: 7px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .custom-printing-color {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+
+      small {
+        color: #0369a1;
+        font-size: 10px;
+        font-weight: 800;
+        white-space: nowrap;
       }
     }
 
@@ -2129,6 +2328,18 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
     }
 
     @media (max-width: 560px) {
+      .printing-color-side-row {
+        grid-template-columns: 1fr;
+      }
+
+      .printing-color-select {
+        width: 100%;
+      }
+
+      .printing-color-inputs {
+        width: 100%;
+      }
+
       .job-printing-fields.two-columns {
         grid-template-columns: 1fr;
       }
@@ -3826,19 +4037,8 @@ export class ProductionSheetComponent implements OnInit {
   private customerService = inject(CustomerService);
   private router = inject(Router);
 
-  // Printing colors 1 to 10
-  printingColorsOptions: string[] = [
-    '1 Color',
-    '2 Colors',
-    '3 Colors',
-    '4 Colors',
-    '5 Colors',
-    '6 Colors',
-    '7 Colors',
-    '8 Colors',
-    '9 Colors',
-    '10 Colors'
-  ];
+  readonly printingSideColorOptions: readonly number[] = [1, 2, 3, 4];
+  readonly printingSideRatePerColor = 500;
 
   // Database saved sheets
   savedSheets = signal<ProductionJobSheet[]>([]);
@@ -3869,6 +4069,14 @@ export class ProductionSheetComponent implements OnInit {
     { name: 'Solna 125', ratePerPlate: 550 },
     { name: 'Heidelberg', ratePerPlate: 1000 }
   ];
+
+  get jobSheetMachineOptions(): ReadonlyArray<{ name: string; ratePerPlate: number }> {
+    const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const requiredMachines = ['solna125', 'rotagto46', 'heidelberg'];
+    return requiredMachines
+      .map(key => this.printingMachineOptions.find(machine => normalize(machine.name) === key))
+      .filter((machine): machine is { name: string; ratePerPlate: number } => !!machine);
+  }
 
   private syncPrintingMachineOptions(): void {
     const liveRates = this.machineRates
@@ -4022,6 +4230,7 @@ export class ProductionSheetComponent implements OnInit {
   // Extended Printing & Finishing Costing Specs (persisted inside costSnapshotJson)
   extSpecs = this.createDefaultExtSpecs();
   readonly spotColorCountOptions = Array.from({ length: 10 }, (_, index) => index + 1);
+  readonly positiveNegativeRatePerSqIn = 6;
   get spotColorRatePerColor(): number {
     return this.getProcessRate('SpotColor', 'Per Color', 1000);
   }
@@ -4054,6 +4263,12 @@ export class ProductionSheetComponent implements OnInit {
       wastagePercent: 0,
       printingColorType: '',
       customInkNames: '',
+      singleSideColorEnabled: false,
+      singleSideColorCount: null as number | null,
+      singleSideCustomColorCount: null as number | null,
+      doubleColorEnabled: false,
+      doubleColorCount: null as number | null,
+      doubleCustomColorCount: null as number | null,
       plateType: 'CTP',
       plateSizeCode: '',
       filmType: '',
@@ -4324,6 +4539,83 @@ export class ProductionSheetComponent implements OnInit {
     return `${label} — Rs. ${rate.toLocaleString('en-PK')} / 1,000 Sheets`;
   }
 
+  onPrintingColorSideToggle(side: 'single' | 'double', enabled: boolean): void {
+    if (!enabled) {
+      if (side === 'single') {
+        this.extSpecs.singleSideColorCount = null;
+        this.extSpecs.singleSideCustomColorCount = null;
+      } else {
+        this.extSpecs.doubleColorCount = null;
+        this.extSpecs.doubleCustomColorCount = null;
+      }
+    }
+    this.syncPrintingColorSelections();
+  }
+
+  syncPrintingColorSelections(): void {
+    const single = this.resolvePrintingColorCount('single');
+    const double = this.resolvePrintingColorCount('double');
+    const colors = [
+      single > 0 ? `Single ${single}` : '',
+      double > 0 ? `Double ${double}` : ''
+    ].filter(Boolean).join(' + ');
+    const sides = [
+      this.extSpecs.singleSideColorEnabled ? 'Single Side' : '',
+      this.extSpecs.doubleColorEnabled ? 'Double Color' : ''
+    ].filter(Boolean).join(' + ');
+
+    this.jobSheetForm.patchValue({ printingColors: colors, printingSide: sides });
+  }
+
+  private resolvePrintingColorCount(side: 'single' | 'double'): number {
+    const enabled = side === 'single'
+      ? this.extSpecs.singleSideColorEnabled
+      : this.extSpecs.doubleColorEnabled;
+    if (!enabled) return 0;
+
+    const selected = Number(side === 'single'
+      ? this.extSpecs.singleSideColorCount
+      : this.extSpecs.doubleColorCount);
+    const value = selected === -1
+      ? Number(side === 'single'
+          ? this.extSpecs.singleSideCustomColorCount
+          : this.extSpecs.doubleCustomColorCount)
+      : selected;
+    return Math.max(0, Math.floor(value || 0));
+  }
+
+  private setRestoredPrintingColor(side: 'single' | 'double', count: number): void {
+    const isCustom = count > 4;
+    if (side === 'single') {
+      this.extSpecs.singleSideColorEnabled = true;
+      this.extSpecs.singleSideColorCount = isCustom ? -1 : count;
+      this.extSpecs.singleSideCustomColorCount = isCustom ? count : null;
+    } else {
+      this.extSpecs.doubleColorEnabled = true;
+      this.extSpecs.doubleColorCount = isCustom ? -1 : count;
+      this.extSpecs.doubleCustomColorCount = isCustom ? count : null;
+    }
+  }
+
+  private restorePrintingColorSelections(sheet: ProductionJobSheet): void {
+    if (this.extSpecs.singleSideColorEnabled || this.extSpecs.doubleColorEnabled) return;
+
+    const colorSummary = sheet.printingColors || '';
+    const singleMatch = colorSummary.match(/single\s*(\d+)/i);
+    const doubleMatch = colorSummary.match(/double\s*(\d+)/i);
+    if (singleMatch || doubleMatch) {
+      if (singleMatch) this.setRestoredPrintingColor('single', Math.max(1, Number(singleMatch[1]) || 1));
+      if (doubleMatch) this.setRestoredPrintingColor('double', Math.max(1, Number(doubleMatch[1]) || 1));
+      return;
+    }
+
+    const legacyColor = Number(colorSummary.match(/\d+/)?.[0] || 0);
+    if (legacyColor < 1) return;
+    const wasDoubleSide = (sheet.printingSide || '').toLowerCase().includes('double');
+    this.setRestoredPrintingColor('single', legacyColor);
+    if (wasDoubleSide) this.setRestoredPrintingColor('double', legacyColor);
+  }
+
   isActiveFinishing(val?: string | null): boolean {
     if (!val) return false;
     const norm = val.trim().toLowerCase();
@@ -4410,12 +4702,24 @@ export class ProductionSheetComponent implements OnInit {
     if (!v) return 0;
     const method = (v.printingMethod || '').trim();
     if (method.startsWith('Digital Printing')) return 0;
-    const colorMatch = (v.printingColors || '').match(/\d+/);
-    const colors = colorMatch ? Math.max(0, Number(colorMatch[0])) : 0;
-    if (colors <= 0) return 0;
-    const sideNorm = (v.printingSide || '').toLowerCase();
-    const sideMult = (sideNorm.includes('double') || sideNorm.includes('both') || sideNorm.includes('2')) ? 2 : 1;
-    return colors * sideMult;
+    return this.getActivePrintingColorCounts().reduce((sum, count) => sum + count, 0);
+  }
+
+  get calculatedPositiveNegativePlateCost(): number {
+    const plateType = (this.extSpecs.plateType || '').trim().toUpperCase();
+    const usesAreaRate = plateType === 'POSITIVE' || plateType === 'NEGITIVE' || plateType === 'NEGATIVE';
+    if (!usesAreaRate || this.computedRequiredPlates <= 0) return 0;
+    const plateAreaSqIn = this.computedSheetAreaSqFt * 144;
+    return Math.round(plateAreaSqIn * this.computedRequiredPlates * this.positiveNegativeRatePerSqIn * 100) / 100;
+  }
+
+  private getActivePrintingColorCounts(): number[] {
+    const counts: number[] = [];
+    const single = this.resolvePrintingColorCount('single');
+    const double = this.resolvePrintingColorCount('double');
+    if (single > 0) counts.push(single);
+    if (double > 0) counts.push(double);
+    return counts;
   }
 
   get calculatedSpotColorCost(): number {
@@ -4518,6 +4822,7 @@ export class ProductionSheetComponent implements OnInit {
 
   onMachineOptionChange(value: string): void {
     this.selectedMachineOption = value;
+    this.extSpecs.plateSizeCode = value === '__CUSTOM__' ? '' : value;
     const ctrl = this.jobSheetForm.get('printingMachine');
     if (!ctrl) return;
     ctrl.setValue(value === '__CUSTOM__' ? '' : value);
@@ -4641,10 +4946,9 @@ export class ProductionSheetComponent implements OnInit {
     // 2. Printing & Plates (Strict non-double-counting between Color baseline and Machine rates)
     const methodVal = (v.printingMethod || '').trim();
     const methodLabel = methodVal === 'Other' ? (v.printingMethodOther || 'Custom Method') : methodVal;
-    const colorMatch = (v.printingColors || '').match(/\d+/);
-    const colorCount = colorMatch ? Math.max(0, Number(colorMatch[0])) : 0;
-    const sideNorm = (v.printingSide || '').toLowerCase();
-    const sideMult = (sideNorm.includes('double') || sideNorm.includes('both') || sideNorm.includes('2')) ? 2 : 1;
+    const activeColorCounts = this.getActivePrintingColorCounts();
+    const colorCount = activeColorCounts.reduce((sum, count) => sum + count, 0);
+    const sideMult = Math.max(1, activeColorCounts.length);
 
     let printingCost = 0;
     const printingNotes: string[] = [];
@@ -4670,32 +4974,47 @@ export class ProductionSheetComponent implements OnInit {
       } else {
         // Offset Printing: use machine rate if selected, else reference color baseline (NEVER both!)
         const blocks = Math.max(1, Math.ceil(qty / 1000));
-        const colorsEff = Math.max(1, colorCount || 4);
+        const colorsEff = activeColorCounts.length > 0 ? activeColorCounts : [4];
         const machineNorm = (v.printingMachine || '').toLowerCase();
         const matchedRate = this.machineRates.find(r =>
           machineNorm && r.machineName.toLowerCase().includes(machineNorm)
         ) || this.machineRates.find(r =>
           machineNorm && machineNorm.includes(r.machineName.toLowerCase())
         );
+        const areaBasedPlateCost = this.calculatedPositiveNegativePlateCost;
 
         if (matchedRate) {
-          const plateCost = (colorsEff === 4 && matchedRate.platePerSet > 0)
-            ? matchedRate.platePerSet * sideMult
-            : (matchedRate.printingPlate || 0) * colorsEff * sideMult;
-          const runCost = (colorsEff === 4 && matchedRate.printPerSet > 0)
-            ? matchedRate.printPerSet * blocks * sideMult
-            : (matchedRate.printPerPlate || 0) * colorsEff * blocks * sideMult;
+          const plateCost = areaBasedPlateCost > 0
+            ? areaBasedPlateCost
+            : colorsEff.reduce((sum, count) => sum + (
+                count === 4 && matchedRate.platePerSet > 0
+                  ? matchedRate.platePerSet
+                  : (matchedRate.printingPlate || 0) * count
+              ), 0);
+          const runCost = colorsEff.reduce((sum, count) => sum + (
+            count === 4 && matchedRate.printPerSet > 0
+              ? matchedRate.printPerSet * blocks
+              : (matchedRate.printPerPlate || 0) * count * blocks
+          ), 0);
           printingCost = plateCost + runCost;
           printingNotes.push(`${this.computedRequiredPlates} plates`);
         } else if (this.selectedMachineOption === '__CUSTOM__' && (this.extSpecs.customMachinePrintRate || this.extSpecs.customMachinePlateRate)) {
           const pRate = Math.max(0, Number(this.extSpecs.customMachinePrintRate) || 0);
           const plRate = Math.max(0, Number(this.extSpecs.customMachinePlateRate) || 0);
           const setup = Math.max(0, Number(this.extSpecs.customMachineSetup) || 0);
-          printingCost = (plRate * colorsEff * sideMult) + (pRate * colorsEff * blocks * sideMult) + setup;
+          const totalColors = colorsEff.reduce((sum, count) => sum + count, 0);
+          const plateCost = areaBasedPlateCost > 0 ? areaBasedPlateCost : plRate * totalColors;
+          printingCost = plateCost + (pRate * totalColors * blocks) + setup;
         } else if (colorCount > 0) {
-          const colorRate = this.getProcessRate('PrintingColor', v.printingColors, colorCount * 500);
-          printingCost = colorRate * blocks * sideMult;
-          printingNotes.push(`Ref Rs. ${colorRate}/1,000`);
+          const colorRate = activeColorCounts.reduce((sum, count) => {
+            const key = `${count} Color${count === 1 ? '' : 's'}`;
+            return sum + this.getProcessRate('PrintingColor', key, count * 500);
+          }, 0);
+          printingCost = (colorRate * blocks) + areaBasedPlateCost;
+          printingNotes.push(`Combined ref Rs. ${colorRate}/1,000`);
+        }
+        if (areaBasedPlateCost > 0) {
+          printingNotes.push(`${this.extSpecs.plateType} Rs. ${this.positiveNegativeRatePerSqIn}/sq. in.`);
         }
       }
 
@@ -5083,11 +5402,10 @@ export class ProductionSheetComponent implements OnInit {
     if (printingRow && printingRow.detail !== 'Not selected') {
       const methodVal = (v.printingMethod || '').trim();
       const methodLabel = methodVal === 'Other' ? (v.printingMethodOther || 'Custom Method') : (methodVal || 'Offset Printing');
-      const colorMatch = (v.printingColors || '').match(/\d+/);
-      const colorCount = colorMatch ? Math.max(0, Number(colorMatch[0])) : 0;
-      const sideNorm = (v.printingSide || '').toLowerCase();
-      const sideMult = (sideNorm.includes('double') || sideNorm.includes('both') || sideNorm.includes('2')) ? 2 : 1;
-      const sideLabel = sideMult === 2 ? 'Double Side' : 'Single Side';
+      const activeColorCounts = this.getActivePrintingColorCounts();
+      const colorCount = activeColorCounts.reduce((sum, count) => sum + count, 0);
+      const sideMult = Math.max(1, activeColorCounts.length);
+      const sideLabel = activeColorCounts.length > 1 ? 'Single Side + Double Color' : (v.printingSide || 'Single Side');
       const printingContext = qty > 0 && (v.printingMachine || colorCount > 0 || methodVal);
       let componentTotal = 0;
       const addPrinting = (key: string, label: string, detail: string, cost: number) => {
@@ -5112,21 +5430,28 @@ export class ProductionSheetComponent implements OnInit {
           if (setup > 0) addPrinting('printing-setup', `${methodLabel} Setup`, 'Setup charge', setup);
         } else {
           const blocks = Math.max(1, Math.ceil(qty / 1000));
-          const colorsEff = Math.max(1, colorCount || 4);
+          const colorsEff = activeColorCounts.length > 0 ? activeColorCounts : [4];
           const machineNorm = (v.printingMachine || '').toLowerCase();
           const matchedRate = this.machineRates.find(rate =>
             machineNorm && rate.machineName.toLowerCase().includes(machineNorm)
           ) || this.machineRates.find(rate =>
             machineNorm && machineNorm.includes(rate.machineName.toLowerCase())
           );
+          const areaBasedPlateCost = this.calculatedPositiveNegativePlateCost;
 
           if (matchedRate) {
-            const plateCost = (colorsEff === 4 && matchedRate.platePerSet > 0)
-              ? matchedRate.platePerSet * sideMult
-              : (matchedRate.printingPlate || 0) * colorsEff * sideMult;
-            const runCost = (colorsEff === 4 && matchedRate.printPerSet > 0)
-              ? matchedRate.printPerSet * blocks * sideMult
-              : (matchedRate.printPerPlate || 0) * colorsEff * blocks * sideMult;
+            const plateCost = areaBasedPlateCost > 0
+              ? areaBasedPlateCost
+              : colorsEff.reduce((sum, count) => sum + (
+                  count === 4 && matchedRate.platePerSet > 0
+                    ? matchedRate.platePerSet
+                    : (matchedRate.printingPlate || 0) * count
+                ), 0);
+            const runCost = colorsEff.reduce((sum, count) => sum + (
+              count === 4 && matchedRate.printPerSet > 0
+                ? matchedRate.printPerSet * blocks
+                : (matchedRate.printPerPlate || 0) * count * blocks
+            ), 0);
             const plateDetail = [
               `${this.computedRequiredPlates} plates`,
               this.extSpecs.plateType,
@@ -5135,17 +5460,27 @@ export class ProductionSheetComponent implements OnInit {
               `${sideLabel}`
             ].filter(Boolean).join(' · ');
             addPrinting('printing-plates', 'Plates / CTP', plateDetail, plateCost);
-            addPrinting('printing-run', `Printing — ${matchedRate.machineName}`, `${colorsEff} colors × ${blocks} block(s) × ${sideMult} side`, runCost);
+            addPrinting('printing-run', `Printing — ${matchedRate.machineName}`, `${colorCount || 4} total colors × ${blocks} block(s)`, runCost);
           } else if (this.selectedMachineOption === '__CUSTOM__' && (this.extSpecs.customMachinePrintRate || this.extSpecs.customMachinePlateRate)) {
             const printRate = Math.max(0, Number(this.extSpecs.customMachinePrintRate) || 0);
             const plateRate = Math.max(0, Number(this.extSpecs.customMachinePlateRate) || 0);
             const setup = Math.max(0, Number(this.extSpecs.customMachineSetup) || 0);
-            addPrinting('printing-plates', 'Plates / CTP', `${colorsEff} colors × ${sideMult} side × Rs. ${plateRate}`, plateRate * colorsEff * sideMult);
-            addPrinting('printing-run', `Printing — ${v.printingMachine || 'Custom Machine'}`, `${colorsEff} colors × ${blocks} block(s) × ${sideMult} side × Rs. ${printRate}`, printRate * colorsEff * blocks * sideMult);
+            const totalColors = colorsEff.reduce((sum, count) => sum + count, 0);
+            const plateCost = areaBasedPlateCost > 0 ? areaBasedPlateCost : plateRate * totalColors;
+            addPrinting('printing-plates', 'Plates / CTP', areaBasedPlateCost > 0
+              ? `${this.extSpecs.plateType} · ${totalColors} plates · Rs. ${this.positiveNegativeRatePerSqIn}/sq. in.`
+              : `${totalColors} total colors × Rs. ${plateRate}`, plateCost);
+            addPrinting('printing-run', `Printing — ${v.printingMachine || 'Custom Machine'}`, `${totalColors} total colors × ${blocks} block(s) × Rs. ${printRate}`, printRate * totalColors * blocks);
             if (setup > 0) addPrinting('machine-setup', 'Machine Setup', 'Custom machine setup charge', setup);
           } else if (colorCount > 0) {
-            const colorRate = this.getProcessRate('PrintingColor', v.printingColors, colorCount * 500);
-            addPrinting('printing-run', `Printing — ${v.printingColors}`, `${blocks} block(s) × ${sideMult} side × Rs. ${colorRate}/1,000`, colorRate * blocks * sideMult);
+            const colorRate = activeColorCounts.reduce((sum, count) => {
+              const key = `${count} Color${count === 1 ? '' : 's'}`;
+              return sum + this.getProcessRate('PrintingColor', key, count * 500);
+            }, 0);
+            addPrinting('printing-run', `Printing — ${v.printingColors}`, `${blocks} block(s) × combined Rs. ${colorRate}/1,000`, colorRate * blocks);
+            if (areaBasedPlateCost > 0) {
+              addPrinting('printing-plates', `${this.extSpecs.plateType} Prepress`, `${this.computedRequiredPlates} plates × Rs. ${this.positiveNegativeRatePerSqIn}/sq. in.`, areaBasedPlateCost);
+            }
           }
         }
 
@@ -5384,6 +5719,9 @@ export class ProductionSheetComponent implements OnInit {
 
     this.syncDropdownStatesFromForm();
     this.restoreCostAssignments(s.jobCardNumber, s.costSnapshotJson);
+    if (this.selectedMachineOption) this.extSpecs.plateSizeCode = this.selectedMachineOption;
+    this.restorePrintingColorSelections(s);
+    this.syncPrintingColorSelections();
     this.extSpecs.bindingFinishingEnabled =
       this.extSpecs.bindingFinishingEnabled || !!this.jobSheetForm.get('binding')?.value;
     this.toast.info(`Loaded sheet #${s.jobCardNumber} from database`);
@@ -5402,7 +5740,9 @@ export class ProductionSheetComponent implements OnInit {
     this.selectedMachineOption = '';
     this.jobSheetForm.reset({
       jobCardNumber: this.generateNextJobCardNumber(),
-      jobDate: this.currentDateFormatted
+      jobDate: this.currentDateFormatted,
+      printingColors: '',
+      printingSide: ''
     });
     this.recalculateCostStages();
     this.toast.info('New Job Sheet started');

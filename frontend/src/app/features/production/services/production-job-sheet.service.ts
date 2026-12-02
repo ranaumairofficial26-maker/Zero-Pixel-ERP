@@ -102,6 +102,7 @@ export interface CalculateJobSheetCostRequest {
   sheetLengthInches?: number | null;
   sheetWidthInches?: number | null;
   printingColors?: string;
+  plateType?: string;
   printingColorType?: string;
   customInkNames?: string;
   printingSide?: string;
