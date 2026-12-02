@@ -599,19 +599,10 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     </div>
                   </div>
 
-                  <div class="cost-method-row">
-                    <label>Lamination Cost Method</label>
-                    <div class="radio-row">
-                      <label class="radio-inline"><input type="radio" name="laminationCostMethod" value="Per Sheet" [(ngModel)]="extSpecs.laminationCostMethod" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /> Per Sheet</label>
-                      <label class="radio-inline"><input type="radio" name="laminationCostMethod" value="Per 1,000" [(ngModel)]="extSpecs.laminationCostMethod" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /> Per 1,000</label>
-                      <label class="radio-inline"><input type="radio" name="laminationCostMethod" value="Lump Sum" [(ngModel)]="extSpecs.laminationCostMethod" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /> Lump Sum</label>
-                    </div>
-                  </div>
-
                   <div class="lamination-cost-grid">
                     <div class="mini-field">
-                      <label for="laminationCostRate">Rate (PKR)</label>
-                      <input id="laminationCostRate" type="number" min="0" step="0.01" class="form-control" [(ngModel)]="extSpecs.laminationCostRate" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="e.g. 0.75" />
+                      <label for="laminationCostRate">Rate (PKR / Sq. Ft.)</label>
+                      <input id="laminationCostRate" type="number" class="form-control" [value]="laminationRatePerSqFt" readonly />
                     </div>
                     <div class="mini-field">
                       <label for="laminationCostQuantity">Quantity (Sheets)</label>
@@ -659,6 +650,10 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                       </option>
                     </select>
                   </div>
+                  <div class="printing-cost-total" *ngIf="calculatedDieBlockMakingCost > 0">
+                    <span>Die / Block Making Cost</span>
+                    <strong>Rs. {{ calculatedDieBlockMakingCost | number:'1.0-2' }}</strong>
+                  </div>
                 </div>
 
                 <!-- Point 9: Binding / Finishing -->
@@ -689,6 +684,237 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                         {{ rate.optionLabel }} — Rs. {{ rate.price | number:'1.0-2' }} / {{ rate.pricingUnit }}
                       </option>
                     </select>
+                  </div>
+                </div>
+
+                <!-- Point 10: Cutting / Printing Labour -->
+                <div class="job-printing-card">
+                  <div class="job-printing-card-title">
+                    <span>10</span>
+                    <div>
+                      <strong>Cutting / Printing Labour</strong>
+                      <small>Cutting checkbox, Per Rim / Per Packet (Rs. 50/pkt) &amp; Current Job custom</small>
+                    </div>
+                  </div>
+
+                  <label class="spot-color-toggle">
+                    <input
+                      type="checkbox"
+                      [(ngModel)]="extSpecs.cuttingEnabled"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onExtSpecChange()"
+                    />
+                    <span>Cutting Required</span>
+                  </label>
+
+                  <div *ngIf="extSpecs.cuttingEnabled" style="display: flex; flex-direction: column; gap: 0.65rem; margin-top: 0.65rem;">
+                    <div class="mini-field">
+                      <label for="cuttingMethod">Labour Pricing Method</label>
+                      <select
+                        id="cuttingMethod"
+                        class="form-select"
+                        [(ngModel)]="extSpecs.cuttingMethod"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="onExtSpecChange()"
+                      >
+                        <option value="PerRim">Per Rim (Rs. {{ extSpecs.cuttingRatePerPacket || 50 }} / Packet)</option>
+                        <option value="PerPacket">Per Packet (Rs. {{ extSpecs.cuttingRatePerPacket || 50 }} / Packet)</option>
+                        <option value="CurrentJob">Current Job (Custom)</option>
+                      </select>
+                    </div>
+
+                    <div class="mini-field" *ngIf="extSpecs.cuttingMethod === 'CurrentJob'">
+                      <label for="cuttingCustomAmount">Custom Job Labour Amount (PKR)</label>
+                      <input
+                        id="cuttingCustomAmount"
+                        type="number"
+                        min="0"
+                        step="1"
+                        class="form-control"
+                        [(ngModel)]="extSpecs.cuttingCustomAmount"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="onExtSpecChange()"
+                        placeholder="Enter custom amount"
+                      />
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;" *ngIf="extSpecs.cuttingMethod !== 'CurrentJob'">
+                      <div class="mini-field">
+                        <label for="cuttingRatePerPacket">Rate / Packet (PKR)</label>
+                        <input
+                          id="cuttingRatePerPacket"
+                          type="number"
+                          min="0"
+                          step="1"
+                          class="form-control"
+                          [(ngModel)]="extSpecs.cuttingRatePerPacket"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="onExtSpecChange()"
+                        />
+                      </div>
+                      <div class="mini-field">
+                        <label for="cuttingSheetsPerPacket">Sheets / Packet</label>
+                        <input
+                          id="cuttingSheetsPerPacket"
+                          type="number"
+                          min="1"
+                          step="1"
+                          class="form-control"
+                          [(ngModel)]="extSpecs.cuttingSheetsPerPacket"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="onExtSpecChange()"
+                        />
+                      </div>
+                    </div>
+
+                    <div class="printing-cost-total">
+                      <span>Cutting Cost</span>
+                      <strong>Rs. {{ calculatedCuttingOnlyCost | number:'1.0-2' }}</strong>
+                    </div>
+                  </div>
+
+                  <!-- Printing Labour (Per Job 1000 / Custom) -->
+                  <div style="border-top: 1px dashed #cbd5e1; margin-top: 0.75rem; padding-top: 0.65rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                    <label class="spot-color-toggle">
+                      <input
+                        type="checkbox"
+                        [(ngModel)]="extSpecs.labourEnabled"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="onExtSpecChange()"
+                      />
+                      <span>Printing Labour</span>
+                    </label>
+                    <div *ngIf="extSpecs.labourEnabled" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                      <div class="mini-field">
+                        <label for="labourMethod">Labour Type</label>
+                        <select
+                          id="labourMethod"
+                          class="form-select"
+                          [(ngModel)]="extSpecs.labourMethod"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="onLabourMethodChange($event)"
+                        >
+                          <option value="PerJob">Per Job (Rs. 1,000)</option>
+                          <option value="Custom">Custom</option>
+                        </select>
+                      </div>
+                      <div class="mini-field">
+                        <label for="labourAmount">Labour Amount (PKR)</label>
+                        <input
+                          id="labourAmount"
+                          type="number"
+                          min="0"
+                          step="1"
+                          class="form-control"
+                          [(ngModel)]="extSpecs.labourAmount"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="onExtSpecChange()"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Packing (Per Job 1000 / Custom) -->
+                  <div style="border-top: 1px dashed #cbd5e1; margin-top: 0.65rem; padding-top: 0.65rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                    <label class="spot-color-toggle">
+                      <input
+                        type="checkbox"
+                        [(ngModel)]="extSpecs.packingLabourEnabled"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="onExtSpecChange()"
+                      />
+                      <span>Packing</span>
+                    </label>
+                    <div *ngIf="extSpecs.packingLabourEnabled" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                      <div class="mini-field">
+                        <label for="packingLabourMethod">Packing Type</label>
+                        <select
+                          id="packingLabourMethod"
+                          class="form-select"
+                          [(ngModel)]="extSpecs.packingLabourMethod"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="onPackingLabourMethodChange($event)"
+                        >
+                          <option value="PerJob">Per Job (Rs. 1,000)</option>
+                          <option value="Custom">Custom</option>
+                        </select>
+                      </div>
+                      <div class="mini-field">
+                        <label for="packingLabourAmount">Packing Amount (PKR)</label>
+                        <input
+                          id="packingLabourAmount"
+                          type="number"
+                          min="0"
+                          step="1"
+                          class="form-control"
+                          [(ngModel)]="extSpecs.packingLabourAmount"
+                          [ngModelOptions]="{ standalone: true }"
+                          (ngModelChange)="onExtSpecChange()"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="printing-cost-total" style="margin-top: 0.65rem;" *ngIf="calculatedCuttingLabourCost > 0">
+                    <span>Total Cutting / Labour / Packing</span>
+                    <strong>Rs. {{ calculatedCuttingLabourCost | number:'1.0-2' }}</strong>
+                  </div>
+                </div>
+
+                <!-- Point 11: Rider / Delivery Charges -->
+                <div class="job-printing-card">
+                  <div class="job-printing-card-title">
+                    <span>11</span>
+                    <div>
+                      <strong>Rider / Delivery Charges</strong>
+                      <small>Specify whether delivery is paid by Zero Pixel or the Client</small>
+                    </div>
+                  </div>
+
+                  <label class="spot-color-toggle">
+                    <input
+                      type="checkbox"
+                      [(ngModel)]="extSpecs.riderEnabled"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onExtSpecChange()"
+                    />
+                    <span>Rider / Delivery Required</span>
+                  </label>
+
+                  <div *ngIf="extSpecs.riderEnabled" style="display: flex; flex-direction: column; gap: 0.65rem; margin-top: 0.65rem;">
+                    <div class="mini-field">
+                      <label for="riderPaidBy">Delivery Paid By</label>
+                      <select
+                        id="riderPaidBy"
+                        class="form-select"
+                        [(ngModel)]="extSpecs.riderPaidBy"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="onExtSpecChange()"
+                      >
+                        <option value="ZeroPixel">Paid by Zero Pixel</option>
+                        <option value="Client">Paid by Client</option>
+                      </select>
+                    </div>
+
+                    <div class="mini-field">
+                      <label for="riderAmount">Rider / Delivery Amount (PKR)</label>
+                      <input
+                        id="riderAmount"
+                        type="number"
+                        min="0"
+                        step="1"
+                        class="form-control"
+                        [(ngModel)]="extSpecs.riderAmount"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="onExtSpecChange()"
+                        placeholder="Enter rider charges"
+                      />
+                    </div>
+
+                    <div class="printing-cost-total">
+                      <span>{{ extSpecs.riderPaidBy === 'Client' ? 'Paid by Client (Not in Zero Pixel Cost)' : 'Zero Pixel Delivery Cost' }}</span>
+                      <strong>Rs. {{ calculatedRiderCost | number:'1.0-2' }}</strong>
+                    </div>
                   </div>
                 </div>
 
@@ -4249,6 +4475,8 @@ export class ProductionSheetComponent implements OnInit {
     { key: 'printing', label: 'Printing & Plates', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
     { key: 'lamination', label: 'Lamination', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
     { key: 'dieBlockMaking', label: 'Die & Block Making', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
+    { key: 'cuttingLabour', label: 'Cutting / Printing Labour', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
+    { key: 'riderDelivery', label: 'Rider / Delivery Charges', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
     { key: 'dieCutting', label: 'Die Cutting', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
     { key: 'binding', label: 'Binding', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
     { key: 'uvCoating', label: 'UV Coating', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
@@ -4284,7 +4512,7 @@ export class ProductionSheetComponent implements OnInit {
       rushSurcharge: 0,
       laminationSides: 'Single Side',
       laminationCostMethod: 'Per Sheet',
-      laminationCostRate: 0.75 as number | null,
+      laminationCostRate: 2.75 as number | null,
       laminationCostQuantity: null as number | null,
       spotColorEnabled: false,
       spotColorCount: null as number | null,
@@ -4293,6 +4521,20 @@ export class ProductionSheetComponent implements OnInit {
       customLaminationRate: null as number | null,
       customLaminationUnit: 'Sq. Ft.',
       dieBlockMakingEnabled: false,
+      cuttingEnabled: false,
+      cuttingMethod: 'PerPacket',
+      cuttingRatePerPacket: 50,
+      cuttingSheetsPerPacket: 100,
+      cuttingCustomAmount: 0,
+      labourEnabled: false,
+      labourMethod: 'PerJob',
+      labourAmount: 1000,
+      packingLabourEnabled: false,
+      packingLabourMethod: 'PerJob',
+      packingLabourAmount: 1000,
+      riderEnabled: false,
+      riderPaidBy: 'ZeroPixel',
+      riderAmount: 0,
       dieBlockMakingType: '',
       bindingFinishingEnabled: false,
       dieToolRequired: false,
@@ -4455,6 +4697,17 @@ export class ProductionSheetComponent implements OnInit {
        r.optionLabel.toLowerCase() === optionKey.toLowerCase())
     );
     return match ? Number(match.price) : fallback;
+  }
+
+  private getBindingFallbackRate(optionKey: string): number {
+    const rates: Record<string, number> = {
+      'plain binding': 20,
+      'gum binding': 20,
+      'spiral binding': 40,
+      'hard binding': 100,
+      'center pin': 10
+    };
+    return rates[optionKey.trim().toLowerCase()] ?? 0;
   }
 
   private syncProcessRateLists(): void {
@@ -4738,25 +4991,76 @@ export class ProductionSheetComponent implements OnInit {
     const laminationType = (this.jobSheetForm?.get('lamination')?.value || '').trim();
     if (laminationType !== 'Gloss' && laminationType !== 'Matte') return 0;
 
-    const rate = Math.max(0, Number(this.extSpecs.laminationCostRate) || 0);
+    const rate = this.laminationRatePerSqFt;
     const quantity = Math.max(
       0,
       Number(this.extSpecs.laminationCostQuantity) || Number(this.jobSheetForm?.get('quantity')?.value) || 0
     );
     if (rate <= 0) return 0;
 
-    let total = 0;
-    switch (this.extSpecs.laminationCostMethod) {
-      case 'Per 1,000':
-        total = rate * Math.ceil(quantity / 1000);
-        break;
-      case 'Lump Sum':
-        total = rate;
-        break;
-      default:
-        total = rate * quantity;
-        break;
+    const sides = (this.extSpecs.laminationSides || '').toLowerCase().includes('double') ? 2 : 1;
+    const total = this.computedSheetAreaSqFt * rate * quantity * sides;
+    return Math.round(total * 100) / 100;
+  }
+
+  get laminationRatePerSqFt(): number {
+    const laminationType = (this.jobSheetForm?.get('lamination')?.value || '').trim();
+    if (laminationType === 'Gloss') return 2.75;
+    if (laminationType === 'Matte') return 3.25;
+    return 0;
+  }
+
+  get calculatedCuttingOnlyCost(): number {
+    if (!this.extSpecs.cuttingEnabled) return 0;
+    if (this.extSpecs.cuttingMethod === 'CurrentJob') {
+      return Math.max(0, Number(this.extSpecs.cuttingCustomAmount) || 0);
     }
+    const qty = Math.max(0, Number(this.jobSheetForm?.value?.quantity) || 0);
+    const wastagePct = Math.min(50, Math.max(0, Number(this.extSpecs.wastagePercent) || 0));
+    const effectiveSheets = qty > 0 ? Math.ceil(qty * (1 + wastagePct / 100)) : 0;
+    const sheetsPerPkt = Math.max(1, Number(this.extSpecs.cuttingSheetsPerPacket) || 100);
+    const packets = effectiveSheets > 0 ? Math.ceil(effectiveSheets / sheetsPerPkt) : 0;
+    const rate = Math.max(0, Number(this.extSpecs.cuttingRatePerPacket) || 0);
+    return Math.round(packets * rate * 100) / 100;
+  }
+
+  get calculatedCuttingLabourCost(): number {
+    const cutting = this.calculatedCuttingOnlyCost;
+    const labour = this.extSpecs.labourEnabled ? Math.max(0, Number(this.extSpecs.labourAmount) || 0) : 0;
+    const packing = this.extSpecs.packingLabourEnabled ? Math.max(0, Number(this.extSpecs.packingLabourAmount) || 0) : 0;
+    return Math.round((cutting + labour + packing) * 100) / 100;
+  }
+
+  onLabourMethodChange(method: string): void {
+    if (method === 'PerJob') {
+      this.extSpecs.labourAmount = 1000;
+    }
+    this.onExtSpecChange();
+  }
+
+  onPackingLabourMethodChange(method: string): void {
+    if (method === 'PerJob') {
+      this.extSpecs.packingLabourAmount = 1000;
+    }
+    this.onExtSpecChange();
+  }
+
+  get calculatedRiderCost(): number {
+    if (!this.extSpecs.riderEnabled) return 0;
+    if (this.extSpecs.riderPaidBy === 'Client') return 0;
+    return Math.max(0, Number(this.extSpecs.riderAmount) || 0);
+  }
+
+  get calculatedDieBlockMakingCost(): number {
+    if (!this.extSpecs.dieBlockMakingEnabled) return 0;
+    const optionKey = (this.extSpecs.dieBlockMakingType || '').trim();
+    const matchedRate = this.dieBlockMakingRates.find(rate => rate.optionKey === optionKey);
+    if (!matchedRate) return 0;
+
+    const rate = Math.max(0, Number(matchedRate.price) || 0);
+    const unit = (matchedRate.pricingUnit || '').toLowerCase();
+    const usesSquareInches = unit.includes('sq. in') || unit.includes('square inch');
+    const total = usesSquareInches ? this.computedSheetAreaSqFt * 144 * rate : rate;
     return Math.round(total * 100) / 100;
   }
 
@@ -5064,10 +5368,10 @@ export class ProductionSheetComponent implements OnInit {
     let lamDetail = 'Not selected';
     if (qty > 0 && this.isActiveFinishing(lamOpt)) {
       if (lamOpt === 'Gloss' || lamOpt === 'Matte') {
-        const lamRate = Math.max(0, Number(this.extSpecs.laminationCostRate) || 0);
+        const lamRate = this.laminationRatePerSqFt;
         const lamQty = Math.max(0, Number(this.extSpecs.laminationCostQuantity) || qty);
         lamCost = this.calculatedLaminationCost;
-        lamDetail = `${lamOpt === 'Gloss' ? 'Glossy' : 'Matte'} · ${this.extSpecs.laminationCostMethod || 'Per Sheet'} · ${lamQty} sheets × Rs. ${lamRate}`;
+        lamDetail = `${lamOpt === 'Gloss' ? 'Glossy' : 'Matte'} · ${sheetArea.toFixed(2)} sq. ft. × ${lamQty} sheets × ${lamSides} side × Rs. ${lamRate}`;
       } else {
         const lamRate = lamOpt === 'Other'
           ? Math.max(0, Number(this.extSpecs.customLaminationRate) || 0)
@@ -5078,15 +5382,20 @@ export class ProductionSheetComponent implements OnInit {
       }
     }
 
-    // Die & Block Making (flat editable master price per selected unit/job)
+    // Die & Block Making (square-inch options use W × L × rate)
     const dieBlockOpt = (this.extSpecs.dieBlockMakingType || '').trim();
     let dieBlockCost = 0;
     let dieBlockDetail = 'Not selected';
     if (this.extSpecs.dieBlockMakingEnabled) {
       if (dieBlockOpt) {
         const matchedRate = this.dieBlockMakingRates.find(r => r.optionKey === dieBlockOpt);
-        dieBlockCost = Math.max(0, Number(matchedRate?.price) || 0);
-        dieBlockDetail = `${matchedRate?.optionLabel || dieBlockOpt} · Rs. ${dieBlockCost}/${matchedRate?.pricingUnit || 'Job'}`;
+        dieBlockCost = this.calculatedDieBlockMakingCost;
+        const unit = (matchedRate?.pricingUnit || 'Job').toLowerCase();
+        const usesSquareInches = unit.includes('sq. in') || unit.includes('square inch');
+        const rate = Math.max(0, Number(matchedRate?.price) || 0);
+        dieBlockDetail = usesSquareInches
+          ? `${matchedRate?.optionLabel || dieBlockOpt} · ${(sheetArea * 144).toFixed(2)} sq. in. × Rs. ${rate}`
+          : `${matchedRate?.optionLabel || dieBlockOpt} · Rs. ${dieBlockCost}/${matchedRate?.pricingUnit || 'Job'}`;
       } else {
         dieBlockDetail = 'Required — type not selected';
       }
@@ -5116,7 +5425,7 @@ export class ProductionSheetComponent implements OnInit {
       const bindQty = Math.max(0, Number(this.extSpecs.bindingQuantity) || qty);
       const bindRate = bindOpt === 'Other'
         ? Math.max(0, Number(this.extSpecs.customBindingRate) || 0)
-        : this.getProcessRate('Binding', bindOpt, 50);
+        : this.getProcessRate('Binding', bindOpt, this.getBindingFallbackRate(bindOpt));
       const bindSetup = Math.max(0, Number(this.extSpecs.bindingSetupCost) || 0);
       bindCost = Math.round(((bindQty * bindRate) + bindSetup) * 100) / 100;
       bindDetail = `${bindOpt === 'Other' ? (v.bindingOther || 'Custom') : bindOpt} · ${bindQty} books × Rs. ${bindRate}${bindSetup > 0 ? ` + Rs. ${bindSetup}` : ''}`;
@@ -5165,7 +5474,23 @@ export class ProductionSheetComponent implements OnInit {
       dieCutting: { detail: dieDetail, cost: dieCost },
       binding: { detail: bindDetail, cost: bindCost },
       uvCoating: { detail: uvDetail, cost: uvCost },
-      packing: { detail: packDetail, cost: packCost }
+      packing: { detail: packDetail, cost: packCost },
+      cuttingLabour: {
+        detail: this.extSpecs.cuttingEnabled
+          ? (this.extSpecs.cuttingMethod === 'CurrentJob'
+            ? `Current Job Custom · Rs. ${this.calculatedCuttingLabourCost}`
+            : `${this.extSpecs.cuttingMethod === 'PerRim' ? 'Per Rim' : 'Per Packet'} · ${effectiveSheets} sheets ÷ ${Math.max(1, Number(this.extSpecs.cuttingSheetsPerPacket) || 100)}/pkt × Rs. ${Number(this.extSpecs.cuttingRatePerPacket) || 0}`)
+          : 'Not selected',
+        cost: this.calculatedCuttingLabourCost
+      },
+      riderDelivery: {
+        detail: this.extSpecs.riderEnabled
+          ? (this.extSpecs.riderPaidBy === 'Client'
+            ? `Paid by Client (Rs. ${Number(this.extSpecs.riderAmount) || 0})`
+            : `Paid by Zero Pixel · Rs. ${this.calculatedRiderCost}`)
+          : 'Not selected',
+        cost: this.calculatedRiderCost
+      }
     };
 
     for (const row of this.costStages) {

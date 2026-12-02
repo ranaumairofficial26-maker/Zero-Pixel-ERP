@@ -118,17 +118,20 @@ public class ProductionJobSheetService : IProductionJobSheetService
             // 2.6 Operator Labour (optional separate shift rate)
             new() { Process = "OperatorLabour", OptionKey = "Shift", OptionLabel = "Operator Labour (8-hr Shift)", Price = 2000m, PricingUnit = "Shift", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
 
-            // 3.1 Lamination (Preserves existing Gloss Rs. 2.80 & Matte Rs. 3.25)
+            // 3.1 Lamination (Gloss Rs. 2.75 & Matte Rs. 3.25 per square foot)
             new() { Process = "Lamination", OptionKey = "None", OptionLabel = "None", Price = 0m, PricingUnit = "Sq. Unit", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
-            new() { Process = "Lamination", OptionKey = "Gloss", OptionLabel = "Gloss Lamination", Price = 2.80m, PricingUnit = "Sq. Unit", RateSource = "Printing Intelligence Master", EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
-            new() { Process = "Lamination", OptionKey = "Matte", OptionLabel = "Matte Lamination", Price = 3.25m, PricingUnit = "Sq. Unit", RateSource = "Printing Intelligence Master", EffectiveDate = now, LastUpdated = now, DisplayOrder = 3 },
+            new() { Process = "Lamination", OptionKey = "Gloss", OptionLabel = "Gloss Lamination", Price = 2.75m, PricingUnit = "Sq. Ft.", RateSource = "Admin Confirmed", EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
+            new() { Process = "Lamination", OptionKey = "Matte", OptionLabel = "Matte Lamination", Price = 3.25m, PricingUnit = "Sq. Ft.", RateSource = "Admin Confirmed", EffectiveDate = now, LastUpdated = now, DisplayOrder = 3 },
             new() { Process = "Lamination", OptionKey = "Soft Touch", OptionLabel = "Soft Touch Lamination", Price = 7m, PricingUnit = "Sq. Ft.", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 4 },
             new() { Process = "Lamination", OptionKey = "Velvet", OptionLabel = "Velvet Lamination", Price = 9m, PricingUnit = "Sq. Ft.", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
 
-            // Die & Block Making (price is entered by Admin when confirmed)
-            new() { Process = "DieBlockMaking", OptionKey = "Block Making", OptionLabel = "Block Making", Price = 0m, PricingUnit = "Job", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
-            new() { Process = "DieBlockMaking", OptionKey = "Rubber Block", OptionLabel = "Rubber Block", Price = 0m, PricingUnit = "Job", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
-            new() { Process = "DieBlockMaking", OptionKey = "Die Punching", OptionLabel = "Die Punching", Price = 0m, PricingUnit = "Job", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 3 },
+            // Die & Block Making
+            new() { Process = "DieBlockMaking", OptionKey = "Die Making Computerized", OptionLabel = "Die Making Computerized", Price = 6m, PricingUnit = "Sq. In.", RateSource = "Admin Confirmed", EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
+            new() { Process = "DieBlockMaking", OptionKey = "Die Making Manual", OptionLabel = "Die Making Manual", Price = 6m, PricingUnit = "Sq. In.", RateSource = "Admin Confirmed", EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
+            new() { Process = "DieBlockMaking", OptionKey = "Silver Block", OptionLabel = "Silver Block", Price = 80m, PricingUnit = "Sq. In.", RateSource = "Admin Confirmed", EffectiveDate = now, LastUpdated = now, DisplayOrder = 3 },
+            new() { Process = "DieBlockMaking", OptionKey = "Block Making", OptionLabel = "Block Making", Price = 0m, PricingUnit = "Job", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 4 },
+            new() { Process = "DieBlockMaking", OptionKey = "Rubber Block", OptionLabel = "Rubber Block", Price = 0m, PricingUnit = "Job", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
+            new() { Process = "DieBlockMaking", OptionKey = "Die Punching", OptionLabel = "Die Punching", Price = 0m, PricingUnit = "Job", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 6 },
 
             // 3.2 Die Cutting
             new() { Process = "DieCutting", OptionKey = "Not Required", OptionLabel = "Not Required", Price = 0m, PricingUnit = "Piece", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
@@ -138,11 +141,11 @@ public class ProductionJobSheetService : IProductionJobSheetService
             new() { Process = "DieCutting", OptionKey = "Die Tool", OptionLabel = "New Die Tool Charge", Price = 4000m, PricingUnit = "Tool", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
 
             // Point 8: Binding / Finishing
-            new() { Process = "Binding", OptionKey = "Plain Binding", OptionLabel = "Plain binding", Price = 0m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
-            new() { Process = "Binding", OptionKey = "Gum Binding", OptionLabel = "Gum binding", Price = 50m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
-            new() { Process = "Binding", OptionKey = "Spiral Binding", OptionLabel = "Spiral Binding", Price = 70m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 3 },
-            new() { Process = "Binding", OptionKey = "Hard Binding", OptionLabel = "Hard Binding", Price = 250m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 4 },
-            new() { Process = "Binding", OptionKey = "Center pin", OptionLabel = "Center Pin", Price = 10m, PricingUnit = "Book", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
+            new() { Process = "Binding", OptionKey = "Plain Binding", OptionLabel = "Plain binding", Price = 20m, PricingUnit = "Book", RateSource = "Admin Confirmed", EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
+            new() { Process = "Binding", OptionKey = "Gum Binding", OptionLabel = "Gum binding", Price = 20m, PricingUnit = "Book", RateSource = "Admin Confirmed", EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
+            new() { Process = "Binding", OptionKey = "Spiral Binding", OptionLabel = "Spiral Binding", Price = 40m, PricingUnit = "Book", RateSource = "Admin Confirmed", EffectiveDate = now, LastUpdated = now, DisplayOrder = 3 },
+            new() { Process = "Binding", OptionKey = "Hard Binding", OptionLabel = "Hard Binding", Price = 100m, PricingUnit = "Book", RateSource = "Admin Confirmed", EffectiveDate = now, LastUpdated = now, DisplayOrder = 4 },
+            new() { Process = "Binding", OptionKey = "Center pin", OptionLabel = "Center Pin", Price = 10m, PricingUnit = "Book", RateSource = "Admin Confirmed", EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
 
             // 3.4 UV Coating
             new() { Process = "UvCoating", OptionKey = "Not Required", OptionLabel = "Not Required", Price = 0m, PricingUnit = "Sq. Ft.", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
@@ -158,6 +161,69 @@ public class ProductionJobSheetService : IProductionJobSheetService
         };
 
         await _rateRepo.SeedMissingRatesAsync(defaults);
+
+        var confirmedLaminationRates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Gloss"] = 2.75m,
+            ["Matte"] = 3.25m
+        };
+        var laminationRates = await _db.ProductionProcessRates
+            .Where(r => r.Process == "Lamination" && confirmedLaminationRates.Keys.Contains(r.OptionKey))
+            .ToListAsync();
+        var laminationRatesChanged = false;
+        foreach (var rate in laminationRates)
+        {
+            var confirmedPrice = confirmedLaminationRates[rate.OptionKey];
+            if (rate.Price == confirmedPrice && rate.PricingUnit == "Sq. Ft." && rate.RateSource == "Admin Confirmed")
+                continue;
+
+            rate.Price = confirmedPrice;
+            rate.PricingUnit = "Sq. Ft.";
+            rate.RateSource = "Admin Confirmed";
+            rate.LastUpdated = now;
+            laminationRatesChanged = true;
+        }
+
+        var dieBlockOrder = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Die Making Computerized"] = 1,
+            ["Die Making Manual"] = 2,
+            ["Silver Block"] = 3,
+            ["Block Making"] = 4,
+            ["Rubber Block"] = 5,
+            ["Die Punching"] = 6
+        };
+        var confirmedDieBlockRates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Die Making Computerized"] = 6m,
+            ["Die Making Manual"] = 6m,
+            ["Silver Block"] = 80m
+        };
+        var dieBlockRates = await _db.ProductionProcessRates
+            .Where(r => r.Process == "DieBlockMaking" && dieBlockOrder.Keys.Contains(r.OptionKey))
+            .ToListAsync();
+        var dieBlockRatesChanged = false;
+        foreach (var rate in dieBlockRates)
+        {
+            var requestedOrder = dieBlockOrder[rate.OptionKey];
+            if (rate.DisplayOrder != requestedOrder)
+            {
+                rate.DisplayOrder = requestedOrder;
+                rate.LastUpdated = now;
+                dieBlockRatesChanged = true;
+            }
+
+            if (!confirmedDieBlockRates.TryGetValue(rate.OptionKey, out var requestedPrice))
+                continue;
+            if (rate.Price == requestedPrice && rate.PricingUnit == "Sq. In." && rate.RateSource == "Admin Confirmed")
+                continue;
+
+            rate.Price = requestedPrice;
+            rate.PricingUnit = "Sq. In.";
+            rate.RateSource = "Admin Confirmed";
+            rate.LastUpdated = now;
+            dieBlockRatesChanged = true;
+        }
 
         var legacyBindingKeys = new[] { "None", "Perfect Binding", "Saddle Stitch", "Hardcover", "Wire-O" };
         var bindingRates = await _db.ProductionProcessRates
@@ -180,18 +246,31 @@ public class ProductionJobSheetService : IProductionJobSheetService
             ["Hard Binding"] = "Hard Binding",
             ["Center pin"] = "Center Pin"
         };
+        var confirmedBindingPrices = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Plain Binding"] = 20m,
+            ["Gum Binding"] = 20m,
+            ["Spiral Binding"] = 40m,
+            ["Hard Binding"] = 100m,
+            ["Center pin"] = 10m
+        };
         foreach (var rate in bindingRates.Where(r => requestedLabels.ContainsKey(r.OptionKey)))
         {
             var requestedLabel = requestedLabels[rate.OptionKey];
-            if (rate.OptionLabel == requestedLabel)
+            var requestedPrice = confirmedBindingPrices[rate.OptionKey];
+            if (rate.OptionLabel == requestedLabel && rate.Price == requestedPrice &&
+                rate.PricingUnit == "Book" && rate.RateSource == "Admin Confirmed")
                 continue;
 
             rate.OptionLabel = requestedLabel;
+            rate.Price = requestedPrice;
+            rate.PricingUnit = "Book";
+            rate.RateSource = "Admin Confirmed";
             rate.LastUpdated = now;
             bindingRatesChanged = true;
         }
 
-        if (bindingRatesChanged)
+        if (bindingRatesChanged || laminationRatesChanged || dieBlockRatesChanged)
         {
             await _db.SaveChangesAsync();
         }
@@ -755,9 +834,13 @@ public class ProductionJobSheetService : IProductionJobSheetService
         int lamSides = (!string.IsNullOrWhiteSpace(req.LaminationSides) && req.LaminationSides.Contains("Double", StringComparison.OrdinalIgnoreCase)) ? 2 : 1;
         if (qty > 0 && !string.IsNullOrWhiteSpace(lamOpt) && !lamOpt.Equals("None", StringComparison.OrdinalIgnoreCase))
         {
-            var lamRate = lamOpt.Equals("Other", StringComparison.OrdinalIgnoreCase)
-                ? Math.Max(0m, req.CustomLaminationRate ?? 0m)
-                : FindRate("Lamination", lamOpt, 2.80m);
+            var lamRate = lamOpt.Equals("Gloss", StringComparison.OrdinalIgnoreCase)
+                ? 2.75m
+                : lamOpt.Equals("Matte", StringComparison.OrdinalIgnoreCase)
+                    ? 3.25m
+                    : lamOpt.Equals("Other", StringComparison.OrdinalIgnoreCase)
+                        ? Math.Max(0m, req.CustomLaminationRate ?? 0m)
+                        : FindRate("Lamination", lamOpt, 2.80m);
             lamCost = Math.Round(sheetAreaSqFt * qty * lamSides * lamRate, 2, MidpointRounding.AwayFromZero);
         }
 
@@ -782,9 +865,18 @@ public class ProductionJobSheetService : IProductionJobSheetService
         if (qty > 0 && !string.IsNullOrWhiteSpace(bindOpt) && !bindOpt.Equals("None", StringComparison.OrdinalIgnoreCase))
         {
             var bindQty = Math.Max(0, req.BindingQuantity ?? qty);
+            var defaultBindingRate = bindOpt.ToLowerInvariant() switch
+            {
+                "plain binding" => 20m,
+                "gum binding" => 20m,
+                "spiral binding" => 40m,
+                "hard binding" => 100m,
+                "center pin" => 10m,
+                _ => 0m
+            };
             var bindRate = bindOpt.Equals("Other", StringComparison.OrdinalIgnoreCase)
                 ? Math.Max(0m, req.CustomBindingRate ?? 0m)
-                : FindRate("Binding", bindOpt, 50m);
+                : FindRate("Binding", bindOpt, defaultBindingRate);
             var bindSetup = Math.Max(0m, req.BindingSetupCost ?? 0m);
             bindingCost = Math.Round((bindQty * bindRate) + bindSetup, 2, MidpointRounding.AwayFromZero);
         }
