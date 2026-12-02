@@ -98,6 +98,16 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
               <span class="btn-icon">➕</span>
               <span>New Job Sheet</span>
             </button>
+
+            <button
+              type="button"
+              class="btn btn-secondary btn-reset"
+              (click)="onResetClick()"
+              title="Clear all entered data and reset form"
+            >
+              <span class="btn-icon">↺</span>
+              <span>Reset</span>
+            </button>
           </div>
         </header>
 
@@ -912,7 +922,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     </div>
 
                     <div class="printing-cost-total">
-                      <span>{{ extSpecs.riderPaidBy === 'Client' ? 'Paid by Client (Not in Zero Pixel Cost)' : 'Zero Pixel Delivery Cost' }}</span>
+                      <span>{{ extSpecs.riderPaidBy === 'Client' ? 'Paid by Client' : 'Paid by Zero Pixel' }}</span>
                       <strong>Rs. {{ calculatedRiderCost | number:'1.0-2' }}</strong>
                     </div>
                   </div>
@@ -2006,6 +2016,28 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       &:hover {
         background: #f1f5f9;
         border-color: #94a3b8;
+      }
+    }
+
+    .btn-reset {
+      background: #fff1f2;
+      border: 1px solid #fecdd3;
+      color: #be123c;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      transition: all 0.15s;
+
+      &:hover {
+        background: #ffe4e6;
+        border-color: #fda4af;
+        color: #9f1239;
       }
     }
 
@@ -4618,6 +4650,7 @@ export class ProductionSheetComponent implements OnInit {
     // Live auto-calculation whenever production specs change
     this.jobSheetForm.valueChanges.subscribe(() => {
       this.recalculateCostStages();
+      this.saveDraftToStorage();
     });
 
     this.jobSheetForm.get('binding')?.valueChanges.subscribe(value => {
@@ -4629,6 +4662,7 @@ export class ProductionSheetComponent implements OnInit {
     // Load master rates, active suppliers & saved sheets
     this.loadCostMasterData();
     this.loadSavedSheets();
+    this.restoreDraftFromStorage();
   }
 
   private loadCostMasterData(): void {
@@ -5047,7 +5081,6 @@ export class ProductionSheetComponent implements OnInit {
 
   get calculatedRiderCost(): number {
     if (!this.extSpecs.riderEnabled) return 0;
-    if (this.extSpecs.riderPaidBy === 'Client') return 0;
     return Math.max(0, Number(this.extSpecs.riderAmount) || 0);
   }
 
@@ -5485,9 +5518,7 @@ export class ProductionSheetComponent implements OnInit {
       },
       riderDelivery: {
         detail: this.extSpecs.riderEnabled
-          ? (this.extSpecs.riderPaidBy === 'Client'
-            ? `Paid by Client (Rs. ${Number(this.extSpecs.riderAmount) || 0})`
-            : `Paid by Zero Pixel · Rs. ${this.calculatedRiderCost}`)
+          ? `${this.extSpecs.riderPaidBy === 'Client' ? 'Paid by Client' : 'Paid by Zero Pixel'} · Rs. ${this.calculatedRiderCost}`
           : 'Not selected',
         cost: this.calculatedRiderCost
       }
@@ -6052,10 +6083,47 @@ export class ProductionSheetComponent implements OnInit {
     this.toast.info(`Loaded sheet #${s.jobCardNumber} from database`);
   }
 
+  private saveDraftToStorage(): void {
+    if (!this.jobSheetForm || this.currentSheetId()) return;
+    try {
+      const payload = {
+        form: this.jobSheetForm.getRawValue(),
+        extSpecs: this.extSpecs,
+        selectedCustomerOption: this.selectedCustomerOption,
+        selectedPaperSizeOption: this.selectedPaperSizeOption,
+        selectedPrintingSheetSizeOption: this.selectedPrintingSheetSizeOption,
+        selectedPaperTypeOption: this.selectedPaperTypeOption,
+        selectedMachineOption: this.selectedMachineOption
+      };
+      localStorage.setItem('zp_production_job_sheet_draft', JSON.stringify(payload));
+    } catch {}
+  }
+
+  private restoreDraftFromStorage(): void {
+    try {
+      const raw = localStorage.getItem('zp_production_job_sheet_draft');
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (data.extSpecs) {
+        Object.assign(this.extSpecs, data.extSpecs);
+      }
+      if (data.selectedCustomerOption !== undefined) this.selectedCustomerOption = data.selectedCustomerOption;
+      if (data.selectedPaperSizeOption !== undefined) this.selectedPaperSizeOption = data.selectedPaperSizeOption;
+      if (data.selectedPrintingSheetSizeOption !== undefined) this.selectedPrintingSheetSizeOption = data.selectedPrintingSheetSizeOption;
+      if (data.selectedPaperTypeOption !== undefined) this.selectedPaperTypeOption = data.selectedPaperTypeOption;
+      if (data.selectedMachineOption !== undefined) this.selectedMachineOption = data.selectedMachineOption;
+      if (data.form) {
+        this.jobSheetForm.patchValue(data.form, { emitEvent: false });
+      }
+      this.recalculateCostStages();
+    } catch {}
+  }
+
   /**
    * Start fresh empty job sheet
    */
   startNewSheet(): void {
+    try { localStorage.removeItem('zp_production_job_sheet_draft'); } catch {}
     this.currentSheetId.set(null);
     this.resetCostStageOverrides();
     this.selectedCustomerOption = '';
