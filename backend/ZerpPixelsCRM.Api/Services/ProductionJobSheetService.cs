@@ -631,14 +631,39 @@ public class ProductionJobSheetService : IProductionJobSheetService
         }
 
         // 2. Printing & Plates (Strict non-double-counting between Color baseline and Machine rates)
-        int colorCount = 0;
-        var colorMatch = Regex.Match(req.PrintingColors ?? string.Empty, @"\d+");
-        if (colorMatch.Success) int.TryParse(colorMatch.Value, out colorCount);
-        int sideMult = (!string.IsNullOrWhiteSpace(req.PrintingSide) &&
+        var configuredColorCounts = Regex.Matches(
+                req.PrintingColors ?? string.Empty,
+                @"(?:Single|Double)\s*(\d+)",
+                RegexOptions.IgnoreCase)
+            .Select(match => int.TryParse(match.Groups[1].Value, out var count) ? Math.Max(count, 1) : 0)
+            .Where(count => count > 0)
+            .ToList();
+        int sideMult;
+        if (configuredColorCounts.Count > 0)
+        {
+            sideMult = configuredColorCounts.Count;
+        }
+        else
+        {
+            int legacyColorCount = 0;
+            var colorMatch = Regex.Match(req.PrintingColors ?? string.Empty, @"\d+");
+            if (colorMatch.Success) int.TryParse(colorMatch.Value, out legacyColorCount);
+            sideMult = (!string.IsNullOrWhiteSpace(req.PrintingSide) &&
                         (req.PrintingSide.Contains("Double", StringComparison.OrdinalIgnoreCase) ||
                          req.PrintingSide.Contains("Both", StringComparison.OrdinalIgnoreCase) ||
                          req.PrintingSide.Contains("2"))) ? 2 : 1;
-        int requiredPlates = colorCount > 0 ? colorCount * sideMult : 0;
+            if (legacyColorCount > 0)
+            {
+                configuredColorCounts = Enumerable.Repeat(legacyColorCount, sideMult).ToList();
+            }
+        }
+        int colorCount = configuredColorCounts.Sum();
+        int requiredPlates = colorCount;
+        var plateType = (req.PlateType ?? string.Empty).Trim().ToUpperInvariant();
+        var usesAreaBasedPlateRate = plateType is "POSITIVE" or "NEGITIVE" or "NEGATIVE";
+        var areaBasedPlateCost = usesAreaBasedPlateRate
+            ? Math.Round(sheetAreaSqFt * 144m * requiredPlates * 6m, 2, MidpointRounding.AwayFromZero)
+            : 0m;
 
         decimal printingCost = 0m;
         var methodNorm = (req.PrintingMethod ?? string.Empty).Trim();
@@ -673,19 +698,21 @@ public class ProductionJobSheetService : IProductionJobSheetService
             {
                 // Offset Printing — use selected machine's actual rates; never add color baseline on top
                 var blocks = Math.Max(1m, Math.Ceiling(qty / 1000m));
-                var colorsEff = Math.Max(1, colorCount > 0 ? colorCount : 4);
+                var colorsEff = configuredColorCounts.Count > 0 ? configuredColorCounts : new List<int> { 4 };
                 var machNorm = (req.PrintingMachine ?? string.Empty).Trim().ToLowerInvariant();
                 var matchedMachine = machineRates.FirstOrDefault(r => !string.IsNullOrWhiteSpace(machNorm) && r.MachineName.ToLowerInvariant().Contains(machNorm))
                                   ?? machineRates.FirstOrDefault(r => !string.IsNullOrWhiteSpace(machNorm) && machNorm.Contains(r.MachineName.ToLowerInvariant()));
 
                 if (matchedMachine != null)
                 {
-                    decimal plateCost = (colorsEff == 4 && matchedMachine.PlatePerSet > 0m)
-                        ? matchedMachine.PlatePerSet * sideMult
-                        : matchedMachine.PrintingPlate * colorsEff * sideMult;
-                    decimal runCost = (colorsEff == 4 && matchedMachine.PrintPerSet > 0m)
-                        ? matchedMachine.PrintPerSet * blocks * sideMult
-                        : matchedMachine.PrintPerPlate * colorsEff * blocks * sideMult;
+                    decimal plateCost = areaBasedPlateCost > 0m
+                        ? areaBasedPlateCost
+                        : colorsEff.Sum(count => count == 4 && matchedMachine.PlatePerSet > 0m
+                            ? matchedMachine.PlatePerSet
+                            : matchedMachine.PrintingPlate * count);
+                    decimal runCost = colorsEff.Sum(count => count == 4 && matchedMachine.PrintPerSet > 0m
+                        ? matchedMachine.PrintPerSet * blocks
+                        : matchedMachine.PrintPerPlate * count * blocks);
                     printingCost = plateCost + runCost;
                 }
                 else if (req.CustomMachinePrintRate.HasValue || req.CustomMachinePlateRate.HasValue)
@@ -693,13 +720,18 @@ public class ProductionJobSheetService : IProductionJobSheetService
                     var pRate = Math.Max(0m, req.CustomMachinePrintRate ?? 0m);
                     var plRate = Math.Max(0m, req.CustomMachinePlateRate ?? 0m);
                     var setup = Math.Max(0m, req.CustomMachineSetup ?? 0m);
-                    printingCost = (plRate * colorsEff * sideMult) + (pRate * colorsEff * blocks * sideMult) + setup;
+                    var totalColors = colorsEff.Sum();
+                    var plateCost = areaBasedPlateCost > 0m ? areaBasedPlateCost : plRate * totalColors;
+                    printingCost = plateCost + (pRate * totalColors * blocks) + setup;
                 }
                 else if (colorCount > 0)
                 {
                     // Reference fallback only when no machine is chosen yet
-                    var colorRate = FindRate("PrintingColor", $"{colorCount} Color{(colorCount > 1 ? "s" : "")}", colorCount * 500m);
-                    printingCost = colorRate * blocks * sideMult;
+                    var colorRate = colorsEff.Sum(count => FindRate(
+                        "PrintingColor",
+                        $"{count} Color{(count > 1 ? "s" : "")}",
+                        count * 500m));
+                    printingCost = (colorRate * blocks) + areaBasedPlateCost;
                 }
             }
 

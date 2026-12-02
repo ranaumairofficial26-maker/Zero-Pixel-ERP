@@ -181,6 +181,7 @@ public class CalculateJobSheetCostRequestDto
     public decimal? SheetLengthInches { get; set; }
     public decimal? SheetWidthInches { get; set; }
     public string? PrintingColors { get; set; }
+    public string? PlateType { get; set; }
     public string? PrintingColorType { get; set; }
     public string? CustomInkNames { get; set; }
     public string? PrintingSide { get; set; }
