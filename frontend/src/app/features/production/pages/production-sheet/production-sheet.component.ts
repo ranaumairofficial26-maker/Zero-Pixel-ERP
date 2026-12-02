@@ -98,6 +98,16 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
               <span class="btn-icon">➕</span>
               <span>New Job Sheet</span>
             </button>
+
+            <button
+              type="button"
+              class="btn btn-secondary btn-reset"
+              (click)="onResetClick()"
+              title="Clear all entered data and reset form"
+            >
+              <span class="btn-icon">↺</span>
+              <span>Reset</span>
+            </button>
           </div>
         </header>
 
@@ -912,7 +922,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     </div>
 
                     <div class="printing-cost-total">
-                      <span>{{ extSpecs.riderPaidBy === 'Client' ? 'Paid by Client (Not in Zero Pixel Cost)' : 'Zero Pixel Delivery Cost' }}</span>
+                      <span>{{ extSpecs.riderPaidBy === 'Client' ? 'Paid by Client' : 'Paid by Zero Pixel' }}</span>
                       <strong>Rs. {{ calculatedRiderCost | number:'1.0-2' }}</strong>
                     </div>
                   </div>
@@ -1894,6 +1904,56 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
         </article>
       </ng-template>
 
+      <div
+        class="reset-confirm-backdrop"
+        *ngIf="showResetConfirmation()"
+        (click)="cancelReset()"
+        role="presentation"
+      >
+        <section
+          class="reset-confirm-dialog"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="reset-dialog-title"
+          aria-describedby="reset-dialog-description"
+          (click)="$event.stopPropagation()"
+        >
+          <button
+            type="button"
+            class="reset-dialog-close"
+            (click)="cancelReset()"
+            aria-label="Close reset confirmation"
+          >
+            &times;
+          </button>
+
+          <div class="reset-dialog-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+              <path d="M3 3v5h5"/>
+            </svg>
+          </div>
+
+          <h2 id="reset-dialog-title">Reset this form?</h2>
+          <p id="reset-dialog-description">
+            All entered job sheet data will be cleared. This action cannot be undone.
+          </p>
+
+          <div class="reset-dialog-actions">
+            <button type="button" class="reset-dialog-cancel" (click)="cancelReset()">
+              Keep Editing
+            </button>
+            <button type="button" class="reset-dialog-confirm" (click)="confirmReset()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                <path d="M3 3v5h5"/>
+              </svg>
+              Reset Form
+            </button>
+          </div>
+        </section>
+      </div>
+
     </div>
   `,
   styles: [`
@@ -2007,6 +2067,174 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
         background: #f1f5f9;
         border-color: #94a3b8;
       }
+    }
+
+    .btn-reset {
+      background: #fff1f2;
+      border: 1px solid #fecdd3;
+      color: #be123c;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      transition: all 0.15s;
+
+      &:hover {
+        background: #ffe4e6;
+        border-color: #fda4af;
+        color: #9f1239;
+      }
+    }
+
+    .reset-confirm-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(4px);
+      animation: resetBackdropIn 0.18s ease-out;
+    }
+
+    .reset-confirm-dialog {
+      position: relative;
+      width: min(100%, 430px);
+      padding: 30px;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      background: #ffffff;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.3);
+      text-align: center;
+      animation: resetDialogIn 0.2s ease-out;
+    }
+
+    .reset-dialog-close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 32px;
+      height: 32px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #64748b;
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .reset-dialog-close:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+
+    .reset-dialog-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 58px;
+      height: 58px;
+      margin-bottom: 18px;
+      border: 1px solid #fecdd3;
+      border-radius: 50%;
+      background: #fff1f2;
+      color: #e11d48;
+    }
+
+    .reset-confirm-dialog h2 {
+      margin: 0 0 10px;
+      color: #0f172a;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .reset-confirm-dialog p {
+      margin: 0 auto 26px;
+      max-width: 340px;
+      color: #64748b;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .reset-dialog-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .reset-dialog-cancel,
+    .reset-dialog-confirm {
+      min-height: 44px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+    }
+
+    .reset-dialog-cancel {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+    }
+
+    .reset-dialog-cancel:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+
+    .reset-dialog-confirm {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid #be123c;
+      background: #e11d48;
+      color: #ffffff;
+      box-shadow: 0 7px 16px rgba(225, 29, 72, 0.22);
+    }
+
+    .reset-dialog-confirm:hover {
+      background: #be123c;
+      transform: translateY(-1px);
+      box-shadow: 0 9px 20px rgba(225, 29, 72, 0.28);
+    }
+
+    .reset-dialog-cancel:focus-visible,
+    .reset-dialog-confirm:focus-visible,
+    .reset-dialog-close:focus-visible {
+      outline: 3px solid rgba(14, 165, 233, 0.3);
+      outline-offset: 2px;
+    }
+
+    @keyframes resetBackdropIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes resetDialogIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (max-width: 520px) {
+      .reset-confirm-dialog { padding: 26px 20px 20px; }
+      .reset-dialog-actions { grid-template-columns: 1fr; }
+      .reset-dialog-confirm { order: -1; }
+    }
+
+    @media print {
+      .reset-confirm-backdrop { display: none !important; }
     }
 
     /* Saved Sheets Bar (Database Loader) */
@@ -4272,6 +4500,7 @@ export class ProductionSheetComponent implements OnInit {
   isSaving = signal<boolean>(false);
   showLivePreview = signal<boolean>(false);
   showRateManager = signal<boolean>(false);
+  showResetConfirmation = signal<boolean>(false);
   savingRateId: number | null = null;
 
   // Master Dropdown Lists & Internal Costing (Admin Only — hidden on print)
@@ -4618,6 +4847,7 @@ export class ProductionSheetComponent implements OnInit {
     // Live auto-calculation whenever production specs change
     this.jobSheetForm.valueChanges.subscribe(() => {
       this.recalculateCostStages();
+      this.saveDraftToStorage();
     });
 
     this.jobSheetForm.get('binding')?.valueChanges.subscribe(value => {
@@ -4629,6 +4859,7 @@ export class ProductionSheetComponent implements OnInit {
     // Load master rates, active suppliers & saved sheets
     this.loadCostMasterData();
     this.loadSavedSheets();
+    this.restoreDraftFromStorage();
   }
 
   private loadCostMasterData(): void {
@@ -5047,7 +5278,6 @@ export class ProductionSheetComponent implements OnInit {
 
   get calculatedRiderCost(): number {
     if (!this.extSpecs.riderEnabled) return 0;
-    if (this.extSpecs.riderPaidBy === 'Client') return 0;
     return Math.max(0, Number(this.extSpecs.riderAmount) || 0);
   }
 
@@ -5485,9 +5715,7 @@ export class ProductionSheetComponent implements OnInit {
       },
       riderDelivery: {
         detail: this.extSpecs.riderEnabled
-          ? (this.extSpecs.riderPaidBy === 'Client'
-            ? `Paid by Client (Rs. ${Number(this.extSpecs.riderAmount) || 0})`
-            : `Paid by Zero Pixel · Rs. ${this.calculatedRiderCost}`)
+          ? `${this.extSpecs.riderPaidBy === 'Client' ? 'Paid by Client' : 'Paid by Zero Pixel'} · Rs. ${this.calculatedRiderCost}`
           : 'Not selected',
         cost: this.calculatedRiderCost
       }
@@ -6052,10 +6280,47 @@ export class ProductionSheetComponent implements OnInit {
     this.toast.info(`Loaded sheet #${s.jobCardNumber} from database`);
   }
 
+  private saveDraftToStorage(): void {
+    if (!this.jobSheetForm || this.currentSheetId()) return;
+    try {
+      const payload = {
+        form: this.jobSheetForm.getRawValue(),
+        extSpecs: this.extSpecs,
+        selectedCustomerOption: this.selectedCustomerOption,
+        selectedPaperSizeOption: this.selectedPaperSizeOption,
+        selectedPrintingSheetSizeOption: this.selectedPrintingSheetSizeOption,
+        selectedPaperTypeOption: this.selectedPaperTypeOption,
+        selectedMachineOption: this.selectedMachineOption
+      };
+      localStorage.setItem('zp_production_job_sheet_draft', JSON.stringify(payload));
+    } catch {}
+  }
+
+  private restoreDraftFromStorage(): void {
+    try {
+      const raw = localStorage.getItem('zp_production_job_sheet_draft');
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (data.extSpecs) {
+        Object.assign(this.extSpecs, data.extSpecs);
+      }
+      if (data.selectedCustomerOption !== undefined) this.selectedCustomerOption = data.selectedCustomerOption;
+      if (data.selectedPaperSizeOption !== undefined) this.selectedPaperSizeOption = data.selectedPaperSizeOption;
+      if (data.selectedPrintingSheetSizeOption !== undefined) this.selectedPrintingSheetSizeOption = data.selectedPrintingSheetSizeOption;
+      if (data.selectedPaperTypeOption !== undefined) this.selectedPaperTypeOption = data.selectedPaperTypeOption;
+      if (data.selectedMachineOption !== undefined) this.selectedMachineOption = data.selectedMachineOption;
+      if (data.form) {
+        this.jobSheetForm.patchValue(data.form, { emitEvent: false });
+      }
+      this.recalculateCostStages();
+    } catch {}
+  }
+
   /**
    * Start fresh empty job sheet
    */
   startNewSheet(): void {
+    try { localStorage.removeItem('zp_production_job_sheet_draft'); } catch {}
     this.currentSheetId.set(null);
     this.resetCostStageOverrides();
     this.selectedCustomerOption = '';
@@ -6168,12 +6433,19 @@ export class ProductionSheetComponent implements OnInit {
     });
 
     if (hasData) {
-      const confirmed = window.confirm('Are you sure you want to reset this form? All entered data will be cleared.');
-      if (!confirmed) {
-        return;
-      }
+      this.showResetConfirmation.set(true);
+      return;
     }
 
+    this.startNewSheet();
+  }
+
+  cancelReset(): void {
+    this.showResetConfirmation.set(false);
+  }
+
+  confirmReset(): void {
+    this.showResetConfirmation.set(false);
     this.startNewSheet();
   }
 }

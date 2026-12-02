@@ -444,14 +444,14 @@ public class ProductionJobSheetService : IProductionJobSheetService
     {
         return await _db.PrintingMaterials
             .AsNoTracking()
-            .Where(m => m.IsActive && m.PricingMethod == "RatePerKg" && m.DefaultRatePerKg.HasValue)
+            .Where(m => m.IsActive)
             .OrderBy(m => m.MaterialName == "Art Paper" ? 1 : m.MaterialName == "Matt Paper" ? 2 : m.MaterialName == "Offset Paper" ? 3 : 4)
             .ThenBy(m => m.MaterialName)
             .Select(m => new PaperCardPriceDto
             {
                 MaterialId = m.MaterialId,
                 MaterialName = m.MaterialName,
-                RatePerKg = m.DefaultRatePerKg ?? 410m,
+                RatePerKg = m.DefaultRatePerKg ?? m.PacketPrice ?? 0m,
                 UpdatedAt = m.UpdatedAt
             })
             .ToListAsync();
