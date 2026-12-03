@@ -9,7 +9,7 @@ public interface IProductionJobSheetService
     Task<ProductionJobSheetDto> SaveAsync(SaveProductionJobSheetDto dto, long? id = null);
     Task<bool> DeleteAsync(long id);
 
-    // Rate Master & Server-Side Cost Calculation
+    // Rate Master
     Task SeedDefaultRatesAsync();
     Task<List<ProductionProcessRateDto>> GetProcessRatesAsync(bool activeOnly = true);
     Task<ProductionProcessRateDto> UpdateProcessRateAsync(long id, UpdateProductionProcessRateDto dto);
@@ -25,5 +25,4 @@ public interface IProductionJobSheetService
     Task<PrintingMachinePriceDto> UpdatePrintingMachinePriceAsync(int id, UpdatePrintingMachinePriceDto dto);
     Task<PrintingMachinePriceDto> CreatePrintingMachinePriceAsync(CreatePrintingMachinePriceDto dto);
     Task<bool> RemovePrintingMachinePriceAsync(int id);
-    Task<CalculateJobSheetCostResponseDto> CalculateJobCostAsync(CalculateJobSheetCostRequestDto request);
 }

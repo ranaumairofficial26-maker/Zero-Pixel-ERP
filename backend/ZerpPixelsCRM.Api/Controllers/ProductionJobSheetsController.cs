@@ -219,13 +219,6 @@ public class ProductionJobSheetsController : ControllerBase
         }
     }
 
-    [HttpPost("calculate-cost")]
-    public async Task<ActionResult<CalculateJobSheetCostResponseDto>> CalculateCost([FromBody] CalculateJobSheetCostRequestDto request)
-    {
-        var result = await _service.CalculateJobCostAsync(request);
-        return Ok(result);
-    }
-
     [HttpGet("{id:long}")]
     public async Task<ActionResult<ProductionJobSheetDto>> GetById(long id)
     {
