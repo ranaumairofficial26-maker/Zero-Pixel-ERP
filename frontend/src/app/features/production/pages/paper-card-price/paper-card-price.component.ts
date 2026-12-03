@@ -156,7 +156,10 @@ import {
               </label>
               <label>
                 <span>Pricing Unit</span>
-                <input type="text" [(ngModel)]="newDieBlockUnit" maxlength="60" placeholder="Job" />
+                <select [(ngModel)]="newDieBlockUnit">
+                  <option value="Job">Job</option>
+                  <option value="Sq. In.">Sq. In. (Square per Inch)</option>
+                </select>
               </label>
               <button type="button" class="save-btn add-option-btn" (click)="addDieBlock()"
                 [disabled]="addingDieBlock() || !newDieBlockName.trim()">
@@ -478,10 +481,10 @@ import {
     .custom-option-heading strong, .custom-option-heading span { display: block; }
     .custom-option-heading strong { color: #5b21b6; font-size: 14px; }
     .custom-option-heading span { margin-top: 3px; color: #64748b; font-size: 11px; }
-    .custom-option-grid { display: grid; grid-template-columns: minmax(180px, 1fr) 150px 130px auto; gap: 12px; align-items: end; margin-top: 14px; }
+    .custom-option-grid { display: grid; grid-template-columns: minmax(180px, 1fr) 150px minmax(160px, 190px) auto; gap: 12px; align-items: end; margin-top: 14px; }
     .custom-option-grid label > span { display: block; margin-bottom: 5px; color: #475569; font-size: 11px; font-weight: 750; }
-    .custom-option-grid input { border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
-    .custom-option-grid input:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1); }
+    .custom-option-grid input, .custom-option-grid select { width: 100%; height: 39px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; box-sizing: border-box; font-size: 13px; color: #0f172a; }
+    .custom-option-grid input:focus, .custom-option-grid select:focus { outline: none; border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1); }
     .fixed-unit { min-height: 39px; padding: 7px 10px; border: 1px solid #ddd6fe; border-radius: 8px; background: #fff; box-sizing: border-box; }
     .fixed-unit span, .fixed-unit strong { display: block; }
     .fixed-unit span { color: #64748b; font-size: 9px; font-weight: 700; }

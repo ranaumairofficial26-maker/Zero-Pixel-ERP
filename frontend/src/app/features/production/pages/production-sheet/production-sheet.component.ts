@@ -79,6 +79,15 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
             <button 
               type="button" 
               class="btn btn-secondary btn-preview-toggle" 
+              (click)="showMasterPrices.set(!showMasterPrices())"
+              title="Show or hide prices in dropdown options"
+            >
+              <span>{{ showMasterPrices() ? '🙈 Hide Prices' : '👁️ View Prices' }}</span>
+            </button>
+
+            <button 
+              type="button" 
+              class="btn btn-secondary btn-preview-toggle" 
               (click)="showLivePreview.set(!showLivePreview())"
               title="Toggle printable ticket preview on screen"
             >
@@ -272,62 +281,62 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 </select>
               </div>
 
-              <!-- Paper / Card Type (database-backed dropdown) -->
-              <div class="form-field">
-                <label for="paperTypeSelect" class="field-label">Paper / Card Type</label>
-                <select
-                  id="paperTypeSelect"
-                  class="form-select"
-                  [ngModel]="selectedPaperTypeOption"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="onPaperTypeOptionChange($event)"
-                >
-                  <option value="">-- Select Paper / Card Type --</option>
-                  <option *ngFor="let m of materials" [value]="m.materialName">
-                    {{ m.materialName }}
-                  </option>
-                </select>
-              </div>
-
-              <!-- GSM -->
-              <div class="form-field">
-                <label for="gsm" class="field-label">GSM</label>
-                <ng-container *ngIf="gsmOptions as options; else manualGsmInput">
+              <div class="substrate-compact-row">
+                <!-- Paper / Card Type (database-backed dropdown) -->
+                <div class="form-field">
+                  <label for="paperTypeSelect" class="field-label">Paper / Card Type</label>
                   <select
-                    id="gsmPreset"
+                    id="paperTypeSelect"
                     class="form-select"
-                    [ngModel]="isCustomGsm ? '__CUSTOM__' : jobSheetForm.get('gsm')?.value"
+                    [ngModel]="selectedPaperTypeOption"
                     [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="onGsmOptionChange($event)"
-                    [class.is-invalid]="isFieldInvalid('gsm')"
+                    (ngModelChange)="onPaperTypeOptionChange($event)"
                   >
-                    <option [ngValue]="null">-- Select GSM --</option>
-                    <option *ngFor="let gsm of options" [ngValue]="gsm">
-                      {{ gsmOptionLabel(gsm) }}
+                    <option value="">-- Select Paper / Card Type --</option>
+                    <option *ngFor="let m of materials" [value]="m.materialName">
+                      {{ m.materialName }}
                     </option>
-                    <option *ngIf="hasCustomGsmOption" value="__CUSTOM__">Custom</option>
                   </select>
-                  <ng-container *ngIf="isCustomGsm" [ngTemplateOutlet]="manualGsmInput"></ng-container>
-                </ng-container>
-                <ng-template #manualGsmInput>
-                  <input
-                    type="number"
-                    id="gsm"
-                    formControlName="gsm"
-                    class="form-control"
-                    placeholder="Enter GSM manually"
-                    min="1"
-                    [class.is-invalid]="isFieldInvalid('gsm')"
-                  />
-                </ng-template>
-                <div class="invalid-feedback" *ngIf="isFieldInvalid('gsm')">
-                  GSM must be a positive number.
                 </div>
-              </div>
 
-              <div class="paper-wastage-plate-row">
+                <!-- GSM -->
+                <div class="form-field">
+                  <label for="gsm" class="field-label">GSM</label>
+                  <ng-container *ngIf="gsmOptions as options; else manualGsmInput">
+                    <select
+                      id="gsmPreset"
+                      class="form-select"
+                      [ngModel]="isCustomGsm ? '__CUSTOM__' : jobSheetForm.get('gsm')?.value"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onGsmOptionChange($event)"
+                      [class.is-invalid]="isFieldInvalid('gsm')"
+                    >
+                      <option [ngValue]="null">-- Select GSM --</option>
+                      <option *ngFor="let gsm of options" [ngValue]="gsm">
+                        {{ gsmOptionLabel(gsm) }}
+                      </option>
+                      <option *ngIf="hasCustomGsmOption" value="__CUSTOM__">Custom</option>
+                    </select>
+                    <ng-container *ngIf="isCustomGsm" [ngTemplateOutlet]="manualGsmInput"></ng-container>
+                  </ng-container>
+                  <ng-template #manualGsmInput>
+                    <input
+                      type="number"
+                      id="gsm"
+                      formControlName="gsm"
+                      class="form-control"
+                      placeholder="Enter GSM manually"
+                      min="1"
+                      [class.is-invalid]="isFieldInvalid('gsm')"
+                    />
+                  </ng-template>
+                  <div class="invalid-feedback" *ngIf="isFieldInvalid('gsm')">
+                    GSM must be a positive number.
+                  </div>
+                </div>
+
                 <!-- Paper Wastage -->
-                <div class="form-field paper-wastage-field">
+                <div class="form-field">
                   <label for="paperWastagePercent" class="field-label">Paper Wastage</label>
                   <select
                     id="paperWastagePercent"
@@ -342,7 +351,9 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     </option>
                   </select>
                 </div>
+              </div>
 
+              <div class="prepress-machine-row">
                 <!-- Plate / CTP -->
                 <div class="job-printing-card plate-ctp-card">
                   <div class="job-printing-card-title">
@@ -372,7 +383,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                       >
                         <option value="">-- Select Plate Size / Code --</option>
                         <option *ngFor="let machine of printingMachineOptions" [value]="machine.name">
-                          {{ machine.name }} — Rs. {{ machine.ratePerPlate | number:'1.0-0' }} / plate
+                          {{ machine.name }}<ng-container *ngIf="showMasterPrices()"> — Rs. {{ machine.ratePerPlate | number:'1.0-0' }} / plate</ng-container>
                         </option>
                       </select>
                     </div>
@@ -444,7 +455,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                         >
                           <option [ngValue]="null">-- Select Color --</option>
                           <option *ngFor="let count of printingSideColorOptions" [ngValue]="count">
-                            {{ count }} {{ count === 1 ? 'Color' : 'Colors' }} — Rs. {{ count * printingSideRatePerColor | number:'1.0-0' }}
+                            {{ count }} {{ count === 1 ? 'Color' : 'Colors' }}<ng-container *ngIf="showMasterPrices()"> — Rs. {{ count * printingSideRatePerColor | number:'1.0-0' }}</ng-container>
                           </option>
                           <option [ngValue]="-1">Custom</option>
                         </select>
@@ -488,7 +499,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                         >
                           <option [ngValue]="null">-- Select Color --</option>
                           <option *ngFor="let count of printingSideColorOptions" [ngValue]="count">
-                            {{ count }} {{ count === 1 ? 'Color' : 'Colors' }} — Rs. {{ count * printingSideRatePerColor | number:'1.0-0' }}
+                            {{ count }} {{ count === 1 ? 'Color' : 'Colors' }}<ng-container *ngIf="showMasterPrices()"> — Rs. {{ count * printingSideRatePerColor | number:'1.0-0' }}</ng-container>
                           </option>
                           <option [ngValue]="-1">Custom</option>
                         </select>
@@ -542,7 +553,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     >
                       <option [ngValue]="null">-- Select Colors --</option>
                       <option *ngFor="let count of spotColorCountOptions" [ngValue]="count">
-                        {{ count }} {{ count === 1 ? 'Color' : 'Colors' }} — Rs. {{ count * spotColorRatePerColor | number:'1.0-0' }}
+                        {{ count }} {{ count === 1 ? 'Color' : 'Colors' }}<ng-container *ngIf="showMasterPrices()"> — Rs. {{ count * spotColorRatePerColor | number:'1.0-0' }}</ng-container>
                       </option>
                     </select>
                   </div>
@@ -574,7 +585,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                       >
                         <option [ngValue]="null">-- Select Colors --</option>
                         <option *ngFor="let count of spotColorCountOptions" [ngValue]="count">
-                          {{ count }} {{ count === 1 ? 'Color' : 'Colors' }} — Rs. {{ count * groundColorRatePerColor | number:'1.0-0' }}
+                          {{ count }} {{ count === 1 ? 'Color' : 'Colors' }}<ng-container *ngIf="showMasterPrices()"> — Rs. {{ count * groundColorRatePerColor | number:'1.0-0' }}</ng-container>
                         </option>
                       </select>
                     </div>
@@ -652,7 +663,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     >
                       <option value="">-- Select Type --</option>
                       <option *ngFor="let r of dieBlockMakingRates" [value]="r.optionKey">
-                        {{ r.optionLabel }} — Rs. {{ r.price | number:'1.0-2' }} / {{ r.pricingUnit }}
+                        {{ r.optionLabel }}<ng-container *ngIf="showMasterPrices()"> — Rs. {{ r.price | number:'1.0-2' }} / {{ r.pricingUnit }}</ng-container>
                       </option>
                     </select>
                   </div>
@@ -687,20 +698,13 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     <select id="jobBindingFinishing" formControlName="binding" class="form-select">
                       <option value="">-- Select Binding/Finishing --</option>
                       <option *ngFor="let rate of bindingFinishingRates" [value]="rate.optionKey">
-                        {{ rate.optionLabel }} — Rs. {{ rate.price | number:'1.0-2' }} / {{ rate.pricingUnit }}
+                        {{ rate.optionLabel }}<ng-container *ngIf="showMasterPrices()"> — Rs. {{ rate.price | number:'1.0-2' }} / {{ rate.pricingUnit }}</ng-container>
                       </option>
                     </select>
-                    <label for="jobBindingBooksQuantity" style="margin-top: 0.65rem;">Books Quantity</label>
-                    <input
-                      id="jobBindingBooksQuantity"
-                      type="number"
-                      min="1"
-                      class="form-control"
-                      [(ngModel)]="extSpecs.bindingQuantity"
-                      [ngModelOptions]="{ standalone: true }"
-                      (ngModelChange)="onExtSpecChange()"
-                      placeholder="Enter total books manually"
-                    />
+                    <div class="printing-cost-total" *ngIf="calculatedBindingCost > 0">
+                      <span>{{ jobSheetForm.get('quantity')?.value || 0 }} qty × Rs. {{ selectedBindingRate | number:'1.0-2' }}</span>
+                      <strong>Rs. {{ calculatedBindingCost | number:'1.0-2' }}</strong>
+                    </div>
                   </div>
                 </div>
 
@@ -1917,10 +1921,10 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       }
     }
 
-    .paper-wastage-plate-row {
+    .substrate-compact-row {
       grid-column: 1 / -1;
       display: grid;
-      grid-template-columns: minmax(130px, 0.65fr) minmax(0, 1.45fr) minmax(190px, 0.9fr);
+      grid-template-columns: minmax(0, 1.35fr) minmax(120px, 0.65fr) minmax(145px, 0.75fr);
       align-items: start;
       gap: 12px;
 
@@ -1936,8 +1940,32 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       }
     }
 
-    .paper-wastage-field {
-      padding-top: 14px;
+    .prepress-machine-row {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(190px, 0.9fr);
+      align-items: stretch;
+      gap: 12px;
+
+      > * {
+        min-width: 0;
+      }
+
+      .form-select,
+      .form-control {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .job-printing-card {
+        padding: 10px 12px;
+      }
+
+      .job-printing-card-title {
+        padding-bottom: 7px;
+        margin-bottom: 8px;
+      }
     }
 
     .plate-ctp-card {
@@ -1959,15 +1987,11 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
     }
 
     @media (max-width: 1050px) {
-      .paper-wastage-plate-row {
+      .substrate-compact-row,
+      .prepress-machine-row {
         grid-template-columns: 1fr;
-        gap: 16px;
+        gap: 12px;
       }
-
-      .paper-wastage-field {
-        padding-top: 0;
-      }
-
     }
 
     .job-printing-modules {
@@ -4004,6 +4028,7 @@ export class ProductionSheetComponent implements OnInit {
   currentSheetId = signal<number | null>(null);
   isSaving = signal<boolean>(false);
   showLivePreview = signal<boolean>(false);
+  showMasterPrices = signal<boolean>(false);
   showResetConfirmation = signal<boolean>(false);
 
   // Master Dropdown Lists & Internal Costing (Admin Only — hidden on print)
@@ -4262,7 +4287,6 @@ export class ProductionSheetComponent implements OnInit {
       dieCuttingQuantity: null as number | null,
       dieWastage: 0,
       customDieRate: null as number | null,
-      bindingQuantity: null as number | null,
       customBindingRate: null as number | null,
       bindingSetupCost: 0,
       uvCoatedAreaSqFt: null as number | null,
@@ -4702,6 +4726,20 @@ export class ProductionSheetComponent implements OnInit {
     return Math.round(total * 100) / 100;
   }
 
+  get selectedBindingRate(): number {
+    const bindingOption = (this.jobSheetForm?.get('binding')?.value || '').trim();
+    if (!bindingOption) return 0;
+    return bindingOption === 'Other'
+      ? Math.max(0, Number(this.extSpecs.customBindingRate) || 0)
+      : this.getProcessRate('Binding', bindingOption, this.getBindingFallbackRate(bindingOption));
+  }
+
+  get calculatedBindingCost(): number {
+    const quantity = Math.max(0, Number(this.jobSheetForm?.get('quantity')?.value) || 0);
+    const setupCost = Math.max(0, Number(this.extSpecs.bindingSetupCost) || 0);
+    return Math.round(((quantity * this.selectedBindingRate) + setupCost) * 100) / 100;
+  }
+
   get estimatedPrintingDurationDays(): number | null {
     const start = this.jobSheetForm?.get('printingStartDate')?.value;
     const end = this.jobSheetForm?.get('printingCompletionDate')?.value;
@@ -5058,20 +5096,18 @@ export class ProductionSheetComponent implements OnInit {
       dieDetail = `${dieOpt} · ${dieQty} pcs × Rs. ${dieRate}${toolCost > 0 ? ` + Rs. ${toolCost} die tool` : ''}`;
     }
 
-    // 5. Binding (Book Qty × Rate + Setup)
+    // 5. Binding (Job Qty × Rate + Setup)
     const bindOpt = (v.binding || '').trim();
     let bindCost = 0;
     let bindDetail = 'Not selected';
     if (qty > 0 && this.isActiveFinishing(bindOpt)) {
-      const bindQty = Math.max(0, Number(this.extSpecs.bindingQuantity) || 0);
+      const bindQty = qty;
       const bindRate = bindOpt === 'Other'
         ? Math.max(0, Number(this.extSpecs.customBindingRate) || 0)
         : this.getProcessRate('Binding', bindOpt, this.getBindingFallbackRate(bindOpt));
       const bindSetup = Math.max(0, Number(this.extSpecs.bindingSetupCost) || 0);
       bindCost = Math.round(((bindQty * bindRate) + bindSetup) * 100) / 100;
-      bindDetail = bindQty > 0
-        ? `${bindOpt === 'Other' ? (v.bindingOther || 'Custom') : bindOpt} · ${bindQty} books × Rs. ${bindRate}${bindSetup > 0 ? ` + Rs. ${bindSetup}` : ''}`
-        : `${bindOpt === 'Other' ? (v.bindingOther || 'Custom') : bindOpt} · Enter books quantity${bindSetup > 0 ? ` + Rs. ${bindSetup} setup` : ''}`;
+      bindDetail = `${bindOpt === 'Other' ? (v.bindingOther || 'Custom') : bindOpt} · ${bindQty} qty × Rs. ${bindRate}${bindSetup > 0 ? ` + Rs. ${bindSetup}` : ''}`;
     }
 
     // 6. UV Coating (Coated Area × Qty × Sides × Rate + Setup)

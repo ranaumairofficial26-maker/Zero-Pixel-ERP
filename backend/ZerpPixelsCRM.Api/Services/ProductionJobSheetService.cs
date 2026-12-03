@@ -161,27 +161,7 @@ public class ProductionJobSheetService : IProductionJobSheetService
 
         await _rateRepo.SeedMissingRatesAsync(defaults);
 
-        var confirmedLaminationRates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Gloss"] = 2.75m,
-            ["Matte"] = 3.25m
-        };
-        var laminationRates = await _db.ProductionProcessRates
-            .Where(r => r.Process == "Lamination" && confirmedLaminationRates.Keys.Contains(r.OptionKey))
-            .ToListAsync();
         var laminationRatesChanged = false;
-        foreach (var rate in laminationRates)
-        {
-            var confirmedPrice = confirmedLaminationRates[rate.OptionKey];
-            if (rate.Price == confirmedPrice && rate.PricingUnit == "Sq. Ft." && rate.RateSource == "Admin Confirmed")
-                continue;
-
-            rate.Price = confirmedPrice;
-            rate.PricingUnit = "Sq. Ft.";
-            rate.RateSource = "Admin Confirmed";
-            rate.LastUpdated = now;
-            laminationRatesChanged = true;
-        }
 
         var dieBlockOrder = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
@@ -191,12 +171,6 @@ public class ProductionJobSheetService : IProductionJobSheetService
             ["Block Making"] = 4,
             ["Rubber Block"] = 5,
             ["Die Punching"] = 6
-        };
-        var confirmedDieBlockRates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Die Making Computerized"] = 6m,
-            ["Die Making Manual"] = 6m,
-            ["Silver Block"] = 80m
         };
         var dieBlockRates = await _db.ProductionProcessRates
             .Where(r => r.Process == "DieBlockMaking" && dieBlockOrder.Keys.Contains(r.OptionKey))
@@ -211,17 +185,6 @@ public class ProductionJobSheetService : IProductionJobSheetService
                 rate.LastUpdated = now;
                 dieBlockRatesChanged = true;
             }
-
-            if (!confirmedDieBlockRates.TryGetValue(rate.OptionKey, out var requestedPrice))
-                continue;
-            if (rate.Price == requestedPrice && rate.PricingUnit == "Sq. In." && rate.RateSource == "Admin Confirmed")
-                continue;
-
-            rate.Price = requestedPrice;
-            rate.PricingUnit = "Sq. In.";
-            rate.RateSource = "Admin Confirmed";
-            rate.LastUpdated = now;
-            dieBlockRatesChanged = true;
         }
 
         var legacyBindingKeys = new[] { "None", "Perfect Binding", "Saddle Stitch", "Hardcover", "Wire-O" };
@@ -256,15 +219,10 @@ public class ProductionJobSheetService : IProductionJobSheetService
         foreach (var rate in bindingRates.Where(r => requestedLabels.ContainsKey(r.OptionKey)))
         {
             var requestedLabel = requestedLabels[rate.OptionKey];
-            var requestedPrice = confirmedBindingPrices[rate.OptionKey];
-            if (rate.OptionLabel == requestedLabel && rate.Price == requestedPrice &&
-                rate.PricingUnit == "Book" && rate.RateSource == "Admin Confirmed")
+            if (rate.OptionLabel == requestedLabel)
                 continue;
 
             rate.OptionLabel = requestedLabel;
-            rate.Price = requestedPrice;
-            rate.PricingUnit = "Book";
-            rate.RateSource = "Admin Confirmed";
             rate.LastUpdated = now;
             bindingRatesChanged = true;
         }
