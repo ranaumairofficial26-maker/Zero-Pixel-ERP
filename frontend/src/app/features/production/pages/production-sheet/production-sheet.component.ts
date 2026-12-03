@@ -1,4 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
@@ -1013,44 +1015,44 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 <div class="paper-usage-heading">
                   <span class="paper-usage-icon">📐</span>
                   <div>
-                    <strong>Parent Sheet to A4 Calculation</strong>
-                    <small>25 × 36 parent sheet · yields 8 A4 sheets</small>
+                    <strong>Parent Sheet to {{ selectedSidebarPaperSize }} Calculation</strong>
+                    <small>25 × 36 parent sheet · yields {{ sidebarSheetsPerParent }} {{ selectedSidebarPaperSize }} sheets</small>
                   </div>
                 </div>
 
                 <div class="paper-usage-results">
                   <div class="paper-usage-result">
                     <span>Base Sheets</span>
-                    <strong>{{ a4BaseSheetsRequired | number:'1.0-0' }}</strong>
+                    <strong>{{ sidebarBaseSheetsRequired | number:'1.0-0' }}</strong>
                     <small>Before wastage</small>
                   </div>
                   <div class="paper-usage-result waste-result">
                     <span>Waste Sheets ({{ selectedWastagePercent }}%)</span>
-                    <strong>{{ a4WasteSheets | number:'1.0-0' }}</strong>
+                    <strong>{{ sidebarWasteSheets | number:'1.0-0' }}</strong>
                     <small>Extra 25 × 36 sheets</small>
                   </div>
                   <div class="paper-usage-result">
                     <span>Total Sheets</span>
-                    <strong>{{ a4ParentSheetsRequired | number:'1.0-0' }}</strong>
+                    <strong>{{ sidebarParentSheetsRequired | number:'1.0-0' }}</strong>
                     <small>Including wastage</small>
                   </div>
                   <div class="paper-usage-result">
                     <span>Rim Required</span>
-                    <strong>{{ a4RimEquivalent | number:'1.0-3' }}</strong>
-                    <small>500 sheets per rim · Buy {{ a4FullRimsRequired }} full rim(s)</small>
+                    <strong>{{ sidebarRimEquivalent | number:'1.0-3' }}</strong>
+                    <small>500 sheets per rim · Buy {{ sidebarFullRimsRequired }} full rim(s)</small>
                   </div>
                 </div>
 
                 <div class="paper-usage-formula">
-                  {{ jobSheetForm.get('quantity')?.value | number:'1.0-0' }} ÷ 8 =
-                  {{ a4BaseSheetsRequired }} base sheets ·
-                  {{ a4BaseSheetsRequired }} × {{ selectedWastagePercent }}% =
-                  {{ a4WasteSheets }} waste sheets
+                  {{ jobSheetForm.get('quantity')?.value | number:'1.0-0' }} ÷ {{ sidebarSheetsPerParent }} =
+                  {{ sidebarBaseSheetsRequired }} base sheets ·
+                  {{ sidebarBaseSheetsRequired }} × {{ selectedWastagePercent }}% =
+                  {{ sidebarWasteSheets }} waste sheets
                 </div>
                 <div class="paper-usage-formula">
-                  {{ a4BaseSheetsRequired }} + {{ a4WasteSheets }} =
-                  {{ a4ParentSheetsRequired }} total sheets ·
-                  {{ a4ParentSheetsRequired }} ÷ 500 = {{ a4RimEquivalent | number:'1.0-3' }} rim
+                  {{ sidebarBaseSheetsRequired }} + {{ sidebarWasteSheets }} =
+                  {{ sidebarParentSheetsRequired }} total sheets ·
+                  {{ sidebarParentSheetsRequired }} ÷ 500 = {{ sidebarRimEquivalent | number:'1.0-3' }} rim
                 </div>
                 <div class="paper-usage-formula" *ngIf="a4RimWeightKg !== null">
                   Rim weight: 25 × 36 × {{ jobSheetForm.get('gsm')?.value }} ÷ 3100 =
@@ -1141,6 +1143,22 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   <rect x="6" y="14" width="12" height="8"/>
                 </svg>
                 <span>Print Job Sheet</span>
+              </button>
+
+              <!-- Download PDF Button -->
+              <button 
+                type="button" 
+                class="btn btn-secondary"
+                (click)="onDownloadPdf()"
+                [disabled]="isSaving()"
+                title="Download PDF directly to your computer"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span>Download PDF</span>
               </button>
             </div>
           </footer>
@@ -4152,6 +4170,40 @@ export class ProductionSheetComponent implements OnInit {
     return this.isA4JobSize(paperSize) ? Math.ceil(safeQuantity / 8) : safeQuantity;
   }
 
+  get selectedSidebarPaperSize(): 'A3' | 'A4' | 'A5' {
+    const raw = String(this.jobSheetForm?.get('paperSize')?.value || '').toUpperCase();
+    if (raw.includes('A3')) return 'A3';
+    if (raw.includes('A5')) return 'A5';
+    return 'A4';
+  }
+
+  get sidebarSheetsPerParent(): number {
+    if (this.selectedSidebarPaperSize === 'A3') return 4;
+    if (this.selectedSidebarPaperSize === 'A5') return 16;
+    return 8;
+  }
+
+  get sidebarBaseSheetsRequired(): number {
+    const quantity = Math.max(0, Number(this.jobSheetForm?.get('quantity')?.value) || 0);
+    return quantity > 0 ? Math.ceil(quantity / this.sidebarSheetsPerParent) : 0;
+  }
+
+  get sidebarWasteSheets(): number {
+    return Math.ceil(this.sidebarBaseSheetsRequired * (this.selectedWastagePercent / 100));
+  }
+
+  get sidebarParentSheetsRequired(): number {
+    return this.sidebarBaseSheetsRequired + this.sidebarWasteSheets;
+  }
+
+  get sidebarRimEquivalent(): number {
+    return Math.round((this.sidebarParentSheetsRequired / 500) * 1000) / 1000;
+  }
+
+  get sidebarFullRimsRequired(): number {
+    return Math.ceil(this.sidebarParentSheetsRequired / 500);
+  }
+
   get a4BaseSheetsRequired(): number {
     const quantity = Math.max(0, Number(this.jobSheetForm?.get('quantity')?.value) || 0);
     return this.getBasePaperSheetCount(quantity, 'A4');
@@ -5783,6 +5835,56 @@ export class ProductionSheetComponent implements OnInit {
       this.updatePrintTimestamp();
       window.print();
     });
+  }
+
+  async onDownloadPdf(): Promise<void> {
+    const wasPreviewOpen = this.showLivePreview();
+    if (!wasPreviewOpen) {
+      this.showLivePreview.set(true);
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+
+    const target = (document.querySelector('.live-preview-section .print-ticket-card') ||
+      document.querySelector('.live-preview-section') ||
+      document.querySelector('.production-sheet-wrapper')) as HTMLElement | null;
+
+    if (!target) {
+      if (!wasPreviewOpen) this.showLivePreview.set(false);
+      this.toast.error('Could not find job sheet content to export.');
+      return;
+    }
+
+    try {
+      const canvas = await html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const imgWidth = pageWidth;
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+      let heightLeft = imgHeight;
+      let position = 0;
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+
+      while (heightLeft > 0) {
+        position = heightLeft - imgHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+        heightLeft -= pageHeight;
+      }
+
+      const jobNum = (this.jobSheetForm?.get('jobCardNumber')?.value || 'JobSheet').toString().trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+      pdf.save(`Production-Job-Sheet-${jobNum}.pdf`);
+      this.toast.success('PDF downloaded successfully!');
+    } catch {
+      this.toast.error('Failed to generate PDF.');
+    } finally {
+      if (!wasPreviewOpen) {
+        this.showLivePreview.set(false);
+      }
+    }
   }
 
   /**
