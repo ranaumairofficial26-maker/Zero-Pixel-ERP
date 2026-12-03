@@ -24,7 +24,7 @@ import {
             <span>Paper Card Price</span>
           </div>
           <h1>Paper Card Price</h1>
-          <p>Manage paper, machine, color, Die/Block and Binding/Finishing rates used by Production Job Sheet calculations.</p>
+          <p>Manage paper, machine, color, UV, Die/Block and Binding/Finishing rates used by Production Job Sheet calculations.</p>
         </div>
         <a class="back-btn" routerLink="/admin/production-sheet">← Back to Job Sheet</a>
       </header>
@@ -233,6 +233,76 @@ import {
                 {{ addingBinding() ? 'Adding...' : 'Add Custom Option' }}
               </button>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="price-card standalone-process-price-card">
+        <div class="card-heading">
+          <div class="heading-icon">VC</div>
+          <div>
+            <h2>Varnish Coating / Die Punching Prices</h2>
+            <p>Set the rates used by the Production Job Sheet when either process is selected.</p>
+          </div>
+        </div>
+
+        <div *ngIf="standaloneProcessLoading()" class="state-box">Loading process prices...</div>
+        <div *ngIf="!standaloneProcessLoading() && standaloneProcessPrices().length === 0" class="state-box error">
+          Varnish Coating and Die Punching prices could not be loaded.
+        </div>
+
+        <div class="price-list" *ngIf="!standaloneProcessLoading() && standaloneProcessPrices().length > 0">
+          <div class="price-row" *ngFor="let item of standaloneProcessPrices()">
+            <div class="material-info">
+              <span class="material-name">{{ item.optionLabel }}</span>
+              <span class="material-meta">
+                {{ item.optionKey === 'Varnish Coating' ? 'Production Job Sheet Module 8' : 'Production Job Sheet Module 11' }}
+              </span>
+            </div>
+            <div class="rate-control">
+              <span class="currency">Rs.</span>
+              <input type="number" min="0" step="0.01" [(ngModel)]="item.price"
+                [disabled]="savingStandaloneProcessId() === item.id" aria-label="Price for {{ item.optionLabel }}" />
+              <span class="unit">/ {{ item.optionKey === 'Varnish Coating' ? 'sheet' : 'piece' }}</span>
+            </div>
+            <button type="button" class="save-btn" (click)="saveStandaloneProcess(item)"
+              [disabled]="savingStandaloneProcessId() === item.id || item.price < 0">
+              {{ savingStandaloneProcessId() === item.id ? 'Saving...' : 'Save Price' }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="price-card uv-process-price-card">
+        <div class="card-heading">
+          <div class="heading-icon">UV</div>
+          <div>
+            <h2>Spot UV / Drip Off Prices</h2>
+            <p>Prices start at zero. Set the per-sheet rate here when required by the Production Job Sheet.</p>
+          </div>
+        </div>
+
+        <div *ngIf="uvProcessLoading()" class="state-box">Loading UV process prices...</div>
+        <div *ngIf="!uvProcessLoading() && uvProcessPrices().length === 0" class="state-box error">
+          Spot UV and Drip Off prices could not be loaded.
+        </div>
+
+        <div class="price-list" *ngIf="!uvProcessLoading() && uvProcessPrices().length > 0">
+          <div class="price-row" *ngFor="let item of uvProcessPrices()">
+            <div class="material-info">
+              <span class="material-name">{{ item.optionLabel }}</span>
+              <span class="material-meta">Production Job Sheet Module 5</span>
+            </div>
+            <div class="rate-control">
+              <span class="currency">Rs.</span>
+              <input type="number" min="0" step="0.01" [(ngModel)]="item.price"
+                [disabled]="savingUvProcessId() === item.id" aria-label="Price for {{ item.optionLabel }}" />
+              <span class="unit">/ sheet</span>
+            </div>
+            <button type="button" class="save-btn" (click)="saveUvProcess(item)"
+              [disabled]="savingUvProcessId() === item.id || item.price < 0">
+              {{ savingUvProcessId() === item.id ? 'Saving...' : 'Save Price' }}
+            </button>
           </div>
         </div>
       </section>
@@ -547,11 +617,15 @@ export class PaperCardPriceComponent implements OnInit {
   groundColorPrice = signal<ProductionProcessRate | null>(null);
   dieBlockPrices = signal<ProductionProcessRate[]>([]);
   bindingPrices = signal<ProductionProcessRate[]>([]);
+  standaloneProcessPrices = signal<ProductionProcessRate[]>([]);
+  uvProcessPrices = signal<ProductionProcessRate[]>([]);
   isLoading = signal(true);
   machinesLoading = signal(true);
   colorsLoading = signal(true);
   dieBlockLoading = signal(true);
   bindingLoading = signal(true);
+  standaloneProcessLoading = signal(true);
+  uvProcessLoading = signal(true);
   savingId = signal<number | null>(null);
   removingPaperId = signal<number | null>(null);
   addingPaper = signal(false);
@@ -567,6 +641,8 @@ export class PaperCardPriceComponent implements OnInit {
   savingBindingId = signal<number | null>(null);
   removingBindingId = signal<number | null>(null);
   addingBinding = signal(false);
+  savingUvProcessId = signal<number | null>(null);
+  savingStandaloneProcessId = signal<number | null>(null);
   newDieBlockName = '';
   newDieBlockPrice: number | null = null;
   newDieBlockUnit = 'Job';
@@ -637,6 +713,8 @@ export class PaperCardPriceComponent implements OnInit {
     this.colorsLoading.set(true);
     this.dieBlockLoading.set(true);
     this.bindingLoading.set(true);
+    this.standaloneProcessLoading.set(true);
+    this.uvProcessLoading.set(true);
     this.service.getProcessRates().subscribe({
       next: rates => {
         this.colorPrices.set(rates
@@ -649,14 +727,25 @@ export class PaperCardPriceComponent implements OnInit {
           rate.process === 'GroundColor' && rate.optionKey === 'Per Color'
         ) ?? null);
         this.dieBlockPrices.set(rates
-          .filter(rate => rate.process === 'DieBlockMaking')
+          .filter(rate => rate.process === 'DieBlockMaking' && rate.optionKey !== 'Die Punching')
           .sort((a, b) => a.displayOrder - b.displayOrder));
         this.bindingPrices.set(rates
           .filter(rate => rate.process === 'Binding')
           .sort((a, b) => a.displayOrder - b.displayOrder));
+        this.uvProcessPrices.set(rates
+          .filter(rate => rate.process === 'UvCoating' && ['Spot UV', 'Drip Off'].includes(rate.optionKey))
+          .sort((a, b) => a.displayOrder - b.displayOrder));
+        this.standaloneProcessPrices.set(rates
+          .filter(rate =>
+            (rate.process === 'VarnishCoating' && rate.optionKey === 'Varnish Coating') ||
+            (rate.process === 'DieBlockMaking' && rate.optionKey === 'Die Punching')
+          )
+          .sort((a, b) => a.optionKey === 'Varnish Coating' ? -1 : b.optionKey === 'Varnish Coating' ? 1 : 0));
         this.colorsLoading.set(false);
         this.dieBlockLoading.set(false);
         this.bindingLoading.set(false);
+        this.standaloneProcessLoading.set(false);
+        this.uvProcessLoading.set(false);
       },
       error: err => {
         this.colorPrices.set([]);
@@ -664,9 +753,13 @@ export class PaperCardPriceComponent implements OnInit {
         this.groundColorPrice.set(null);
         this.dieBlockPrices.set([]);
         this.bindingPrices.set([]);
+        this.standaloneProcessPrices.set([]);
+        this.uvProcessPrices.set([]);
         this.colorsLoading.set(false);
         this.dieBlockLoading.set(false);
         this.bindingLoading.set(false);
+        this.standaloneProcessLoading.set(false);
+        this.uvProcessLoading.set(false);
         this.toast.error(err?.error?.message || 'Failed to load printing color prices.');
       }
     });
@@ -842,6 +935,63 @@ export class PaperCardPriceComponent implements OnInit {
       error: err => {
         this.savingBindingId.set(null);
         this.toast.error(err?.error?.message || 'Failed to update Binding/Finishing price.');
+      }
+    });
+  }
+
+  saveUvProcess(item: ProductionProcessRate): void {
+    const price = Number(item.price);
+    if (price < 0) {
+      this.toast.warning('UV process price cannot be negative.');
+      return;
+    }
+
+    this.savingUvProcessId.set(item.id);
+    this.service.updateProcessRate(item.id, {
+      price,
+      pricingUnit: 'Sheet',
+      minimumCharge: item.minimumCharge,
+      rateSource: 'Admin Configured',
+      isActive: true
+    }).subscribe({
+      next: updated => {
+        this.uvProcessPrices.update(items => items.map(rate => rate.id === updated.id ? updated : rate));
+        this.savingUvProcessId.set(null);
+        this.showActionPopup(`${updated.optionLabel} price updated to Rs. ${updated.price} per sheet.`);
+      },
+      error: err => {
+        this.savingUvProcessId.set(null);
+        this.toast.error(err?.error?.message || 'Failed to update UV process price.');
+      }
+    });
+  }
+
+  saveStandaloneProcess(item: ProductionProcessRate): void {
+    const price = Number(item.price);
+    if (price < 0) {
+      this.toast.warning(`${item.optionLabel} price cannot be negative.`);
+      return;
+    }
+
+    const pricingUnit = item.optionKey === 'Varnish Coating' ? 'Sheet' : 'Piece';
+    this.savingStandaloneProcessId.set(item.id);
+    this.service.updateProcessRate(item.id, {
+      price,
+      pricingUnit,
+      minimumCharge: item.minimumCharge,
+      rateSource: 'Admin Configured',
+      isActive: true
+    }).subscribe({
+      next: updated => {
+        this.standaloneProcessPrices.update(items =>
+          items.map(rate => rate.id === updated.id ? updated : rate)
+        );
+        this.savingStandaloneProcessId.set(null);
+        this.showActionPopup(`${updated.optionLabel} price updated to Rs. ${updated.price} per ${pricingUnit.toLowerCase()}.`);
+      },
+      error: err => {
+        this.savingStandaloneProcessId.set(null);
+        this.toast.error(err?.error?.message || `Failed to update ${item.optionLabel} price.`);
       }
     });
   }

@@ -148,7 +148,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
         </section>
 
         <!-- Main Form Container -->
-        <form [formGroup]="jobSheetForm" (ngSubmit)="onSaveAndPrint()" class="job-sheet-form" novalidate>
+        <form [formGroup]="jobSheetForm" class="job-sheet-form" novalidate>
           <div class="job-sheet-layout has-a4-sidebar">
             <div class="job-sheet-main-column">
 
@@ -565,7 +565,18 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     <strong>Rs. {{ calculatedSpotColorCost | number:'1.0-2' }}</strong>
                   </div>
 
-                  <div class="ground-color-section">
+                </div>
+
+                <!-- Ground Color -->
+                <div class="job-printing-card ground-color-card">
+                  <div class="job-printing-card-title">
+                    <span>7</span>
+                    <div>
+                      <strong>Add Ground Color</strong>
+                      <small>Choose the required number of ground colors</small>
+                    </div>
+                  </div>
+                  <div class="ground-color-section standalone">
                     <label class="spot-color-toggle">
                       <input
                         type="checkbox"
@@ -599,45 +610,51 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   </div>
                 </div>
 
-                <!-- Lamination -->
-                <div class="job-printing-card lamination-cost-card">
+                <!-- Varnish Coating -->
+                <div class="job-printing-card varnish-coating-card">
                   <div class="job-printing-card-title">
-                    <span>7</span>
+                    <span>8</span>
                     <div>
-                      <strong>Lamination</strong>
-                      <small>Select lamination type (if required)</small>
+                      <strong>Varnish Coating</strong>
+                      <small>Select when varnish coating is required</small>
                     </div>
                   </div>
+                  <label class="spot-color-toggle">
+                    <input
+                      type="checkbox"
+                      [(ngModel)]="extSpecs.varnishCoatingEnabled"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onVarnishCoatingChange($event)"
+                    />
+                    <span>Varnish Coating Required</span>
+                  </label>
+                </div>
 
-                  <div class="cost-method-row">
-                    <label>Lamination Type</label>
-                    <div class="radio-row">
-                      <label class="radio-inline"><input type="radio" formControlName="lamination" value="" /> None</label>
-                      <label class="radio-inline"><input type="radio" formControlName="lamination" value="Gloss" /> Glossy</label>
-                      <label class="radio-inline"><input type="radio" formControlName="lamination" value="Matte" /> Matte</label>
+                <!-- UV / Drip Off -->
+                <div class="job-printing-card uv-process-card">
+                  <div class="job-printing-card-title">
+                    <span>9</span>
+                    <div>
+                      <strong>UV / Drip Off</strong>
+                      <small>Select Spot UV, Drip Off, or both</small>
                     </div>
                   </div>
-
-                  <div class="lamination-cost-grid">
-                    <div class="mini-field">
-                      <label for="laminationCostRate">Rate (PKR / Sq. Ft.)</label>
-                      <input id="laminationCostRate" type="number" class="form-control" [value]="laminationRatePerSqFt" readonly />
-                    </div>
-                    <div class="mini-field">
-                      <label for="laminationCostQuantity">Quantity (Sheets)</label>
-                      <input id="laminationCostQuantity" type="number" min="0" class="form-control" [(ngModel)]="extSpecs.laminationCostQuantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Uses Job Quantity if blank" />
-                    </div>
-                    <div class="printing-cost-total lamination-cost-total">
-                      <span>Lamination Cost</span>
-                      <strong>Rs. {{ calculatedLaminationCost | number:'1.0-2' }}</strong>
-                    </div>
+                  <div class="uv-process-options">
+                    <label class="spot-color-toggle">
+                      <input type="checkbox" [(ngModel)]="extSpecs.spotUvEnabled" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onUvProcessChange()" />
+                      <span>Spot UV</span>
+                    </label>
+                    <label class="spot-color-toggle">
+                      <input type="checkbox" [(ngModel)]="extSpecs.dripOffEnabled" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onUvProcessChange()" />
+                      <span>Drip Off</span>
+                    </label>
                   </div>
                 </div>
 
                 <!-- Point 8: Die & Block Making -->
                 <div class="job-printing-card die-block-making-card">
                   <div class="job-printing-card-title">
-                    <span>8</span>
+                    <span>10</span>
                     <div>
                       <strong>Die &amp; Block Making</strong>
                       <small>Select the required die or block process</small>
@@ -675,10 +692,30 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   </div>
                 </div>
 
-                <!-- Point 9: Binding / Finishing -->
+                <!-- Die Punching -->
+                <div class="job-printing-card die-punching-card">
+                  <div class="job-printing-card-title">
+                    <span>11</span>
+                    <div>
+                      <strong>Die Punching</strong>
+                      <small>Select when die punching is required</small>
+                    </div>
+                  </div>
+                  <label class="spot-color-toggle">
+                    <input
+                      type="checkbox"
+                      [(ngModel)]="extSpecs.diePunchingEnabled"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onDiePunchingChange($event)"
+                    />
+                    <span>Die Punching Required</span>
+                  </label>
+                </div>
+
+                <!-- Binding / Finishing -->
                 <div class="job-printing-card binding-finishing-card">
                   <div class="job-printing-card-title">
-                    <span>9</span>
+                    <span>12</span>
                     <div>
                       <strong>Binding/Finishing</strong>
                       <small>Select the required binding or finishing type</small>
@@ -710,13 +747,13 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   </div>
                 </div>
 
-                <!-- Point 10: Cutting / Printing Labour -->
+                <!-- Cutting & Labour -->
                 <div class="job-printing-card">
                   <div class="job-printing-card-title">
-                    <span>10</span>
+                    <span>13</span>
                     <div>
-                      <strong>Cutting / Printing Labour</strong>
-                      <small>Cutting checkbox, Per Rim / Per Packet (Rs. 50/pkt) &amp; Current Job custom</small>
+                      <strong>Cutting &amp; Labour</strong>
+                      <small>Cutting and printing labour details</small>
                     </div>
                   </div>
 
@@ -837,106 +874,122 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     </div>
                   </div>
 
-                  <!-- Packing (Per Job 1000 / Custom) -->
-                  <div style="border-top: 1px dashed #cbd5e1; margin-top: 0.65rem; padding-top: 0.65rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                    <label class="spot-color-toggle">
-                      <input
-                        type="checkbox"
-                        [(ngModel)]="extSpecs.packingLabourEnabled"
-                        [ngModelOptions]="{ standalone: true }"
-                        (ngModelChange)="onExtSpecChange()"
-                      />
-                      <span>Packing</span>
-                    </label>
-                    <div *ngIf="extSpecs.packingLabourEnabled" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                      <div class="mini-field">
-                        <label for="packingLabourMethod">Packing Type</label>
-                        <select
-                          id="packingLabourMethod"
-                          class="form-select"
-                          [(ngModel)]="extSpecs.packingLabourMethod"
-                          [ngModelOptions]="{ standalone: true }"
-                          (ngModelChange)="onPackingLabourMethodChange($event)"
-                        >
-                          <option value="PerJob">Per Job (Rs. 1,000)</option>
-                          <option value="Custom">Custom</option>
-                        </select>
-                      </div>
-                      <div class="mini-field">
-                        <label for="packingLabourAmount">Packing Amount (PKR)</label>
-                        <input
-                          id="packingLabourAmount"
-                          type="number"
-                          min="0"
-                          step="1"
-                          class="form-control"
-                          [(ngModel)]="extSpecs.packingLabourAmount"
-                          [ngModelOptions]="{ standalone: true }"
-                          (ngModelChange)="onExtSpecChange()"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
                   <div class="printing-cost-total" style="margin-top: 0.65rem;" *ngIf="calculatedCuttingLabourCost > 0">
-                    <span>Total Cutting / Labour / Packing</span>
+                    <span>Total Cutting &amp; Labour</span>
                     <strong>Rs. {{ calculatedCuttingLabourCost | number:'1.0-2' }}</strong>
                   </div>
                 </div>
 
-                <!-- Point 11: Rider / Delivery Charges -->
-                <div class="job-printing-card">
+                <!-- Packing -->
+                <div class="job-printing-card packing-card">
                   <div class="job-printing-card-title">
-                    <span>11</span>
+                    <span>14</span>
                     <div>
-                      <strong>Rider / Delivery Charges</strong>
-                      <small>Specify whether delivery is paid by Zero Pixel or the Client</small>
+                      <strong>Packing</strong>
+                      <small>Set packing charges for the current job</small>
                     </div>
                   </div>
-
                   <label class="spot-color-toggle">
                     <input
                       type="checkbox"
-                      [(ngModel)]="extSpecs.riderEnabled"
+                      [(ngModel)]="extSpecs.packingLabourEnabled"
                       [ngModelOptions]="{ standalone: true }"
                       (ngModelChange)="onExtSpecChange()"
                     />
-                    <span>Rider / Delivery Required</span>
+                    <span>Packing Required</span>
                   </label>
-
-                  <div *ngIf="extSpecs.riderEnabled" style="display: flex; flex-direction: column; gap: 0.65rem; margin-top: 0.65rem;">
+                  <div *ngIf="extSpecs.packingLabourEnabled" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.65rem;">
                     <div class="mini-field">
-                      <label for="riderPaidBy">Delivery Paid By</label>
+                      <label for="packingLabourMethod">Packing Type</label>
                       <select
-                        id="riderPaidBy"
+                        id="packingLabourMethod"
                         class="form-select"
-                        [(ngModel)]="extSpecs.riderPaidBy"
+                        [(ngModel)]="extSpecs.packingLabourMethod"
                         [ngModelOptions]="{ standalone: true }"
-                        (ngModelChange)="onExtSpecChange()"
+                        (ngModelChange)="onPackingLabourMethodChange($event)"
                       >
-                        <option value="ZeroPixel">Paid by Zero Pixel</option>
-                        <option value="Client">Paid by Client</option>
+                        <option value="PerJob">Per Job (Rs. 1,000)</option>
+                        <option value="Custom">Custom</option>
                       </select>
                     </div>
-
                     <div class="mini-field">
-                      <label for="riderAmount">Rider / Delivery Amount (PKR)</label>
+                      <label for="packingLabourAmount">Packing Amount (PKR)</label>
                       <input
-                        id="riderAmount"
+                        id="packingLabourAmount"
                         type="number"
                         min="0"
                         step="1"
                         class="form-control"
-                        [(ngModel)]="extSpecs.riderAmount"
+                        [(ngModel)]="extSpecs.packingLabourAmount"
                         [ngModelOptions]="{ standalone: true }"
                         (ngModelChange)="onExtSpecChange()"
-                        placeholder="Enter rider charges"
                       />
                     </div>
+                  </div>
+                  <div class="printing-cost-total" style="margin-top: 0.65rem;" *ngIf="calculatedPackingLabourCost > 0">
+                    <span>Packing Cost</span>
+                    <strong>Rs. {{ calculatedPackingLabourCost | number:'1.0-2' }}</strong>
+                  </div>
+                </div>
 
-                    <div class="printing-cost-total">
-                      <span>{{ extSpecs.riderPaidBy === 'Client' ? 'Paid by Client' : 'Paid by Zero Pixel' }}</span>
-                      <strong>Rs. {{ calculatedRiderCost | number:'1.0-2' }}</strong>
+                <!-- Dispatch and Delivery Details -->
+                <div class="job-printing-card dispatch-delivery-card">
+                  <div class="job-printing-card-title">
+                    <span>15</span>
+                    <div>
+                      <strong>Dispatch and Delivery Details</strong>
+                      <small>Courier payment, bilty/cargo, receiver and sender information</small>
+                    </div>
+                  </div>
+
+                  <div class="dispatch-payment-options">
+                    <label class="spot-color-toggle">
+                      <input type="radio" name="courierPaidBy" value="ZeroPixel"
+                        [(ngModel)]="extSpecs.dispatchPaidBy" [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="onExtSpecChange()" />
+                      <span>Courier paid by ZEROPIXEL</span>
+                    </label>
+                    <label class="spot-color-toggle">
+                      <input type="radio" name="courierPaidBy" value="Client"
+                        [(ngModel)]="extSpecs.dispatchPaidBy" [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="onExtSpecChange()" />
+                      <span>Courier paid by Client</span>
+                    </label>
+                  </div>
+
+                  <div class="dispatch-subheading">Bilty / Cargo Details</div>
+                  <div class="dispatch-fields dispatch-cargo-grid">
+                    <div class="mini-field">
+                      <label for="cargoCompany">Cargo Company</label>
+                      <input id="cargoCompany" class="form-control" [(ngModel)]="extSpecs.cargoCompany"
+                        [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" />
+                    </div>
+                    <div class="mini-field">
+                      <label for="dispatchDate">Date</label>
+                      <input id="dispatchDate" type="date" class="form-control" [(ngModel)]="extSpecs.dispatchDate"
+                        [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" />
+                    </div>
+                  </div>
+
+                  <div class="dispatch-party-section">
+                    <div class="dispatch-subheading">Receiver's Details</div>
+                    <div class="dispatch-fields dispatch-party-grid">
+                      <div class="mini-field"><label for="receiverCompanyPerson">Company / Person</label><input id="receiverCompanyPerson" class="form-control" [(ngModel)]="extSpecs.receiverCompanyPerson" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /></div>
+                      <div class="mini-field"><label for="receiverCity">City</label><input id="receiverCity" class="form-control" [(ngModel)]="extSpecs.receiverCity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /></div>
+                      <div class="mini-field"><label for="receiverCartons">No. of Cartons</label><input id="receiverCartons" type="number" min="0" class="form-control" [(ngModel)]="extSpecs.receiverCartons" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /></div>
+                      <div class="mini-field"><label for="receiverJobDetails">Job Details</label><input id="receiverJobDetails" class="form-control" [(ngModel)]="extSpecs.receiverJobDetails" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /></div>
+                      <div class="mini-field dispatch-ship-by"><label for="receiverShipBy">Ship by</label><input id="receiverShipBy" class="form-control" placeholder="Mr. Amin or representative" [(ngModel)]="extSpecs.receiverShipBy" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /></div>
+                    </div>
+                  </div>
+
+                  <div class="dispatch-party-section">
+                    <div class="dispatch-subheading">Sender's Details</div>
+                    <div class="dispatch-fields dispatch-party-grid">
+                      <div class="mini-field"><label for="senderCompanyPerson">Company / Person</label><input id="senderCompanyPerson" class="form-control" [(ngModel)]="extSpecs.senderCompanyPerson" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /></div>
+                      <div class="mini-field"><label for="senderCity">City</label><input id="senderCity" class="form-control" [(ngModel)]="extSpecs.senderCity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /></div>
+                      <div class="mini-field"><label for="senderCartons">No. of Cartons</label><input id="senderCartons" type="number" min="0" class="form-control" [(ngModel)]="extSpecs.senderCartons" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /></div>
+                      <div class="mini-field"><label for="senderJobDetails">Job Details</label><input id="senderJobDetails" class="form-control" [(ngModel)]="extSpecs.senderJobDetails" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /></div>
+                      <div class="mini-field dispatch-ship-by"><label for="senderShipBy">Ship by</label><input id="senderShipBy" class="form-control" placeholder="Mr. Amin or representative" [(ngModel)]="extSpecs.senderShipBy" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" /></div>
                     </div>
                   </div>
                 </div>
@@ -1099,7 +1152,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
           <!-- STEP 8: Form Action Buttons -->
           <footer class="form-actions-bar">
             <div class="actions-left">
-              <button 
+              <button
                 type="button" 
                 class="btn btn-secondary btn-reset" 
                 (click)="onResetClick()"
@@ -1114,39 +1167,8 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
             </div>
 
             <div class="actions-right">
-              <!-- Save to Database Button -->
-              <button 
-                type="button" 
-                class="btn btn-save" 
-                (click)="onSaveToDatabase()"
-                [disabled]="isSaving()"
-                title="Save current details into database"
-              >
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-                  <polyline points="17 21 17 13 7 13 7 21"/>
-                  <polyline points="7 3 7 8 15 8"/>
-                </svg>
-                <span>{{ isSaving() ? 'Saving...' : (currentSheetId() ? 'Update in Database' : 'Save to Database') }}</span>
-              </button>
-
-              <!-- Print / Save & Print Button -->
-              <button 
-                type="submit" 
-                class="btn btn-primary btn-print"
-                [disabled]="isSaving()"
-                title="Print Job Sheet (Ctrl+P)"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="6 9 6 2 18 2 18 9"/>
-                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                  <rect x="6" y="14" width="12" height="8"/>
-                </svg>
-                <span>Print Job Sheet</span>
-              </button>
-
               <!-- Download PDF Button -->
-              <button 
+              <button
                 type="button" 
                 class="btn btn-secondary"
                 (click)="onDownloadPdf()"
@@ -1160,6 +1182,22 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                 </svg>
                 <span>Download PDF</span>
               </button>
+
+              <!-- Final Save Button -->
+              <button 
+                type="button"
+                class="btn btn-save"
+                (click)="onSaveToDatabase()"
+                [disabled]="isSaving()"
+                title="Save current details into database"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                  <polyline points="17 21 17 13 7 13 7 21"/>
+                  <polyline points="7 3 7 8 15 8"/>
+                </svg>
+                <span>{{ isSaving() ? 'Saving...' : (currentSheetId() ? 'Update & Save' : 'Save Job Sheet') }}</span>
+              </button>
             </div>
           </footer>
 
@@ -1169,7 +1207,6 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
         <section class="live-preview-section" *ngIf="showLivePreview()">
           <div class="preview-notice-bar">
             <span>📄 <strong>Live Print Sheet Preview:</strong> This is how your document prints on A4 white paper.</span>
-            <button type="button" class="btn-print-direct" (click)="onSaveAndPrint()">🖨️ Print Now</button>
           </div>
           <ng-container *ngTemplateOutlet="ticketTemplate"></ng-container>
         </section>
@@ -1285,7 +1322,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
               <table class="info-table">
                 <tr>
                   <td class="lbl">Sheet Size:</td>
-                  <td class="val">{{ formVal.printingSheetSize || '-' }}</td>
+                  <td class="val bold-val">{{ printableSheetSize }}</td>
                 </tr>
                 <tr>
                   <td class="lbl">Printing Colors:</td>
@@ -1305,14 +1342,6 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                   <td class="lbl">Machine Assigned:</td>
                   <td class="val bold-val">{{ formVal.printingMachine || '-' }}</td>
                 </tr>
-                <tr>
-                  <td class="lbl">Press Operator:</td>
-                  <td class="val bold-val">{{ formVal.printingOperator || '-' }}</td>
-                </tr>
-                <tr>
-                  <td class="lbl">Production Dates:</td>
-                  <td class="val">{{ formatDate(formVal.printingStartDate) || '-' }} ➔ {{ formatDate(formVal.printingCompletionDate) || '-' }}</td>
-                </tr>
               </table>
             </div>
           </section>
@@ -1327,12 +1356,12 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
             <table class="sheet-data-table">
               <thead>
                 <tr>
-                  <th>Lamination</th>
+                  <th>Varnish Coating</th>
                   <th>Die &amp; Block Making</th>
-                  <th>Die Cutting</th>
+                  <th>Die Punching</th>
                   <th>Binding</th>
-                  <th>UV Coating</th>
-                  <th>Packing Method</th>
+                  <th>UV Process</th>
+                  <th>Packing</th>
                 </tr>
               </thead>
               <tbody>
@@ -1353,29 +1382,20 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
             </table>
           </section>
 
-          <!-- Section 4: Special Instructions & Quality Checklist -->
-          <section class="instructions-section">
+          <!-- Section 4: User-entered Special Instructions -->
+          <section class="instructions-section" *ngIf="formVal.specialInstructions">
             <div class="section-heading">
               <span class="heading-num">4</span>
-              <span>SPECIAL FLOOR INSTRUCTIONS & QUALITY CONTROLS</span>
+              <span>SPECIAL INSTRUCTIONS</span>
             </div>
             <div class="instructions-box">
-              <div *ngIf="formVal.specialInstructions" class="custom-instruction">
+              <div class="custom-instruction">
                 <strong>Special Remarks:</strong> {{ formVal.specialInstructions }}
-              </div>
-              <div class="standard-instructions">
-                <strong>Standard Press & Finishing Checklist:</strong>
-                <ol>
-                  <li>Inspect CTP plate registration and color balance before full production run.</li>
-                  <li>Check substrate caliper, GSM, and grain direction for accurate folding and creasing.</li>
-                  <li>Allow sufficient ink curing/drying time before lamination or UV coating.</li>
-                  <li>Verify count per packet/bundle and label carton securely with Job Card Number.</li>
-                </ol>
               </div>
             </div>
           </section>
 
-          <!-- Section 5: Four Physical Sign-Off Boxes (Floor Accountability) -->
+          <!-- Section 5: Physical Sign-Off Boxes (Floor Accountability) -->
           <footer class="sheet-signoff-section">
             <div class="signoff-box">
               <div class="signoff-title">1. Pre-Press & CTP</div>
@@ -1385,21 +1405,14 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
             </div>
 
             <div class="signoff-box">
-              <div class="signoff-title">2. Press Operator</div>
-              <div class="signoff-sub">Run sheets: ______ Waste: ______</div>
-              <div class="signoff-line"></div>
-              <div class="signoff-meta">{{ formVal.printingOperator || 'Operator Sign & Date' }}</div>
-            </div>
-
-            <div class="signoff-box">
-              <div class="signoff-title">3. Post-Press & QC</div>
+              <div class="signoff-title">2. Post-Press & QC</div>
               <div class="signoff-sub">Finishing, cut & count verified</div>
               <div class="signoff-line"></div>
               <div class="signoff-meta">QC Inspector Sign</div>
             </div>
 
             <div class="signoff-box">
-              <div class="signoff-title">4. Production Approval</div>
+              <div class="signoff-title">3. Production Approval</div>
               <div class="signoff-sub">
                 {{ formVal.productionSupervisor ? ('Sup: ' + formVal.productionSupervisor) : 'Supervisor' }} / 
                 {{ formVal.authorizedBy ? ('Auth: ' + formVal.authorizedBy) : 'Authorized' }}
@@ -2046,6 +2059,69 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
       &.binding-finishing-card {
         border-color: #c4b5fd;
         background: linear-gradient(145deg, #faf5ff 0%, #ffffff 100%);
+      }
+
+      &.dispatch-delivery-card {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .dispatch-payment-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .dispatch-subheading {
+      margin: 12px 0 8px;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .dispatch-fields {
+      display: grid;
+      gap: 10px 12px;
+    }
+
+    .dispatch-cargo-grid {
+      grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr);
+    }
+
+    .dispatch-party-section {
+      margin-top: 12px;
+      padding-top: 2px;
+      border-top: 1px dashed #cbd5e1;
+    }
+
+    .dispatch-party-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dispatch-ship-by {
+      grid-column: 1 / -1;
+    }
+
+    @media (max-width: 720px) {
+      .dispatch-cargo-grid,
+      .dispatch-party-grid {
+        grid-template-columns: 1fr;
+      }
+      .dispatch-ship-by {
+        grid-column: auto;
+      }
+    }
+
+    .uv-process-options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+
+      .spot-color-toggle {
+        width: 100%;
+        min-height: 42px;
+        justify-content: center;
       }
     }
 
@@ -3139,7 +3215,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
     /* Sign-off Boxes */
     .sheet-signoff-section {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 10px;
       margin-top: 16px;
       padding-top: 12px;
@@ -4267,17 +4343,28 @@ export class ProductionSheetComponent implements OnInit {
     return this.getProcessRate('GroundColor', 'Per Color', 2000);
   }
 
+  get printableSheetSize(): string {
+    const selectedSize = String(this.jobSheetForm?.get('printingSheetSize')?.value || '').trim();
+    if (selectedSize) return selectedSize;
+
+    const length = Math.max(0, Number(this.extSpecs?.sheetLengthInches) || 0);
+    const width = Math.max(0, Number(this.extSpecs?.sheetWidthInches) || 0);
+    if (length > 0 && width > 0) return `${length} × ${width} in`;
+
+    return '25 × 36 in';
+  }
+
   costStages: JobCostStageRow[] = [
     { key: 'paper', label: 'Paper / Stock', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
     { key: 'printing', label: 'Printing & Plates', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
-    { key: 'lamination', label: 'Lamination', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'lamination', label: 'Varnish Coating', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
     { key: 'dieBlockMaking', label: 'Die & Block Making', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
-    { key: 'cuttingLabour', label: 'Cutting / Printing Labour', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
-    { key: 'riderDelivery', label: 'Rider / Delivery Charges', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
-    { key: 'dieCutting', label: 'Die Cutting', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'cuttingLabour', label: 'Cutting & Labour', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'riderDelivery', label: 'Dispatch and Delivery Details', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'dieCutting', label: 'Die Punching', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
     { key: 'binding', label: 'Binding', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
-    { key: 'uvCoating', label: 'UV Coating', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
-    { key: 'packing', label: 'Packing & Delivery', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' }
+    { key: 'uvCoating', label: 'UV Process', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'packing', label: 'Packing', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' }
   ];
   selectedCostItems: SelectedCostItem[] = [];
 
@@ -4317,7 +4404,9 @@ export class ProductionSheetComponent implements OnInit {
       groundColorCount: null as number | null,
       customLaminationRate: null as number | null,
       customLaminationUnit: 'Sq. Ft.',
+      varnishCoatingEnabled: false,
       dieBlockMakingEnabled: false,
+      diePunchingEnabled: false,
       cuttingEnabled: false,
       cuttingMethod: 'PerPacket',
       cuttingRatePerPacket: 50,
@@ -4329,9 +4418,19 @@ export class ProductionSheetComponent implements OnInit {
       packingLabourEnabled: false,
       packingLabourMethod: 'PerJob',
       packingLabourAmount: 1000,
-      riderEnabled: false,
-      riderPaidBy: 'ZeroPixel',
-      riderAmount: 0,
+      dispatchPaidBy: 'ZeroPixel',
+      cargoCompany: '',
+      dispatchDate: '',
+      receiverCompanyPerson: '',
+      receiverCity: '',
+      receiverCartons: null as number | null,
+      receiverJobDetails: '',
+      receiverShipBy: '',
+      senderCompanyPerson: 'ZEROPIXEL',
+      senderCity: '',
+      senderCartons: null as number | null,
+      senderJobDetails: '',
+      senderShipBy: '',
       dieBlockMakingType: '',
       bindingFinishingEnabled: false,
       dieToolRequired: false,
@@ -4341,10 +4440,8 @@ export class ProductionSheetComponent implements OnInit {
       customDieRate: null as number | null,
       customBindingRate: null as number | null,
       bindingSetupCost: 0,
-      uvCoatedAreaSqFt: null as number | null,
-      uvCoatedSides: 1,
-      uvSetupCharge: 0,
-      customUvRate: null as number | null,
+      spotUvEnabled: false,
+      dripOffEnabled: false,
       packingUnitsCount: null as number | null,
       customPackingRate: null as number | null,
       deliveryCharges: 0
@@ -4504,7 +4601,7 @@ export class ProductionSheetComponent implements OnInit {
 
   private syncProcessRateLists(): void {
     this.dieBlockMakingRates = this.processRates
-      .filter(r => r.isActive && r.process.toLowerCase() === 'dieblockmaking')
+      .filter(r => r.isActive && r.process.toLowerCase() === 'dieblockmaking' && r.optionKey.toLowerCase() !== 'die punching')
       .sort((a, b) => a.displayOrder - b.displayOrder || a.optionLabel.localeCompare(b.optionLabel));
     this.bindingFinishingRates = this.processRates
       .filter(r => r.isActive && r.process.toLowerCase() === 'binding')
@@ -4518,11 +4615,44 @@ export class ProductionSheetComponent implements OnInit {
     this.onExtSpecChange();
   }
 
+  onVarnishCoatingChange(enabled: boolean): void {
+    this.jobSheetForm.get('lamination')?.setValue(enabled ? 'Varnish Coating' : '');
+    this.onExtSpecChange();
+  }
+
+  onDiePunchingChange(enabled: boolean): void {
+    this.jobSheetForm.get('dieCutting')?.setValue(enabled ? 'Die Punching' : '');
+    this.onExtSpecChange();
+  }
+
+  private restoreStandaloneProcessSelections(): void {
+    this.extSpecs.varnishCoatingEnabled =
+      String(this.jobSheetForm.get('lamination')?.value || '').toLowerCase() === 'varnish coating';
+    this.extSpecs.diePunchingEnabled =
+      String(this.jobSheetForm.get('dieCutting')?.value || '').toLowerCase() === 'die punching';
+  }
+
   onBindingFinishingEnabledChange(enabled: boolean): void {
     if (!enabled) {
       this.jobSheetForm.get('binding')?.setValue('');
     }
     this.onExtSpecChange();
+  }
+
+  onUvProcessChange(): void {
+    const selections = [
+      this.extSpecs.spotUvEnabled ? 'Spot UV' : '',
+      this.extSpecs.dripOffEnabled ? 'Drip Off' : ''
+    ].filter(Boolean);
+    this.jobSheetForm.get('uvCoating')?.setValue(selections.join(', '), { emitEvent: false });
+    this.onExtSpecChange();
+    this.saveDraftToStorage();
+  }
+
+  private restoreUvProcessSelections(): void {
+    const selected = String(this.jobSheetForm.get('uvCoating')?.value || '').toLowerCase();
+    this.extSpecs.spotUvEnabled = selected.includes('spot uv');
+    this.extSpecs.dripOffEnabled = selected.includes('drip off');
   }
 
   formatColorDropdownLabel(col: string): string {
@@ -4742,8 +4872,13 @@ export class ProductionSheetComponent implements OnInit {
   get calculatedCuttingLabourCost(): number {
     const cutting = this.calculatedCuttingOnlyCost;
     const labour = this.extSpecs.labourEnabled ? Math.max(0, Number(this.extSpecs.labourAmount) || 0) : 0;
-    const packing = this.extSpecs.packingLabourEnabled ? Math.max(0, Number(this.extSpecs.packingLabourAmount) || 0) : 0;
-    return Math.round((cutting + labour + packing) * 100) / 100;
+    return Math.round((cutting + labour) * 100) / 100;
+  }
+
+  get calculatedPackingLabourCost(): number {
+    return this.extSpecs.packingLabourEnabled
+      ? Math.round(Math.max(0, Number(this.extSpecs.packingLabourAmount) || 0) * 100) / 100
+      : 0;
   }
 
   onLabourMethodChange(method: string): void {
@@ -4758,11 +4893,6 @@ export class ProductionSheetComponent implements OnInit {
       this.extSpecs.packingLabourAmount = 1000;
     }
     this.onExtSpecChange();
-  }
-
-  get calculatedRiderCost(): number {
-    if (!this.extSpecs.riderEnabled) return 0;
-    return Math.max(0, Number(this.extSpecs.riderAmount) || 0);
   }
 
   get calculatedDieBlockMakingCost(): number {
@@ -5098,7 +5228,11 @@ export class ProductionSheetComponent implements OnInit {
     let lamCost = 0;
     let lamDetail = 'Not selected';
     if (qty > 0 && this.isActiveFinishing(lamOpt)) {
-      if (lamOpt === 'Gloss' || lamOpt === 'Matte') {
+      if (lamOpt === 'Varnish Coating') {
+        const varnishRate = this.getProcessRate('VarnishCoating', 'Varnish Coating', 0);
+        lamCost = Math.round(qty * varnishRate * 100) / 100;
+        lamDetail = `Varnish Coating · ${qty} sheets × Rs. ${varnishRate}`;
+      } else if (lamOpt === 'Gloss' || lamOpt === 'Matte') {
         const lamRate = this.laminationRatePerSqFt;
         const lamQty = Math.max(0, Number(this.extSpecs.laminationCostQuantity) || qty);
         lamCost = this.calculatedLaminationCost;
@@ -5140,7 +5274,9 @@ export class ProductionSheetComponent implements OnInit {
       const dieQty = Math.max(0, Number(this.extSpecs.dieCuttingQuantity) || qty) + Math.max(0, Number(this.extSpecs.dieWastage) || 0);
       const dieRate = dieOpt === 'Other'
         ? Math.max(0, Number(this.extSpecs.customDieRate) || 0)
-        : this.getProcessRate('DieCutting', dieOpt, 2);
+        : dieOpt === 'Die Punching'
+          ? this.getProcessRate('DieBlockMaking', 'Die Punching', 0)
+          : this.getProcessRate('DieCutting', dieOpt, 2);
       const toolCost = this.extSpecs.dieToolRequired
         ? Math.max(0, Number(this.extSpecs.dieToolCost ?? this.getProcessRate('DieCutting', 'Die Tool', 4000)))
         : 0;
@@ -5162,22 +5298,21 @@ export class ProductionSheetComponent implements OnInit {
       bindDetail = `${bindOpt === 'Other' ? (v.bindingOther || 'Custom') : bindOpt} · ${bindQty} qty × Rs. ${bindRate}${bindSetup > 0 ? ` + Rs. ${bindSetup}` : ''}`;
     }
 
-    // 6. UV Coating (Coated Area × Qty × Sides × Rate + Setup)
-    const uvOpt = (v.uvCoating || '').trim();
+    // 6. UV processes (selected process rate per sheet × job quantity)
+    const uvOptions = [
+      this.extSpecs.spotUvEnabled ? 'Spot UV' : '',
+      this.extSpecs.dripOffEnabled ? 'Drip Off' : ''
+    ].filter(Boolean);
     let uvCost = 0;
     let uvDetail = 'Not selected';
-    if (qty > 0 && this.isActiveFinishing(uvOpt)) {
-      const uvSides = Math.min(2, Math.max(1, Number(this.extSpecs.uvCoatedSides) || 1));
-      const uvSetup = Math.max(0, Number(this.extSpecs.uvSetupCharge) || 0);
-      const uvRate = uvOpt === 'Other'
-        ? Math.max(0, Number(this.extSpecs.customUvRate) || 0)
-        : this.getProcessRate('UvCoating', uvOpt, 5);
-      const isPartial = uvOpt.toLowerCase().includes('spot') || uvOpt.toLowerCase().includes('raised');
-      const areaPerSheet = isPartial
-        ? Math.max(0, Number(this.extSpecs.uvCoatedAreaSqFt) || Math.round(sheetArea * 0.25 * 100) / 100)
-        : (Number(this.extSpecs.uvCoatedAreaSqFt) > 0 ? Number(this.extSpecs.uvCoatedAreaSqFt) : sheetArea);
-      uvCost = Math.round(((areaPerSheet * qty * uvSides * uvRate) + uvSetup) * 100) / 100;
-      uvDetail = `${uvOpt} · ${areaPerSheet} sq.ft × ${qty} × ${uvSides}s × Rs. ${uvRate}${uvSetup > 0 ? ` + Rs. ${uvSetup}` : ''}`;
+    if (uvOptions.length > 0) {
+      const uvDetails = uvOptions.map(option => {
+        const rate = this.getProcessRate('UvCoating', option, 0);
+        uvCost += qty * rate;
+        return `${option} · ${qty} sheets × Rs. ${rate}`;
+      });
+      uvCost = Math.round(uvCost * 100) / 100;
+      uvDetail = uvDetails.join(' + ');
     }
 
     // 7. Packing & Delivery
@@ -5196,6 +5331,11 @@ export class ProductionSheetComponent implements OnInit {
       packCost = Math.round(delivery * 100) / 100;
       packDetail = `Delivery / Logistics · Rs. ${delivery}`;
     }
+    if (this.extSpecs.packingLabourEnabled) {
+      const packingLabourCost = this.calculatedPackingLabourCost;
+      packCost = Math.round((packCost + packingLabourCost) * 100) / 100;
+      packDetail = `${packDetail === 'Not selected' ? '' : `${packDetail} + `}Packing · Rs. ${packingLabourCost}`;
+    }
 
     const computedMap: Record<string, { detail: string; cost: number }> = {
       paper: { detail: paperSpec, cost: paperCost },
@@ -5211,14 +5351,12 @@ export class ProductionSheetComponent implements OnInit {
           ? (this.extSpecs.cuttingMethod === 'CurrentJob'
             ? `Current Job Custom · Rs. ${this.calculatedCuttingLabourCost}`
             : `${this.extSpecs.cuttingMethod === 'PerRim' ? 'Per Rim' : 'Per Packet'} · ${effectiveSheets} sheets ÷ ${Math.max(1, Number(this.extSpecs.cuttingSheetsPerPacket) || 100)}/pkt × Rs. ${Number(this.extSpecs.cuttingRatePerPacket) || 0}`)
-          : 'Not selected',
+          : (this.extSpecs.labourEnabled ? `Printing Labour · Rs. ${Math.max(0, Number(this.extSpecs.labourAmount) || 0)}` : 'Not selected'),
         cost: this.calculatedCuttingLabourCost
       },
       riderDelivery: {
-        detail: this.extSpecs.riderEnabled
-          ? `${this.extSpecs.riderPaidBy === 'Client' ? 'Paid by Client' : 'Paid by Zero Pixel'} · Rs. ${this.calculatedRiderCost}`
-          : 'Not selected',
-        cost: this.calculatedRiderCost
+        detail: `${this.extSpecs.dispatchPaidBy === 'Client' ? 'Courier paid by Client' : 'Courier paid by ZEROPIXEL'}${this.extSpecs.cargoCompany ? ` · ${this.extSpecs.cargoCompany}` : ''}`,
+        cost: 0
       }
     };
 
@@ -5542,13 +5680,7 @@ export class ProductionSheetComponent implements OnInit {
       addManualAdjustment(bindingRow);
     }
 
-    const uvRow = stage('uvCoating');
-    if (uvRow && uvRow.detail !== 'Not selected') {
-      const setup = Math.max(0, Number(this.extSpecs.uvSetupCharge) || 0);
-      add('uv-coating', 'UV Coating', uvRow.detail, Math.max(0, (Number(uvRow.autoCost) || 0) - setup));
-      if (setup > 0) add('uv-setup', 'UV Setup', 'UV setup charge', setup);
-      addManualAdjustment(uvRow);
-    }
+    addSimpleStage('uvCoating');
 
     const packingRow = stage('packing');
     if (packingRow && packingRow.detail !== 'Not selected') {
@@ -5688,6 +5820,8 @@ export class ProductionSheetComponent implements OnInit {
 
     this.syncDropdownStatesFromForm();
     this.restoreCostAssignments(s.jobCardNumber, s.costSnapshotJson);
+    this.restoreUvProcessSelections();
+    this.restoreStandaloneProcessSelections();
     this.restorePrintingColorSelections(s);
     this.syncPrintingColorSelections();
     this.extSpecs.bindingFinishingEnabled =
@@ -5727,6 +5861,8 @@ export class ProductionSheetComponent implements OnInit {
       if (data.form) {
         this.jobSheetForm.patchValue(data.form, { emitEvent: false });
       }
+      this.restoreUvProcessSelections();
+      this.restoreStandaloneProcessSelections();
       this.recalculateCostStages();
     } catch {}
   }
@@ -5812,28 +5948,13 @@ export class ProductionSheetComponent implements OnInit {
       error: (err) => {
         this.isSaving.set(false);
         console.error('Failed to save job sheet to database:', err);
-        this.toast.error(err.error?.message || 'Failed to save job sheet to database.');
+        const serverMessage = err?.error?.message
+          || err?.error?.detail
+          || (typeof err?.error === 'string' ? err.error : '')
+          || (err?.name === 'TimeoutError' ? 'The save request timed out. Please try again.' : '')
+          || 'Failed to save job sheet to database.';
+        this.toast.error(serverMessage);
       }
-    });
-  }
-
-  /**
-   * Print button handler: validates, auto-saves to database, and triggers print dialog
-   */
-  onSaveAndPrint(): void {
-    if (this.jobSheetForm.invalid) {
-      this.jobSheetForm.markAllAsTouched();
-      const firstInvalidEl = document.querySelector('.is-invalid');
-      if (firstInvalidEl) {
-        firstInvalidEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-      return;
-    }
-
-    // Auto-save to database, then trigger print
-    this.onSaveToDatabase(() => {
-      this.updatePrintTimestamp();
-      window.print();
     });
   }
 
@@ -5844,9 +5965,7 @@ export class ProductionSheetComponent implements OnInit {
       await new Promise(resolve => setTimeout(resolve, 150));
     }
 
-    const target = (document.querySelector('.live-preview-section .print-ticket-card') ||
-      document.querySelector('.live-preview-section') ||
-      document.querySelector('.production-sheet-wrapper')) as HTMLElement | null;
+    const target = document.querySelector('.live-preview-section #printable-job-sheet') as HTMLElement | null;
 
     if (!target) {
       if (!wasPreviewOpen) this.showLivePreview.set(false);
@@ -5855,24 +5974,33 @@ export class ProductionSheetComponent implements OnInit {
     }
 
     try {
-      const canvas = await html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+      const canvas = await html2canvas(target, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        windowWidth: 1280,
+        width: target.scrollWidth,
+        height: target.scrollHeight
+      });
       const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF('p', 'mm', 'a4');
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
-      const imgWidth = pageWidth;
+      const pdfMargin = 8;
+      const imgWidth = pageWidth - (pdfMargin * 2);
       const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      const usablePageHeight = pageHeight - (pdfMargin * 2);
 
       let heightLeft = imgHeight;
-      let position = 0;
-      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-      heightLeft -= pageHeight;
+      let position = pdfMargin;
+      pdf.addImage(imgData, 'PNG', pdfMargin, position, imgWidth, imgHeight);
+      heightLeft -= usablePageHeight;
 
       while (heightLeft > 0) {
-        position = heightLeft - imgHeight;
+        position = pdfMargin - (imgHeight - heightLeft);
         pdf.addPage();
-        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-        heightLeft -= pageHeight;
+        pdf.addImage(imgData, 'PNG', pdfMargin, position, imgWidth, imgHeight);
+        heightLeft -= usablePageHeight;
       }
 
       const jobNum = (this.jobSheetForm?.get('jobCardNumber')?.value || 'JobSheet').toString().trim().replace(/[^a-zA-Z0-9_-]/g, '_');

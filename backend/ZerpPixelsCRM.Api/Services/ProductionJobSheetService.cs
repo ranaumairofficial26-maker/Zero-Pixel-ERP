@@ -130,6 +130,9 @@ public class ProductionJobSheetService : IProductionJobSheetService
             new() { Process = "Lamination", OptionKey = "Soft Touch", OptionLabel = "Soft Touch Lamination", Price = 7m, PricingUnit = "Sq. Ft.", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 4 },
             new() { Process = "Lamination", OptionKey = "Velvet", OptionLabel = "Velvet Lamination", Price = 9m, PricingUnit = "Sq. Ft.", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
 
+            // Standalone varnish coating (editable per-sheet rate)
+            new() { Process = "VarnishCoating", OptionKey = "Varnish Coating", OptionLabel = "Varnish Coating", Price = 0m, PricingUnit = "Sheet", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
+
             // Die & Block Making
             new() { Process = "DieBlockMaking", OptionKey = "Die Making Computerized", OptionLabel = "Die Making Computerized", Price = 6m, PricingUnit = "Sq. In.", RateSource = "Admin Confirmed", EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
             new() { Process = "DieBlockMaking", OptionKey = "Die Making Manual", OptionLabel = "Die Making Manual", Price = 6m, PricingUnit = "Sq. In.", RateSource = "Admin Confirmed", EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
@@ -157,6 +160,8 @@ public class ProductionJobSheetService : IProductionJobSheetService
             new() { Process = "UvCoating", OptionKey = "Full UV Coating", OptionLabel = "Full UV Coating", Price = 5m, PricingUnit = "Sq. Ft.", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 2 },
             new() { Process = "UvCoating", OptionKey = "Spot UV Coating", OptionLabel = "Spot UV Coating", Price = 12m, PricingUnit = "Coated Sq. Ft.", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 3 },
             new() { Process = "UvCoating", OptionKey = "Raised UV", OptionLabel = "Raised UV", Price = 20m, PricingUnit = "Coated Sq. Ft.", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 4 },
+            new() { Process = "UvCoating", OptionKey = "Spot UV", OptionLabel = "Spot UV", Price = 0m, PricingUnit = "Sheet", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 5 },
+            new() { Process = "UvCoating", OptionKey = "Drip Off", OptionLabel = "Drip Off", Price = 0m, PricingUnit = "Sheet", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 6 },
 
             // 3.5 Packing
             new() { Process = "Packing", OptionKey = "Not Required", OptionLabel = "Not Required", Price = 0m, PricingUnit = "Bundle", RateSource = src, EffectiveDate = now, LastUpdated = now, DisplayOrder = 1 },
