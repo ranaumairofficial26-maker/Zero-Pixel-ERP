@@ -55,6 +55,12 @@ public class ProductionJobSheetService : IProductionJobSheetService
         }
         else
         {
+            var totalSheets = await _db.ProductionJobSheets.CountAsync();
+            if (totalSheets >= 50)
+            {
+                throw new InvalidOperationException("Maximum limit of 50 Production Job Sheets reached. Please delete an existing sheet before creating a new one.");
+            }
+
             var existing = await _repo.GetByJobCardNumberAsync(dto.JobCardNumber);
             if (existing != null)
             {
