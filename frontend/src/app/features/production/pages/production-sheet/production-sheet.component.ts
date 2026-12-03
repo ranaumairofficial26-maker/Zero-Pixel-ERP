@@ -1,9 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterModule } from '@angular/router';
+import { RouterModule } from '@angular/router';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { ToastService } from '../../../../core/services/toast.service';
-import { AuthService } from '../../../../core/auth/auth.service';
 import { CompanyBrandingProfile, CompanyBrandingService } from '../../../../core/services/company-branding.service';
 import {
   ProductionJobSheetService,
@@ -12,8 +11,6 @@ import {
 } from '../../services/production-job-sheet.service';
 import { PrintingCalculatorService } from '../../../printing-intelligence/services/printing-calculator.service';
 import { PrintingMaterial, PrintingMachineRate, PaperSize } from '../../../printing-intelligence/models/printing-calculator.model';
-import { SupplierService } from '../../../procurement/services/supplier.service';
-import { SupplierListItem } from '../../../procurement/models/supplier.model';
 import { CustomerService } from '../../../customers/services/customer.service';
 import { Customer } from '../../../customers/models/customer.model';
 
@@ -27,7 +24,6 @@ interface JobCostStageRow {
   overrideReason: string;
   lastUpdatedBy: string;
   lastUpdatedAt: string;
-  supplierId: number | null;
 }
 
 interface SelectedCostItem {
@@ -370,12 +366,12 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                       <select
                         id="plateSizeCode"
                         class="form-select"
-                        [ngModel]="selectedMachineOption"
+                        [(ngModel)]="extSpecs.plateSizeCode"
                         [ngModelOptions]="{ standalone: true }"
-                        (ngModelChange)="onMachineOptionChange($event)"
+                        (ngModelChange)="onExtSpecChange()"
                       >
-                        <option value="">-- Select Machine --</option>
-                        <option *ngFor="let machine of jobSheetMachineOptions" [value]="machine.name">
+                        <option value="">-- Select Plate Size / Code --</option>
+                        <option *ngFor="let machine of printingMachineOptions" [value]="machine.name">
                           {{ machine.name }} — Rs. {{ machine.ratePerPlate | number:'1.0-0' }} / plate
                         </option>
                       </select>
@@ -386,31 +382,31 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                     <strong>Rs. {{ calculatedPositiveNegativePlateCost | number:'1.0-2' }}</strong>
                   </div>
                 </div>
-              </div>
 
-              <!-- Printing Machine -->
-              <div class="job-printing-card printing-machine-card">
-                <div class="job-printing-card-title">
-                  <span>4</span>
-                  <div>
-                    <strong>Printing Machine</strong>
-                    <small>Select machine and per-plate rate</small>
+                <!-- Printing Machine -->
+                <div class="job-printing-card printing-machine-card">
+                  <div class="job-printing-card-title">
+                    <span>4</span>
+                    <div>
+                      <strong>Printing Machine</strong>
+                      <small>Select machine and per-plate rate</small>
+                    </div>
                   </div>
-                </div>
-                <div class="mini-field">
-                  <label for="jobPrintingMachine">Printing Machine</label>
-                  <select
-                    id="jobPrintingMachine"
-                    class="form-select"
-                    [ngModel]="selectedMachineOption"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="onMachineOptionChange($event)"
-                  >
-                    <option value="">-- Select Printing Machine --</option>
-                    <option *ngFor="let machine of printingMachineOptions" [value]="machine.name">
-                      {{ machine.name }} — Rs. {{ machine.ratePerPlate | number:'1.0-0' }} / plate
-                    </option>
-                  </select>
+                  <div class="mini-field">
+                    <label for="jobPrintingMachine">Printing Machine</label>
+                    <select
+                      id="jobPrintingMachine"
+                      class="form-select"
+                      [ngModel]="selectedMachineOption"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onMachineOptionChange($event)"
+                    >
+                      <option value="">-- Select Printing Machine --</option>
+                      <option *ngFor="let machine of printingMachineOptions" [value]="machine.name">
+                        {{ machine.name }} — Rs. {{ machine.ratePerPlate | number:'1.0-0' }} / plate
+                      </option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
@@ -694,6 +690,17 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
                         {{ rate.optionLabel }} — Rs. {{ rate.price | number:'1.0-2' }} / {{ rate.pricingUnit }}
                       </option>
                     </select>
+                    <label for="jobBindingBooksQuantity" style="margin-top: 0.65rem;">Books Quantity</label>
+                    <input
+                      id="jobBindingBooksQuantity"
+                      type="number"
+                      min="1"
+                      class="form-control"
+                      [(ngModel)]="extSpecs.bindingQuantity"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onExtSpecChange()"
+                      placeholder="Enter total books manually"
+                    />
                   </div>
                 </div>
 
@@ -933,299 +940,6 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
             </div>
           </section>
 
-          <!-- STEP 4: Printing Details Section -->
-          <section class="form-section">
-            <div class="section-header">
-              <div class="section-icon">🖨️</div>
-              <div>
-                <h2 class="section-title">Printing Details</h2>
-                <p class="section-desc">Press, machine, operator, schedule &amp; estimated printing rates (PKR)</p>
-              </div>
-            </div>
-
-            <div class="fields-grid">
-              <!-- 2.2b Printing Color Type -->
-              <div class="form-field">
-                <label for="printingColorType" class="field-label">Printing Color Type</label>
-                <select
-                  id="printingColorType"
-                  class="form-select"
-                  [(ngModel)]="extSpecs.printingColorType"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="onExtSpecChange()"
-                >
-                  <option value="">-- Select Color Type --</option>
-                  <option value="Process CMYK">Process CMYK</option>
-                  <option value="Spot / Pantone Colors">Spot / Pantone Colors</option>
-                  <option value="CMYK + Spot Colors">CMYK + Spot Colors</option>
-                  <option value="Custom Ink Configuration">Custom Ink Configuration</option>
-                </select>
-                <input
-                  *ngIf="extSpecs.printingColorType === 'Custom Ink Configuration' || extSpecs.printingColorType === 'Spot / Pantone Colors' || extSpecs.printingColorType === 'CMYK + Spot Colors'"
-                  type="text"
-                  class="form-control"
-                  style="margin-top: 0.45rem;"
-                  [(ngModel)]="extSpecs.customInkNames"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="onExtSpecChange()"
-                  placeholder="e.g. Pantone Red, Metallic Gold, White Ink"
-                />
-              </div>
-
-              <!-- 2.4 Printing Method (with Proposed Default Rates) -->
-              <div class="form-field">
-                <label for="printingMethod" class="field-label">Printing Method</label>
-                <select id="printingMethod" formControlName="printingMethod" class="form-select">
-                  <option value="">-- Select Printing Method --</option>
-                  <option value="Offset Printing">Offset Printing — Machine-based (from Rs. {{ getProcessRate('PrintingMethod', 'Offset Printing', 350) | number:'1.0-0' }} / Color)</option>
-                  <option value="Digital Printing B&W">Digital Printing B&amp;W — Rs. {{ getProcessRate('PrintingMethod', 'Digital Printing B&W', 12) | number:'1.0-2' }} / A4 Side</option>
-                  <option value="Digital Printing Color">Digital Printing Color — Rs. {{ getProcessRate('PrintingMethod', 'Digital Printing Color', 40) | number:'1.0-2' }} / A4 Side</option>
-                  <option value="Screen Printing">Screen Printing — Rs. {{ getProcessRate('PrintingMethod', 'Screen Printing', 30) | number:'1.0-2' }} / Impression</option>
-                  <option value="Other">Other / Custom — Admin-defined</option>
-                </select>
-              </div>
-
-              <!-- Conditional: Screen Printing Setup Charge -->
-              <div class="form-field" *ngIf="jobSheetForm.get('printingMethod')?.value === 'Screen Printing'">
-                <label class="field-label">Screen Setup / Prep Charge (PKR)</label>
-                <input
-                  type="number"
-                  min="0"
-                  class="form-control"
-                  [(ngModel)]="extSpecs.customMethodSetup"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="onExtSpecChange()"
-                  placeholder="e.g. 1500"
-                />
-              </div>
-
-              <!-- Conditional: Printing Method Other -->
-              <div class="form-field full-width" *ngIf="jobSheetForm.get('printingMethod')?.value === 'Other'">
-                <label for="printingMethodOther" class="field-label required">Custom Printing Method &amp; Rate Details</label>
-                <div class="inline-sub-grid-4">
-                  <input type="text" id="printingMethodOther" formControlName="printingMethodOther" class="form-control" placeholder="Custom Method Name" />
-                  <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.customMethodRate" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Custom Rate (PKR)" />
-                  <input type="text" class="form-control" [(ngModel)]="extSpecs.customMethodUnit" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Rate Unit (e.g. Impression)" />
-                  <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.customMethodSetup" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Setup Charges (PKR)" />
-                </div>
-                <input type="text" class="form-control" style="margin-top: 0.4rem;" [(ngModel)]="extSpecs.customMethodNotes" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Additional method notes (optional)" />
-              </div>
-
-              <!-- 2.6 Printing Operator + Optional Separate Shift Labour -->
-              <div class="form-field">
-                <label for="printingOperator" class="field-label">Printing Operator</label>
-                <input 
-                  type="text" 
-                  id="printingOperator" 
-                  formControlName="printingOperator" 
-                  class="form-control"
-                  placeholder="Enter operator name"
-                />
-                <div class="labour-opt-row no-print">
-                  <label class="checkbox-inline">
-                    <input type="checkbox" [(ngModel)]="extSpecs.includeOperatorLabour" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" />
-                    <span>Add separate labour (Rs. {{ getProcessRate('OperatorLabour', 'Shift', 2000) | number:'1.0-0' }} / Shift)</span>
-                  </label>
-                  <input
-                    *ngIf="extSpecs.includeOperatorLabour"
-                    type="number"
-                    min="0.5"
-                    step="0.5"
-                    class="mini-num-input"
-                    [(ngModel)]="extSpecs.operatorShifts"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="onExtSpecChange()"
-                    title="Number of 8-hour shifts"
-                  />
-                </div>
-              </div>
-
-              <!-- 2.7 Printing Schedule -->
-              <div class="form-field">
-                <label for="printingStartDate" class="field-label">Printing Start Date</label>
-                <input 
-                  type="date" 
-                  id="printingStartDate" 
-                  formControlName="printingStartDate" 
-                  class="form-control"
-                />
-              </div>
-
-              <div class="form-field">
-                <label for="printingCompletionDate" class="field-label">Printing Completion Date</label>
-                <input 
-                  type="date" 
-                  id="printingCompletionDate" 
-                  formControlName="printingCompletionDate" 
-                  class="form-control"
-                  [class.is-invalid]="hasDateOrderError()"
-                />
-                <div class="invalid-feedback" *ngIf="hasDateOrderError()">
-                  Completion date cannot be earlier than start date.
-                </div>
-                <span class="field-mini-hint" *ngIf="estimatedPrintingDurationDays !== null && !hasDateOrderError()">
-                  Estimated Duration: <strong>{{ estimatedPrintingDurationDays }} {{ estimatedPrintingDurationDays === 1 ? 'Day' : 'Days' }}</strong> (No auto date fee)
-                </span>
-              </div>
-
-              <!-- Optional Rush Job Surcharge (Admin Only) -->
-              <div class="form-field no-print">
-                <label class="field-label">Rush Job Surcharge (Optional, PKR)</label>
-                <input
-                  type="number"
-                  min="0"
-                  class="form-control"
-                  [(ngModel)]="extSpecs.rushSurcharge"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="onExtSpecChange()"
-                  placeholder="0 (Only if urgent/rush)"
-                />
-              </div>
-
-            </div>
-          </section>
-
-          <!-- STEP 5: Finishing Details Section -->
-          <section class="form-section">
-            <div class="section-header">
-              <div class="section-icon">✂️</div>
-              <div>
-                <h2 class="section-title">Finishing Details</h2>
-                <p class="section-desc">Post-press treatments, binding, coating, packaging &amp; live estimated rates (PKR)</p>
-              </div>
-            </div>
-
-            <div class="fields-grid">
-              <!-- 3.1 Lamination -->
-              <div class="form-field">
-                <label for="lamination" class="field-label">Lamination</label>
-                <select id="lamination" formControlName="lamination" class="form-select">
-                  <option value="">-- Select Lamination --</option>
-                  <option value="None">None — Rs. 0</option>
-                  <option value="Gloss">Gloss Lamination — Rs. {{ getProcessRate('Lamination', 'Gloss', 2.80) | number:'1.2-2' }} / Sq. Unit</option>
-                  <option value="Matte">Matte Lamination — Rs. {{ getProcessRate('Lamination', 'Matte', 3.25) | number:'1.2-2' }} / Sq. Unit</option>
-                  <option value="Soft Touch">Soft Touch Lamination — Rs. {{ getProcessRate('Lamination', 'Soft Touch', 7) | number:'1.0-2' }} / Sq. Ft.</option>
-                  <option value="Velvet">Velvet Lamination — Rs. {{ getProcessRate('Lamination', 'Velvet', 9) | number:'1.0-2' }} / Sq. Ft.</option>
-                  <option value="Other">Other / Custom — Manual</option>
-                </select>
-                <div class="inline-sub-row no-print" *ngIf="isActiveFinishing(jobSheetForm.get('lamination')?.value)">
-                  <select class="form-select" [(ngModel)]="extSpecs.laminationSides" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()">
-                    <option value="Single Side">Single Side (1× Area)</option>
-                    <option value="Double Side">Double Side (2× Area)</option>
-                  </select>
-                </div>
-              </div>
-
-              <!-- Conditional: Lamination Other -->
-              <div class="form-field" *ngIf="jobSheetForm.get('lamination')?.value === 'Other'">
-                <label for="laminationOther" class="field-label required">Custom Lamination Name &amp; Rate</label>
-                <input type="text" id="laminationOther" formControlName="laminationOther" class="form-control" placeholder="Custom lamination name" />
-                <div class="inline-sub-row" style="margin-top: 0.4rem;">
-                  <input type="number" min="0" step="0.1" class="form-control" [(ngModel)]="extSpecs.customLaminationRate" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Rate (PKR)" />
-                  <input type="text" class="form-control" [(ngModel)]="extSpecs.customLaminationUnit" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Unit (e.g. Sq. Ft.)" />
-                </div>
-              </div>
-
-              <!-- 3.2 Die Cutting -->
-              <div class="form-field">
-                <label for="dieCutting" class="field-label">Die Cutting</label>
-                <select id="dieCutting" formControlName="dieCutting" class="form-select">
-                  <option value="">-- Select Die Cutting --</option>
-                  <option value="Not Required">Not Required — Rs. 0</option>
-                  <option value="Simple Die Cutting">Simple Die Cutting — Rs. {{ getProcessRate('DieCutting', 'Simple Die Cutting', 2) | number:'1.0-2' }} / Piece</option>
-                  <option value="Medium Die Cutting">Medium Die Cutting — Rs. {{ getProcessRate('DieCutting', 'Medium Die Cutting', 4) | number:'1.0-2' }} / Piece</option>
-                  <option value="Complex Die Cutting">Complex Die Cutting — Rs. {{ getProcessRate('DieCutting', 'Complex Die Cutting', 8) | number:'1.0-2' }} / Piece</option>
-                  <option value="Other">Other / Custom — Manual</option>
-                </select>
-                <div class="finishing-sub-box no-print" *ngIf="isActiveFinishing(jobSheetForm.get('dieCutting')?.value)">
-                  <label class="checkbox-inline">
-                    <input type="checkbox" [(ngModel)]="extSpecs.dieToolRequired" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" />
-                    <span>New Die Tool Required (unchecked = Reusable die Rs. 0)</span>
-                  </label>
-                  <div class="inline-sub-grid-3" style="margin-top: 0.4rem;">
-                    <input *ngIf="extSpecs.dieToolRequired" type="number" min="0" class="form-control" [(ngModel)]="extSpecs.dieToolCost" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Die Tool (Rs. 4,000)" />
-                    <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.dieCuttingQuantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Cut Qty (default Job Qty)" />
-                    <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.dieWastage" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Wastage pcs" />
-                    <input *ngIf="jobSheetForm.get('dieCutting')?.value === 'Other'" type="number" min="0" step="0.5" class="form-control" [(ngModel)]="extSpecs.customDieRate" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Custom Rate / Pc" />
-                  </div>
-                </div>
-              </div>
-
-              <!-- 3.3 Binding -->
-              <div class="form-field">
-                <label for="binding" class="field-label">Binding</label>
-                <select id="binding" formControlName="binding" class="form-select">
-                  <option value="">-- Select Binding --</option>
-                  <option *ngFor="let rate of bindingFinishingRates" [value]="rate.optionKey">
-                    {{ rate.optionLabel }} — Rs. {{ rate.price | number:'1.0-2' }} / {{ rate.pricingUnit }}
-                  </option>
-                </select>
-                <div class="finishing-sub-box no-print" *ngIf="isActiveFinishing(jobSheetForm.get('binding')?.value)">
-                  <div class="inline-sub-grid-3">
-                    <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.bindingQuantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Books Qty (default Job Qty)" />
-                    <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.bindingSetupCost" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Setup / Extra (PKR)" />
-                  </div>
-                </div>
-              </div>
-
-              <!-- 3.4 UV Coating -->
-              <div class="form-field">
-                <label for="uvCoating" class="field-label">UV Coating</label>
-                <select id="uvCoating" formControlName="uvCoating" class="form-select">
-                  <option value="">-- Select UV Coating --</option>
-                  <option value="Not Required">Not Required — Rs. 0</option>
-                  <option value="Full UV Coating">Full UV Coating — Rs. {{ getProcessRate('UvCoating', 'Full UV Coating', 5) | number:'1.0-2' }} / Sq. Ft.</option>
-                  <option value="Spot UV Coating">Spot UV Coating — Rs. {{ getProcessRate('UvCoating', 'Spot UV Coating', 12) | number:'1.0-2' }} / Coated Sq. Ft.</option>
-                  <option value="Raised UV">Raised UV — Rs. {{ getProcessRate('UvCoating', 'Raised UV', 20) | number:'1.0-2' }} / Coated Sq. Ft.</option>
-                  <option value="Other">Other / Custom — Manual</option>
-                </select>
-                <div class="finishing-sub-box no-print" *ngIf="isActiveFinishing(jobSheetForm.get('uvCoating')?.value)">
-                  <div class="inline-sub-grid-3">
-                    <input type="number" min="0" step="0.1" class="form-control" [(ngModel)]="extSpecs.uvCoatedAreaSqFt" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Coated Area sq.ft/sheet" />
-                    <select class="form-select" [(ngModel)]="extSpecs.uvCoatedSides" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()">
-                      <option [ngValue]="1">1 Side Coated</option>
-                      <option [ngValue]="2">2 Sides Coated</option>
-                    </select>
-                    <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.uvSetupCharge" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Setup Charge (PKR)" />
-                    <input *ngIf="jobSheetForm.get('uvCoating')?.value === 'Other'" type="number" min="0" class="form-control" [(ngModel)]="extSpecs.customUvRate" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Custom Rate / Sq.Ft." />
-                  </div>
-                </div>
-              </div>
-
-              <!-- 3.5 Packing -->
-              <div class="form-field">
-                <label for="packing" class="field-label">Packing</label>
-                <select id="packing" formControlName="packing" class="form-select">
-                  <option value="">-- Select Packing --</option>
-                  <option value="Not Required">Not Required — Rs. 0</option>
-                  <option value="Basic Packing">Basic Packing — Rs. {{ getProcessRate('Packing', 'Basic Packing', 3) | number:'1.0-0' }} / Bundle</option>
-                  <option value="Shrink Wrapping">Shrink Wrapping — Rs. {{ getProcessRate('Packing', 'Shrink Wrapping', 10) | number:'1.0-0' }} / Bundle</option>
-                  <option value="Carton Packing">Carton Packing — Rs. {{ getProcessRate('Packing', 'Carton Packing', 120) | number:'1.0-0' }} / Carton</option>
-                  <option value="Custom Packing">Custom Packing — Manual</option>
-                </select>
-                <div class="finishing-sub-box no-print" *ngIf="isActiveFinishing(jobSheetForm.get('packing')?.value)">
-                  <div class="inline-sub-grid-3">
-                    <input type="number" min="1" class="form-control" [(ngModel)]="extSpecs.packingUnitsCount" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Bundles / Cartons Qty" />
-                    <input *ngIf="jobSheetForm.get('packing')?.value === 'Custom Packing'" type="number" min="0" class="form-control" [(ngModel)]="extSpecs.customPackingRate" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Custom Rate (PKR)" />
-                    <input type="number" min="0" class="form-control" [(ngModel)]="extSpecs.deliveryCharges" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onExtSpecChange()" placeholder="Delivery / Logistics (PKR)" />
-                  </div>
-                </div>
-              </div>
-
-              <!-- 3.6 Packing Instructions (Full width) -->
-              <div class="form-field full-width">
-                <label for="packingInstructions" class="field-label">Packing Instructions</label>
-                <textarea 
-                  id="packingInstructions" 
-                  formControlName="packingInstructions" 
-                  class="form-control textarea"
-                  rows="3"
-                  placeholder="Enter packing instructions (e.g. Pack 500 pieces per carton. Shrink-wrap bundles of 50 pieces.)"
-                ></textarea>
-              </div>
-            </div>
-          </section>
-
           <!-- STEP 6: Special Instructions Section -->
           <section class="form-section">
             <div class="section-header">
@@ -1375,229 +1089,6 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
               </div>
             </aside>
           </div>
-
-          <!-- INTERNAL COST & SUPPLIER BREAKDOWN (ADMIN ONLY — HIDDEN ON PRINT) -->
-          <section class="form-card internal-cost-section no-print">
-            <div class="card-section-header" style="justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
-              <div style="display: flex; align-items: center; gap: 0.75rem;">
-                <span class="section-badge" style="background: #fef3c7; color: #b45309;">Rs</span>
-                <div>
-                  <h2 class="section-title">Internal Production Cost &amp; Supplier Assignment</h2>
-                  <p class="section-desc">
-                    Proposed default ERP testing rates (editable by Admin — not verified supplier quotes). Hidden when printing for operator.
-                  </p>
-                </div>
-              </div>
-              <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                <button
-                  type="button"
-                  class="btn-rate-manager"
-                  (click)="showRateManager.set(!showRateManager())"
-                >
-                  {{ showRateManager() ? 'Close Rate Editor' : '⚙ Manage Master Rates' }}
-                </button>
-                <span class="admin-only-pill">Admin Only · Hidden on Print</span>
-              </div>
-            </div>
-
-            <!-- Inline Admin Rate Manager Panel -->
-            <div class="rate-manager-panel" *ngIf="showRateManager()">
-              <div class="rm-header">
-                <strong>Edit Default Production Process Rates (PostgreSQL Master)</strong>
-                <span>Historical job sheets keep their saved rate snapshots.</span>
-              </div>
-              <div class="die-block-price-card">
-                <div class="die-block-price-card__header">
-                  <div>
-                    <strong>Die &amp; Block Making Prices</strong>
-                    <span>Add, update, or remove dropdown options. Prices are editable when confirmed.</span>
-                  </div>
-                </div>
-                <div class="die-block-price-list">
-                  <div class="die-block-price-row" *ngFor="let r of dieBlockMakingRates">
-                    <strong>{{ r.optionLabel }}</strong>
-                    <input type="number" min="0" step="1" class="cost-num-input" [(ngModel)]="r.price" [ngModelOptions]="{ standalone: true }" aria-label="Price" />
-                    <input type="text" class="form-control" [(ngModel)]="r.pricingUnit" [ngModelOptions]="{ standalone: true }" aria-label="Pricing unit" />
-                    <button type="button" class="btn-save-rate" (click)="saveMasterRate(r)" [disabled]="savingRateId === r.id">
-                      {{ savingRateId === r.id ? '...' : 'Save' }}
-                    </button>
-                    <button type="button" class="btn-remove-rate" (click)="removeDieBlockMakingRate(r)" [disabled]="removingDieBlockRateId === r.id">
-                      {{ removingDieBlockRateId === r.id ? '...' : 'Remove' }}
-                    </button>
-                  </div>
-                </div>
-                <div class="die-block-price-add">
-                  <input type="text" class="form-control" [(ngModel)]="newDieBlockOptionName" [ngModelOptions]="{ standalone: true }" placeholder="Custom option name" maxlength="80" />
-                  <input type="number" min="0" step="1" class="cost-num-input" [(ngModel)]="newDieBlockOptionPrice" [ngModelOptions]="{ standalone: true }" placeholder="Price" />
-                  <input type="text" class="form-control" [(ngModel)]="newDieBlockOptionUnit" [ngModelOptions]="{ standalone: true }" placeholder="Unit (e.g. Job)" />
-                  <button type="button" class="btn-save-rate" (click)="addDieBlockMakingRate()" [disabled]="addingDieBlockRate">
-                    {{ addingDieBlockRate ? 'Adding...' : 'Add Option' }}
-                  </button>
-                </div>
-              </div>
-              <div class="rm-table-wrap">
-                <table class="rm-table">
-                  <thead>
-                    <tr>
-                      <th>Process</th>
-                      <th>Option</th>
-                      <th>Unit</th>
-                      <th style="width: 120px;">Price (PKR)</th>
-                      <th>Source</th>
-                      <th style="width: 85px;">Save</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr *ngFor="let r of standardProcessRates">
-                      <td><span class="rm-proc-tag">{{ r.process }}</span></td>
-                      <td><strong>{{ r.optionLabel }}</strong></td>
-                      <td>{{ r.pricingUnit }}</td>
-                      <td>
-                        <input type="number" min="0" step="0.05" class="cost-num-input" style="width: 105px;" [(ngModel)]="r.price" [ngModelOptions]="{ standalone: true }" />
-                      </td>
-                      <td style="font-size: 0.76rem; color: #64748b;">{{ r.rateSource }}</td>
-                      <td>
-                        <button type="button" class="btn-save-rate" (click)="saveMasterRate(r)" [disabled]="savingRateId === r.id">
-                          {{ savingRateId === r.id ? '...' : 'Save' }}
-                        </button>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- Production Cost Stages Table -->
-            <div class="internal-cost-table-wrap">
-              <table class="internal-cost-table">
-                <thead>
-                  <tr>
-                    <th>Production Stage</th>
-                    <th>Selected Specification &amp; Rate</th>
-                    <th style="width: 125px; text-align: right;">Auto (PKR)</th>
-                    <th style="width: 155px; text-align: right;">Final Cost (PKR)</th>
-                    <th style="width: 170px;">Override / Reset</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr *ngFor="let row of costStages">
-                    <td class="stage-name">{{ row.label }}</td>
-                    <td class="stage-detail">{{ row.detail }}</td>
-                    <td style="text-align: right; color: #64748b; font-weight: 600;">
-                      {{ row.autoCost | number:'1.2-2' }}
-                    </td>
-                    <td style="text-align: right;">
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        class="cost-num-input"
-                        [class.is-overridden]="row.manualOverride"
-                        [(ngModel)]="row.cost"
-                        [ngModelOptions]="{ standalone: true }"
-                        (ngModelChange)="onManualCostChange(row)"
-                      />
-                    </td>
-                    <td>
-                      <div *ngIf="row.manualOverride" class="override-cell">
-                        <div class="override-top">
-                          <span class="override-badge" [title]="'Updated by ' + (row.lastUpdatedBy || 'Admin') + (row.lastUpdatedAt ? ' at ' + row.lastUpdatedAt : '')">
-                            Manual
-                          </span>
-                          <button type="button" class="btn-reset-auto" (click)="resetStageToAuto(row)" title="Reset to auto-calculated amount">
-                            ↺ Reset Auto
-                          </button>
-                        </div>
-                        <input
-                          type="text"
-                          class="override-reason-input"
-                          [(ngModel)]="row.overrideReason"
-                          [ngModelOptions]="{ standalone: true }"
-                          (ngModelChange)="persistCostAssignments()"
-                          placeholder="Override reason..."
-                        />
-                      </div>
-                      <span *ngIf="!row.manualOverride" class="auto-badge">Auto</span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <!-- 6.5 Overhead, Markup, Tax & Discount Controls -->
-            <div class="margin-controls-grid">
-              <div class="mc-field">
-                <label>Overhead (PKR)</label>
-                <input type="number" min="0" class="form-control" [(ngModel)]="marginConfig.overheadAmount" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onPricingConfigChange()" />
-              </div>
-              <div class="mc-field">
-                <label>Profit / Markup (%)</label>
-                <input type="number" min="0" step="1" class="form-control" [(ngModel)]="marginConfig.profitPercent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onPricingConfigChange()" />
-              </div>
-              <div class="mc-field">
-                <label>Tax (%)</label>
-                <input type="number" min="0" step="1" class="form-control" [(ngModel)]="marginConfig.taxPercent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onPricingConfigChange()" />
-              </div>
-              <div class="mc-field">
-                <label>Discount (PKR)</label>
-                <input type="number" min="0" class="form-control" [(ngModel)]="marginConfig.discountAmount" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onPricingConfigChange()" />
-              </div>
-            </div>
-
-            <!-- Live Production & Selling Price KPIs -->
-            <div class="internal-cost-summary kpi-5-grid">
-              <div class="ics-item">
-                <span>Total Production Cost</span>
-                <strong>Rs. {{ totalEstimatedJobCost | number:'1.2-2' }}</strong>
-              </div>
-              <div class="ics-item">
-                <span>Cost Per Piece</span>
-                <strong>Rs. {{ perPieceEstimatedCost | number:'1.2-2' }}</strong>
-              </div>
-              <div class="ics-item">
-                <span>Profit Amount</span>
-                <strong style="color: #059669;">Rs. {{ estimatedProfitAmount | number:'1.2-2' }}</strong>
-              </div>
-              <div class="ics-item">
-                <span>Estimated Selling Price</span>
-                <strong style="color: #0284c7;">Rs. {{ estimatedSellingPrice | number:'1.2-2' }}</strong>
-              </div>
-              <div class="ics-item">
-                <span>Selling Price / Piece</span>
-                <strong style="color: #0369a1;">Rs. {{ sellingPricePerPiece | number:'1.2-2' }}</strong>
-              </div>
-            </div>
-
-            <!-- Single Supplier Assignment & Create Bill Bar for the Whole Job -->
-            <div class="job-supplier-bar">
-              <div class="job-supplier-field">
-                <label for="jobAssignedSupplier" class="field-label" style="margin-bottom: 0.3rem; display: block;">
-                  Assigned Supplier (Kis Supplier ke paas kaam karna hai)
-                </label>
-                <select
-                  id="jobAssignedSupplier"
-                  class="cost-sup-select"
-                  [(ngModel)]="selectedJobSupplierId"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="persistCostAssignments()"
-                >
-                  <option [ngValue]="null">In-House / No Supplier</option>
-                  <option *ngFor="let sup of activeSuppliers" [ngValue]="sup.id">
-                    {{ sup.supplierName }}
-                  </option>
-                </select>
-              </div>
-              <button
-                type="button"
-                class="btn-create-stage-bill btn-create-job-bill"
-                (click)="createSupplierBillForJob()"
-                [disabled]="totalEstimatedJobCost <= 0"
-                title="Open Create Supplier Bill pre-filled with this Job Sheet & selected Supplier"
-              >
-                Create Supplier Bill →
-              </button>
-            </div>
-          </section>
 
           <!-- STEP 8: Form Action Buttons -->
           <footer class="form-actions-bar">
@@ -2429,9 +1920,20 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
     .paper-wastage-plate-row {
       grid-column: 1 / -1;
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(130px, 0.65fr) minmax(0, 1.45fr) minmax(190px, 0.9fr);
       align-items: start;
-      gap: 18px 24px;
+      gap: 12px;
+
+      > * {
+        min-width: 0;
+      }
+
+      .form-select,
+      .form-control {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+      }
     }
 
     .paper-wastage-field {
@@ -2440,17 +1942,23 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
 
     .plate-ctp-card {
       min-width: 0;
-    }
 
-    .printing-machine-card {
-      grid-column: 1 / -1;
-
-      .mini-field {
-        max-width: 520px;
+      .plate-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
 
-    @media (max-width: 768px) {
+    .printing-machine-card {
+      min-width: 0;
+      padding: 12px;
+      overflow: hidden;
+
+      .mini-field {
+        max-width: none;
+      }
+    }
+
+    @media (max-width: 1050px) {
       .paper-wastage-plate-row {
         grid-template-columns: 1fr;
         gap: 16px;
@@ -4481,15 +3989,12 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
 export class ProductionSheetComponent implements OnInit {
   private fb = inject(FormBuilder);
   private toast = inject(ToastService);
-  private authService = inject(AuthService);
   private brandingService = inject(CompanyBrandingService);
   private sheetService = inject(ProductionJobSheetService);
 
   branding: CompanyBrandingProfile | null = null;
   private calcService = inject(PrintingCalculatorService);
-  private supplierService = inject(SupplierService);
   private customerService = inject(CustomerService);
-  private router = inject(Router);
 
   readonly printingSideColorOptions: readonly number[] = [1, 2, 3, 4];
   readonly printingSideRatePerColor = 500;
@@ -4499,39 +4004,22 @@ export class ProductionSheetComponent implements OnInit {
   currentSheetId = signal<number | null>(null);
   isSaving = signal<boolean>(false);
   showLivePreview = signal<boolean>(false);
-  showRateManager = signal<boolean>(false);
   showResetConfirmation = signal<boolean>(false);
-  savingRateId: number | null = null;
 
   // Master Dropdown Lists & Internal Costing (Admin Only — hidden on print)
   customers: Customer[] = [];
   paperSizes: PaperSize[] = [];
-  activeSuppliers: SupplierListItem[] = [];
   materials: PrintingMaterial[] = [];
   machineRates: PrintingMachineRate[] = [];
   processRates: ProductionProcessRate[] = [];
   dieBlockMakingRates: ProductionProcessRate[] = [];
   bindingFinishingRates: ProductionProcessRate[] = [];
-  standardProcessRates: ProductionProcessRate[] = [];
-  newDieBlockOptionName = '';
-  newDieBlockOptionPrice: number | null = null;
-  newDieBlockOptionUnit = 'Job';
-  addingDieBlockRate = false;
-  removingDieBlockRateId: number | null = null;
   printingMachineOptions: ReadonlyArray<{ name: string; ratePerPlate: number }> = [
     { name: 'ROTA GTO 46', ratePerPlate: 280 },
     { name: 'ROTA GTO 52', ratePerPlate: 280 },
     { name: 'Solna 125', ratePerPlate: 550 },
     { name: 'Heidelberg', ratePerPlate: 1000 }
   ];
-
-  get jobSheetMachineOptions(): ReadonlyArray<{ name: string; ratePerPlate: number }> {
-    const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const requiredMachines = ['solna125', 'rotagto46', 'heidelberg'];
-    return requiredMachines
-      .map(key => this.printingMachineOptions.find(machine => normalize(machine.name) === key))
-      .filter((machine): machine is { name: string; ratePerPlate: number } => !!machine);
-  }
 
   private syncPrintingMachineOptions(): void {
     const liveRates = this.machineRates
@@ -4548,7 +4036,6 @@ export class ProductionSheetComponent implements OnInit {
   selectedPrintingSheetSizeOption: string = '';
   selectedPaperTypeOption: string = '';
   selectedMachineOption: string = '';
-  selectedJobSupplierId: number | null = null;
   isCustomGsm = false;
 
   private readonly jobSizesByName: Readonly<Record<string, readonly string[]>> = {
@@ -4624,15 +4111,25 @@ export class ProductionSheetComponent implements OnInit {
   }
 
   get showA4PaperCalculation(): boolean {
-    const size = (this.jobSheetForm?.get('paperSize')?.value || '').trim().toLowerCase();
+    const size = this.jobSheetForm?.get('paperSize')?.value || '';
     const quantity = Number(this.jobSheetForm?.get('quantity')?.value) || 0;
-    const isA4 = size === 'a4' || size === 'a4 size' || size.startsWith('flyer 2 a4 size');
-    return isA4 && quantity > 0;
+    return this.isA4JobSize(size) && quantity > 0;
+  }
+
+  private isA4JobSize(sizeValue: string | null | undefined): boolean {
+    const size = (sizeValue || '').trim().toLowerCase();
+    return size === 'a4' || size === 'a4 size' || size.startsWith('flyer 2 a4 size');
+  }
+
+  private getBasePaperSheetCount(quantity: number, paperSize: string | null | undefined): number {
+    const safeQuantity = Math.max(0, Number(quantity) || 0);
+    if (safeQuantity <= 0) return 0;
+    return this.isA4JobSize(paperSize) ? Math.ceil(safeQuantity / 8) : safeQuantity;
   }
 
   get a4BaseSheetsRequired(): number {
     const quantity = Math.max(0, Number(this.jobSheetForm?.get('quantity')?.value) || 0);
-    return Math.ceil(quantity / 8);
+    return this.getBasePaperSheetCount(quantity, 'A4');
   }
 
   get selectedWastagePercent(): number {
@@ -4692,24 +4189,18 @@ export class ProductionSheetComponent implements OnInit {
   get groundColorRatePerColor(): number {
     return this.getProcessRate('GroundColor', 'Per Color', 2000);
   }
-  marginConfig = {
-    overheadAmount: 0,
-    profitPercent: 20,
-    taxPercent: 0,
-    discountAmount: 0
-  };
 
   costStages: JobCostStageRow[] = [
-    { key: 'paper', label: 'Paper / Stock', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
-    { key: 'printing', label: 'Printing & Plates', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
-    { key: 'lamination', label: 'Lamination', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
-    { key: 'dieBlockMaking', label: 'Die & Block Making', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
-    { key: 'cuttingLabour', label: 'Cutting / Printing Labour', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
-    { key: 'riderDelivery', label: 'Rider / Delivery Charges', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
-    { key: 'dieCutting', label: 'Die Cutting', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
-    { key: 'binding', label: 'Binding', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
-    { key: 'uvCoating', label: 'UV Coating', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null },
-    { key: 'packing', label: 'Packing & Delivery', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '', supplierId: null }
+    { key: 'paper', label: 'Paper / Stock', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'printing', label: 'Printing & Plates', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'lamination', label: 'Lamination', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'dieBlockMaking', label: 'Die & Block Making', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'cuttingLabour', label: 'Cutting / Printing Labour', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'riderDelivery', label: 'Rider / Delivery Charges', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'dieCutting', label: 'Die Cutting', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'binding', label: 'Binding', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'uvCoating', label: 'UV Coating', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' },
+    { key: 'packing', label: 'Packing & Delivery', detail: 'Not selected', autoCost: 0, cost: 0, manualOverride: false, overrideReason: '', lastUpdatedBy: '', lastUpdatedAt: '' }
   ];
   selectedCostItems: SelectedCostItem[] = [];
 
@@ -4913,12 +4404,6 @@ export class ProductionSheetComponent implements OnInit {
       error: () => {}
     });
 
-    this.supplierService.getSuppliers('', 1, 200).subscribe({
-      next: (res) => {
-        this.activeSuppliers = (res?.items || []).filter(s => s.status === 'Active');
-      },
-      error: () => {}
-    });
   }
 
   getProcessRate(process: string, optionKey: string, fallback: number): number {
@@ -4948,8 +4433,6 @@ export class ProductionSheetComponent implements OnInit {
     this.bindingFinishingRates = this.processRates
       .filter(r => r.isActive && r.process.toLowerCase() === 'binding')
       .sort((a, b) => a.displayOrder - b.displayOrder || a.optionLabel.localeCompare(b.optionLabel));
-    this.standardProcessRates = this.processRates
-      .filter(r => !['dieblockmaking', 'binding'].includes(r.process.toLowerCase()));
   }
 
   onDieBlockMakingEnabledChange(enabled: boolean): void {
@@ -4964,55 +4447,6 @@ export class ProductionSheetComponent implements OnInit {
       this.jobSheetForm.get('binding')?.setValue('');
     }
     this.onExtSpecChange();
-  }
-
-  addDieBlockMakingRate(): void {
-    const optionLabel = this.newDieBlockOptionName.trim();
-    const price = Math.max(0, Number(this.newDieBlockOptionPrice) || 0);
-    const pricingUnit = this.newDieBlockOptionUnit.trim() || 'Job';
-    if (!optionLabel) {
-      this.toast.error('Enter a Die & Block Making option name.');
-      return;
-    }
-
-    this.addingDieBlockRate = true;
-    this.sheetService.createDieBlockMakingRate({ optionLabel, price, pricingUnit }).subscribe({
-      next: (created) => {
-        this.processRates = [...this.processRates, created];
-        this.syncProcessRateLists();
-        this.newDieBlockOptionName = '';
-        this.newDieBlockOptionPrice = null;
-        this.newDieBlockOptionUnit = 'Job';
-        this.addingDieBlockRate = false;
-        this.toast.success('Die & Block Making option added.');
-      },
-      error: (err) => {
-        this.addingDieBlockRate = false;
-        this.toast.error(err?.error?.message || 'Could not add the option.');
-      }
-    });
-  }
-
-  removeDieBlockMakingRate(rate: ProductionProcessRate): void {
-    if (!window.confirm(`Remove "${rate.optionLabel}" from Die & Block Making options?`)) return;
-
-    this.removingDieBlockRateId = rate.id;
-    this.sheetService.removeDieBlockMakingRate(rate.id).subscribe({
-      next: () => {
-        this.processRates = this.processRates.filter(r => r.id !== rate.id);
-        this.syncProcessRateLists();
-        if (this.extSpecs.dieBlockMakingType === rate.optionKey) {
-          this.extSpecs.dieBlockMakingType = '';
-          this.recalculateCostStages();
-        }
-        this.removingDieBlockRateId = null;
-        this.toast.success('Die & Block Making option removed.');
-      },
-      error: (err) => {
-        this.removingDieBlockRateId = null;
-        this.toast.error(err?.error?.message || 'Could not remove the option.');
-      }
-    });
   }
 
   formatColorDropdownLabel(col: string): string {
@@ -5131,32 +4565,6 @@ export class ProductionSheetComponent implements OnInit {
       this.extSpecs.groundColorCount = null;
     }
     this.onExtSpecChange();
-  }
-
-  saveMasterRate(rate: ProductionProcessRate): void {
-    this.savingRateId = rate.id;
-    this.sheetService.updateProcessRate(rate.id, {
-      price: Math.max(0, Number(rate.price) || 0),
-      pricingUnit: rate.pricingUnit,
-      minimumCharge: Math.max(0, Number(rate.minimumCharge) || 0),
-      rateSource: 'Admin Configured',
-      isActive: rate.isActive
-    }).subscribe({
-      next: (updated) => {
-        rate.price = updated.price;
-        rate.rateSource = updated.rateSource;
-        rate.lastUpdated = updated.lastUpdated;
-        this.savingRateId = null;
-        this.toast.success(`Updated "${rate.optionLabel}" rate to Rs. ${updated.price}`);
-        if (!this.currentSheetId()) {
-          this.recalculateCostStages();
-        }
-      },
-      error: (err) => {
-        this.savingRateId = null;
-        this.toast.error(err?.error?.message || 'Failed to update master rate.');
-      }
-    });
   }
 
   get computedSheetAreaSqFt(): number {
@@ -5356,7 +4764,6 @@ export class ProductionSheetComponent implements OnInit {
 
   onMachineOptionChange(value: string): void {
     this.selectedMachineOption = value;
-    this.extSpecs.plateSizeCode = value === '__CUSTOM__' ? '' : value;
     const ctrl = this.jobSheetForm.get('printingMachine');
     if (!ctrl) return;
     ctrl.setValue(value === '__CUSTOM__' ? '' : value);
@@ -5441,6 +4848,9 @@ export class ProductionSheetComponent implements OnInit {
     // 1. Paper / Stock (with wastage %)
     const wastagePct = Math.min(50, Math.max(0, Number(this.extSpecs.wastagePercent) || 0));
     const effectiveSheets = qty > 0 ? Math.ceil(qty * (1 + wastagePct / 100)) : 0;
+    const basePaperSheets = this.getBasePaperSheetCount(qty, v.paperSize);
+    const paperWasteSheets = Math.ceil(basePaperSheets * (wastagePct / 100));
+    const effectivePaperSheets = basePaperSheets + paperWasteSheets;
     const paperSpec = [
       v.paperType,
       v.gsm ? `${v.gsm} GSM` : '',
@@ -5462,8 +4872,8 @@ export class ProductionSheetComponent implements OnInit {
         if (matchedMat.pricingMethod === 'PacketPrice' && matchedMat.packetPrice && matchedMat.sheetsPerPacket) {
           perSheet = matchedMat.packetPrice / matchedMat.sheetsPerPacket;
         } else {
-          const len = matchedMat.defaultLength || 23;
-          const wid = matchedMat.defaultWidth || 36;
+          const len = this.isA4JobSize(v.paperSize) ? 25 : (matchedMat.defaultLength || 23);
+          const wid = this.isA4JobSize(v.paperSize) ? 36 : (matchedMat.defaultWidth || 36);
           const gsmVal = Number(v.gsm) || matchedMat.defaultGsm || 130;
           const conv = matchedMat.defaultConversionFactor || 15500;
           const rateKg = matchedMat.defaultRatePerKg || 410;
@@ -5472,9 +4882,10 @@ export class ProductionSheetComponent implements OnInit {
         }
       } else {
         const gsmVal = Number(v.gsm) || 130;
-        perSheet = ((23 * 36 * gsmVal) / 15500) * 350 / 500;
+        const len = this.isA4JobSize(v.paperSize) ? 25 : 23;
+        perSheet = ((len * 36 * gsmVal) / 15500) * 350 / 500;
       }
-      paperCost = Math.round(perSheet * effectiveSheets * 100) / 100;
+      paperCost = Math.round(perSheet * effectivePaperSheets * 100) / 100;
     }
 
     // 2. Printing & Plates (Strict non-double-counting between Color baseline and Machine rates)
@@ -5652,13 +5063,15 @@ export class ProductionSheetComponent implements OnInit {
     let bindCost = 0;
     let bindDetail = 'Not selected';
     if (qty > 0 && this.isActiveFinishing(bindOpt)) {
-      const bindQty = Math.max(0, Number(this.extSpecs.bindingQuantity) || qty);
+      const bindQty = Math.max(0, Number(this.extSpecs.bindingQuantity) || 0);
       const bindRate = bindOpt === 'Other'
         ? Math.max(0, Number(this.extSpecs.customBindingRate) || 0)
         : this.getProcessRate('Binding', bindOpt, this.getBindingFallbackRate(bindOpt));
       const bindSetup = Math.max(0, Number(this.extSpecs.bindingSetupCost) || 0);
       bindCost = Math.round(((bindQty * bindRate) + bindSetup) * 100) / 100;
-      bindDetail = `${bindOpt === 'Other' ? (v.bindingOther || 'Custom') : bindOpt} · ${bindQty} books × Rs. ${bindRate}${bindSetup > 0 ? ` + Rs. ${bindSetup}` : ''}`;
+      bindDetail = bindQty > 0
+        ? `${bindOpt === 'Other' ? (v.bindingOther || 'Custom') : bindOpt} · ${bindQty} books × Rs. ${bindRate}${bindSetup > 0 ? ` + Rs. ${bindSetup}` : ''}`
+        : `${bindOpt === 'Other' ? (v.bindingOther || 'Custom') : bindOpt} · Enter books quantity${bindSetup > 0 ? ` + Rs. ${bindSetup} setup` : ''}`;
     }
 
     // 6. UV Coating (Coated Area × Qty × Sides × Rate + Setup)
@@ -5733,34 +5146,9 @@ export class ProductionSheetComponent implements OnInit {
     this.selectedCostItems = this.buildSelectedCostItems();
   }
 
-  onManualCostChange(row: JobCostStageRow): void {
-    const user = this.authService.currentUser();
-    row.manualOverride = true;
-    row.cost = Math.max(0, Number(row.cost) || 0);
-    row.lastUpdatedBy = user?.fullName || user?.email || 'Admin';
-    row.lastUpdatedAt = new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-    this.selectedCostItems = this.buildSelectedCostItems();
-    this.persistCostAssignments();
-  }
-
-  resetStageToAuto(row: JobCostStageRow): void {
-    row.manualOverride = false;
-    row.overrideReason = '';
-    row.cost = row.autoCost;
-    this.selectedCostItems = this.buildSelectedCostItems();
-    this.persistCostAssignments();
-  }
-
-  onPricingConfigChange(): void {
-    this.selectedCostItems = this.buildSelectedCostItems();
-    this.persistCostAssignments();
-  }
-
   private buildCostSnapshotObject() {
     return {
       extSpecs: { ...this.extSpecs },
-      marginConfig: { ...this.marginConfig },
-      selectedJobSupplierId: this.selectedJobSupplierId,
       stages: this.costStages.map(r => ({
         key: r.key,
         detail: r.detail,
@@ -5769,8 +5157,7 @@ export class ProductionSheetComponent implements OnInit {
         manualOverride: r.manualOverride,
         overrideReason: r.overrideReason,
         lastUpdatedBy: r.lastUpdatedBy,
-        lastUpdatedAt: r.lastUpdatedAt,
-        supplierId: this.selectedJobSupplierId
+        lastUpdatedAt: r.lastUpdatedAt
       }))
     };
   }
@@ -5782,10 +5169,6 @@ export class ProductionSheetComponent implements OnInit {
       if (parsed?.extSpecs) {
         this.extSpecs = { ...this.createDefaultExtSpecs(), ...parsed.extSpecs };
       }
-      if (parsed?.marginConfig) {
-        this.marginConfig = { ...this.marginConfig, ...parsed.marginConfig };
-      }
-      this.selectedJobSupplierId = parsed?.selectedJobSupplierId ?? null;
       if (Array.isArray(parsed?.stages)) {
         for (const item of parsed.stages) {
           const row = this.costStages.find(r => r.key === item.key);
@@ -5797,7 +5180,6 @@ export class ProductionSheetComponent implements OnInit {
             row.overrideReason = item.overrideReason || '';
             row.lastUpdatedBy = item.lastUpdatedBy || '';
             row.lastUpdatedAt = item.lastUpdatedAt || '';
-            row.supplierId = this.selectedJobSupplierId;
           }
         }
       }
@@ -5822,8 +5204,7 @@ export class ProductionSheetComponent implements OnInit {
         manualOverride: r.manualOverride,
         overrideReason: r.overrideReason,
         lastUpdatedBy: r.lastUpdatedBy,
-        lastUpdatedAt: r.lastUpdatedAt,
-        supplierId: this.selectedJobSupplierId
+        lastUpdatedAt: r.lastUpdatedAt
       }));
       localStorage.setItem(key, JSON.stringify(payload));
     } catch {
@@ -5845,12 +5226,10 @@ export class ProductionSheetComponent implements OnInit {
     try {
       const raw = localStorage.getItem(key);
       if (raw) {
-        const saved = JSON.parse(raw) as Array<{ key: string; cost: number; manualOverride: boolean; overrideReason?: string; lastUpdatedBy?: string; lastUpdatedAt?: string; supplierId: number | null }>;
-        this.selectedJobSupplierId = saved.find(item => item.supplierId != null)?.supplierId ?? null;
+        const saved = JSON.parse(raw) as Array<{ key: string; cost: number; manualOverride: boolean; overrideReason?: string; lastUpdatedBy?: string; lastUpdatedAt?: string }>;
         for (const item of saved) {
           const row = this.costStages.find(r => r.key === item.key);
           if (row) {
-            row.supplierId = this.selectedJobSupplierId;
             row.manualOverride = !!item.manualOverride;
             row.overrideReason = item.overrideReason || '';
             row.lastUpdatedBy = item.lastUpdatedBy || '';
@@ -5868,44 +5247,20 @@ export class ProductionSheetComponent implements OnInit {
   }
 
   private resetCostStageOverrides(): void {
-    this.selectedJobSupplierId = null;
     this.extSpecs = this.createDefaultExtSpecs();
-    this.marginConfig = { overheadAmount: 0, profitPercent: 20, taxPercent: 0, discountAmount: 0 };
     for (const row of this.costStages) {
       row.manualOverride = false;
       row.overrideReason = '';
       row.lastUpdatedBy = '';
       row.lastUpdatedAt = '';
-      row.supplierId = null;
       row.autoCost = 0;
       row.cost = 0;
     }
   }
 
-  createSupplierBillForJob(): void {
-    this.persistCostAssignments();
-    const v = this.jobSheetForm.value;
-    const activeStageLabels = this.costStages
-      .filter(r => (Number(r.cost) || 0) > 0)
-      .map(r => r.label);
-    const stageSummary = activeStageLabels.length > 0 ? activeStageLabels.join(', ') : 'Production Job';
-
-    this.router.navigate(['/admin/procurement/supplier-bills/create'], {
-      queryParams: {
-        supplierId: this.selectedJobSupplierId || '',
-        jobCard: (v.jobCardNumber || '').trim(),
-        clientName: (v.customerName || '').trim(),
-        jobName: (v.jobName || '').trim(),
-        stage: stageSummary,
-        amount: Math.round(this.totalEstimatedJobCost * 100) / 100
-      }
-    });
-  }
-
   get totalEstimatedJobCost(): number {
     const stagesSum = this.costStages.reduce((sum, r) => sum + (Number(r.cost) || 0), 0);
-    const overhead = Math.max(0, Number(this.marginConfig.overheadAmount) || 0);
-    return Math.round((stagesSum + overhead) * 100) / 100;
+    return Math.round(stagesSum * 100) / 100;
   }
 
   private buildSelectedCostItems(): SelectedCostItem[] {
@@ -5931,19 +5286,24 @@ export class ProductionSheetComponent implements OnInit {
     const paperRow = stage('paper');
     if (paperRow && paperRow.detail !== 'Not selected') {
       const wastagePct = Math.min(50, Math.max(0, Number(this.extSpecs.wastagePercent) || 0));
-      const effectiveSheets = qty > 0 ? Math.ceil(qty * (1 + wastagePct / 100)) : 0;
-      const basePaperCost = effectiveSheets > 0
-        ? round((Number(paperRow.autoCost) || 0) * qty / effectiveSheets)
+      const basePaperSheets = this.getBasePaperSheetCount(qty, v.paperSize);
+      const paperWasteSheets = Math.ceil(basePaperSheets * (wastagePct / 100));
+      const effectivePaperSheets = basePaperSheets + paperWasteSheets;
+      const basePaperCost = effectivePaperSheets > 0
+        ? round((Number(paperRow.autoCost) || 0) * basePaperSheets / effectivePaperSheets)
         : Number(paperRow.autoCost) || 0;
       const wastageCost = round((Number(paperRow.autoCost) || 0) - basePaperCost);
       const paperName = [v.paperType, v.gsm ? `${v.gsm} GSM` : '', v.paperSize].filter(Boolean).join(' · ');
+      const baseSheetDetail = this.isA4JobSize(v.paperSize)
+        ? `${basePaperSheets.toLocaleString('en-PK')} parent sheets from ${qty.toLocaleString('en-PK')} A4 pieces`
+        : `${basePaperSheets.toLocaleString('en-PK')} base sheets`;
 
-      add('paper-stock', 'Paper / Stock', `${paperName || 'Selected paper'} · ${qty.toLocaleString('en-PK')} base sheets`, basePaperCost);
+      add('paper-stock', 'Paper / Stock', `${paperName || 'Selected paper'} · ${baseSheetDetail}`, basePaperCost);
       if (wastagePct > 0) {
         add(
           'paper-wastage',
           'Paper Wastage',
-          `${wastagePct}% · ${Math.max(0, effectiveSheets - qty).toLocaleString('en-PK')} extra sheets`,
+          `${wastagePct}% · ${paperWasteSheets.toLocaleString('en-PK')} extra parent sheets`,
           wastageCost
         );
       }
@@ -6111,9 +5471,6 @@ export class ProductionSheetComponent implements OnInit {
       addManualAdjustment(packingRow);
     }
 
-    const overhead = Math.max(0, Number(this.marginConfig.overheadAmount) || 0);
-    if (overhead > 0) add('overhead', 'Overhead', 'Additional production overhead', overhead);
-
     // Preserve an exact match with the authoritative production total, including saved overrides.
     const itemTotal = round(items.reduce((sum, item) => sum + item.cost, 0));
     const balance = round(this.totalEstimatedJobCost - itemTotal);
@@ -6122,35 +5479,6 @@ export class ProductionSheetComponent implements OnInit {
     }
 
     return items;
-  }
-
-  get perPieceEstimatedCost(): number {
-    const qty = Number(this.jobSheetForm?.get('quantity')?.value) || 0;
-    if (qty <= 0) return 0;
-    return Math.round((this.totalEstimatedJobCost / qty) * 100) / 100;
-  }
-
-  get estimatedProfitAmount(): number {
-    const pct = Math.max(0, Number(this.marginConfig.profitPercent) || 0);
-    return Math.round((this.totalEstimatedJobCost * (pct / 100)) * 100) / 100;
-  }
-
-  get estimatedSellingPrice(): number {
-    const discount = Math.max(0, Number(this.marginConfig.discountAmount) || 0);
-    const subtotalAfterDisc = Math.max(0, this.totalEstimatedJobCost + this.estimatedProfitAmount - discount);
-    const taxPct = Math.max(0, Number(this.marginConfig.taxPercent) || 0);
-    const taxAmt = subtotalAfterDisc * (taxPct / 100);
-    return Math.round((subtotalAfterDisc + taxAmt) * 100) / 100;
-  }
-
-  get sellingPricePerPiece(): number {
-    const qty = Number(this.jobSheetForm?.get('quantity')?.value) || 0;
-    if (qty <= 0) return 0;
-    return Math.round((this.estimatedSellingPrice / qty) * 100) / 100;
-  }
-
-  get totalSupplierAssignedCost(): number {
-    return this.selectedJobSupplierId ? this.totalEstimatedJobCost : 0;
   }
 
   get formVal() {
@@ -6272,7 +5600,6 @@ export class ProductionSheetComponent implements OnInit {
 
     this.syncDropdownStatesFromForm();
     this.restoreCostAssignments(s.jobCardNumber, s.costSnapshotJson);
-    if (this.selectedMachineOption) this.extSpecs.plateSizeCode = this.selectedMachineOption;
     this.restorePrintingColorSelections(s);
     this.syncPrintingColorSelections();
     this.extSpecs.bindingFinishingEnabled =

@@ -91,93 +91,11 @@ export interface PrintingMachinePrice {
   updatedAt: string;
 }
 
-export interface CalculateJobSheetCostRequest {
-  quantity: number;
-  paperSize?: string;
-  paperType?: string;
-  gsm?: number | null;
-  wastagePercent?: number | null;
-
-  printingSheetSize?: string;
-  sheetLengthInches?: number | null;
-  sheetWidthInches?: number | null;
-  printingColors?: string;
-  plateType?: string;
-  printingColorType?: string;
-  customInkNames?: string;
-  printingSide?: string;
-  printingMethod?: string;
-  printingMethodOther?: string;
-  customMethodRate?: number | null;
-  customMethodSetup?: number | null;
-  printingMachine?: string;
-  customMachinePrintRate?: number | null;
-  customMachinePlateRate?: number | null;
-  customMachineSetup?: number | null;
-  includeOperatorLabour?: boolean;
-  operatorShifts?: number | null;
-  rushSurcharge?: number | null;
-
-  lamination?: string;
-  laminationOther?: string;
-  laminationSides?: string;
-  customLaminationRate?: number | null;
-
-  dieCutting?: string;
-  dieToolRequired?: boolean;
-  dieToolCost?: number | null;
-  dieCuttingQuantity?: number | null;
-  dieWastage?: number | null;
-  customDieRate?: number | null;
-
-  binding?: string;
-  bindingOther?: string;
-  bindingQuantity?: number | null;
-  customBindingRate?: number | null;
-  bindingSetupCost?: number | null;
-
-  uvCoating?: string;
-  uvCoatedAreaSqFt?: number | null;
-  uvCoatedSides?: number | null;
-  uvSetupCharge?: number | null;
-  customUvRate?: number | null;
-
-  packing?: string;
-  packingUnitsCount?: number | null;
-  customPackingRate?: number | null;
-  deliveryCharges?: number | null;
-
-  overheadAmount: number;
-  profitPercent: number;
-  taxPercent: number;
-  discountAmount: number;
-}
-
-export interface CalculatedStageResult {
-  key: string;
-  label: string;
-  detail: string;
-  autoCost: number;
-}
-
-export interface CalculateJobSheetCostResponse {
-  requiredPlates: number;
-  sheetAreaSqFt: number;
-  stages: CalculatedStageResult[];
-  totalProductionCost: number;
-  costPerPiece: number;
-  profitAmount: number;
-  taxAmount: number;
-  estimatedSellingPrice: number;
-  sellingPricePerPiece: number;
-}
-
 @Injectable({
   providedIn: 'root'
 })
 export class ProductionJobSheetService {
   private http = inject(HttpClient);
-
   private get baseUrl(): string {
     if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
       return 'http://localhost:5282/api';
@@ -269,7 +187,4 @@ export class ProductionJobSheetService {
     return this.http.delete<void>(`${this.apiUrl}/printing-machine-prices/${id}`).pipe(timeout(15000));
   }
 
-  calculateJobCost(request: CalculateJobSheetCostRequest): Observable<CalculateJobSheetCostResponse> {
-    return this.http.post<CalculateJobSheetCostResponse>(`${this.apiUrl}/calculate-cost`, request).pipe(timeout(15000));
-  }
 }
