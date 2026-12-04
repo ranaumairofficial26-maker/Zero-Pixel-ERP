@@ -136,6 +136,64 @@ public class AccountingPostingService : IAccountingPostingService
         return all.FirstOrDefault(a => a.Id == id);
     }
 
+    public async Task<ChartOfAccountDto> CreateChartOfAccountAsync(CreateChartOfAccountDto dto, CancellationToken ct = default)
+    {
+        var code = dto.Code?.Trim() ?? string.Empty;
+        var name = dto.Name?.Trim() ?? string.Empty;
+        var category = dto.Category?.Trim().ToUpperInvariant() ?? string.Empty;
+        var allowedCategories = new[] { "ASSETS", "LIABILITIES", "EQUITY", "INCOME", "EXPENSES" };
+
+        if (string.IsNullOrWhiteSpace(code))
+            throw new ArgumentException("Account code is required.");
+        if (code.Length > 20)
+            throw new ArgumentException("Account code cannot exceed 20 characters.");
+        if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-Za-z0-9.-]+$"))
+            throw new ArgumentException("Account code may contain only letters, numbers, dots, and hyphens.");
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Account name is required.");
+        if (name.Length > 150)
+            throw new ArgumentException("Account name cannot exceed 150 characters.");
+        if (!allowedCategories.Contains(category))
+            throw new ArgumentException("Invalid account category.");
+        if ((dto.Description?.Trim().Length ?? 0) > 500)
+            throw new ArgumentException("Description cannot exceed 500 characters.");
+
+        var normalizedCode = code.ToUpperInvariant();
+        if (await _db.ChartOfAccounts.AnyAsync(a => a.Code.ToUpper() == normalizedCode, ct))
+            throw new InvalidOperationException($"Account code '{code}' already exists. Please use a unique code.");
+
+        var displayOrder = (await _db.ChartOfAccounts
+            .Where(a => a.Category == category)
+            .MaxAsync(a => (int?)a.DisplayOrder, ct) ?? 0) + 1;
+        var now = DateTime.UtcNow;
+        var entity = new ChartOfAccount
+        {
+            Code = normalizedCode,
+            Name = name,
+            Category = category,
+            NormalBalance = category is "ASSETS" or "EXPENSES" ? "Debit" : "Credit",
+            IsContra = false,
+            IsControl = false,
+            Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim(),
+            IsActive = true,
+            DisplayOrder = displayOrder,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        _db.ChartOfAccounts.Add(entity);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException($"Account code '{code}' already exists. Please use a unique code.", ex);
+        }
+
+        return (await GetChartOfAccountByIdAsync(entity.Id, ct))!;
+    }
+
     public async Task<ChartOfAccountDto> UpdateAccountMetadataAsync(long id, UpdateChartOfAccountDto dto, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(dto.Name))
@@ -535,6 +593,7 @@ public class AccountingPostingService : IAccountingPostingService
         var bill = await _db.SupplierBills
             .AsNoTracking()
             .Include(b => b.Supplier)
+            .Include(b => b.Items)
             .FirstOrDefaultAsync(b => b.Id == billId, ct);
         if (bill == null || bill.TotalAmount <= 0m || bill.Status == "Cancelled") return null;
 
@@ -546,6 +605,32 @@ public class AccountingPostingService : IAccountingPostingService
         var ap = await RequireAccountByCodeAsync("2000", ct);
         var supName = bill.Supplier?.SupplierName ?? $"Supplier #{bill.SupplierId}";
         var amt = Math.Round(bill.TotalAmount, 2);
+        var liabilityAmounts = bill.Items.Count > 0
+            ? bill.Items
+                .GroupBy(i => i.AccountId ?? ap.Id)
+                .ToDictionary(g => g.Key, g => Math.Round(g.Sum(i => i.Amount), 2))
+            : new Dictionary<long, decimal> { [ap.Id] = amt };
+        var liabilityAccounts = await _db.ChartOfAccounts
+            .AsNoTracking()
+            .Where(a => liabilityAmounts.Keys.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, ct);
+        var lines = new List<JournalLine>
+        {
+            new() { AccountId = cogs.Id, Description = $"Production/Material Cost — {supName} ({bill.InternalBillNumber})", Debit = amt, Credit = 0m, LineOrder = 1 }
+        };
+        var lineOrder = 2;
+        foreach (var liability in liabilityAmounts.OrderBy(x => liabilityAccounts.GetValueOrDefault(x.Key)?.Code))
+        {
+            var account = liabilityAccounts.GetValueOrDefault(liability.Key) ?? ap;
+            lines.Add(new JournalLine
+            {
+                AccountId = account.Id,
+                Description = $"{account.Name} — {supName}",
+                Debit = 0m,
+                Credit = liability.Value,
+                LineOrder = lineOrder++
+            });
+        }
 
         return await PersistAutoEntryAsync(
             sourceModule: "Procurement",
@@ -557,11 +642,7 @@ public class AccountingPostingService : IAccountingPostingService
             txDate: bill.BillDate,
             description: $"Supplier Bill {bill.InternalBillNumber} ({bill.SupplierInvoiceNumber}) — {supName}",
             postedBy: postedBy,
-            lines: new List<JournalLine>
-            {
-                new() { AccountId = cogs.Id, Description = $"Production/Material Cost — {supName} ({bill.InternalBillNumber})", Debit = amt, Credit = 0m, LineOrder = 1 },
-                new() { AccountId = ap.Id, Description = $"Accounts Payable — {supName}", Debit = 0m, Credit = amt, LineOrder = 2 }
-            },
+            lines: lines,
             ct: ct);
     }
 

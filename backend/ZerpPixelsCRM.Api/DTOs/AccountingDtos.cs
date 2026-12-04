@@ -23,6 +23,15 @@ public class UpdateChartOfAccountDto
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
 }
+
+public class CreateChartOfAccountDto
+{
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string? Description { get; set; }
+}
+
 public class AccountDetails
 {
     public long AccountId { get; set; }

@@ -28,10 +28,10 @@ export interface FinanceReceiptsListResponse {
 export interface ReceiptSummary {
   schemaReady: boolean;
   periodLabel: string;
-  totalReceiptsThisMonth: FinanceMetric;
-  cashReceiptsThisMonth: FinanceMetric;
-  bankReceiptsThisMonth: FinanceMetric;
-  receiptsCountThisMonth: number;
+  totalReceipts: FinanceMetric;
+  cashReceipts: FinanceMetric;
+  bankReceipts: FinanceMetric;
+  receiptsCount: number;
   totalOutstandingReceivables: FinanceMetric;
 }
 

@@ -29,11 +29,12 @@ public class CreateSupplierBillValidator : AbstractValidator<CreateSupplierBillR
                 .NotEmpty().WithMessage("Item description is required.")
                 .MaximumLength(500).WithMessage("Item description cannot exceed 500 characters.");
 
-            item.RuleFor(i => i.Quantity)
-                .GreaterThan(0).WithMessage("Item quantity must be greater than zero.");
+            item.RuleFor(i => i.AccountId)
+                .NotNull().WithMessage("Liability account code is required.")
+                .GreaterThan(0).WithMessage("Please select a valid liability account code.");
 
-            item.RuleFor(i => i.Rate)
-                .GreaterThanOrEqualTo(0).WithMessage("Item rate cannot be negative.");
+            item.RuleFor(i => i.Amount)
+                .GreaterThan(0).WithMessage("Item amount must be greater than zero.");
         });
     }
 }
@@ -64,11 +65,12 @@ public class UpdateSupplierBillValidator : AbstractValidator<UpdateSupplierBillR
                 .NotEmpty().WithMessage("Item description is required.")
                 .MaximumLength(500).WithMessage("Item description cannot exceed 500 characters.");
 
-            item.RuleFor(i => i.Quantity)
-                .GreaterThan(0).WithMessage("Item quantity must be greater than zero.");
+            item.RuleFor(i => i.AccountId)
+                .NotNull().WithMessage("Liability account code is required.")
+                .GreaterThan(0).WithMessage("Please select a valid liability account code.");
 
-            item.RuleFor(i => i.Rate)
-                .GreaterThanOrEqualTo(0).WithMessage("Item rate cannot be negative.");
+            item.RuleFor(i => i.Amount)
+                .GreaterThan(0).WithMessage("Item amount must be greater than zero.");
         });
     }
 }

@@ -79,10 +79,54 @@ import { ToastService } from '../../../../../core/services/toast.service';
                     <button type="button" class="btn-edit-link" (click)="openEditModal(acc)">Edit</button>
                   </td>
                 </tr>
+                <tr class="add-account-row">
+                  <td colspan="4">
+                    <button type="button" class="btn-add-account" (click)="openAddModal(cat)">
+                      + Add {{ categoryLabel(cat) }} Account
+                    </button>
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
         </section>
+      </div>
+
+      <!-- ADD ACCOUNT MODAL -->
+      <div class="modal-backdrop" *ngIf="showAddModal()" (click)="closeAddModal()">
+        <div class="modal-card" (click)="$event.stopPropagation()">
+          <div class="modal-head">
+            <h3>Add {{ categoryLabel(addingCategory()!) }} Account</h3>
+            <button type="button" class="btn-close-x" (click)="closeAddModal()">&times;</button>
+          </div>
+          <div class="modal-body">
+            <div class="info-note">
+              Category: <strong>{{ addingCategory() }}</strong> &middot;
+              Normal balance: <strong>{{ defaultNormalBalance(addingCategory()!) }}</strong>.
+              Account code must be unique.
+            </div>
+            <div class="field">
+              <label>Unique Account Code *</label>
+              <input type="text" maxlength="20" class="form-ctrl" [(ngModel)]="addForm.code"
+                placeholder="Enter a unique code" />
+            </div>
+            <div class="field">
+              <label>Account Name *</label>
+              <input type="text" maxlength="150" class="form-ctrl" [(ngModel)]="addForm.name"
+                placeholder="Enter account name" />
+            </div>
+            <div class="field">
+              <label>Description (Optional)</label>
+              <textarea rows="3" maxlength="500" class="form-ctrl" [(ngModel)]="addForm.description"></textarea>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn-outline" (click)="closeAddModal()" [disabled]="addSaving()">Cancel</button>
+            <button type="button" class="btn-primary" (click)="saveNewAccount()" [disabled]="addSaving()">
+              {{ addSaving() ? 'Adding...' : 'Add Account' }}
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- SAFE METADATA EDIT MODAL (Code, Category, Control & Balance are protected) -->
@@ -186,6 +230,8 @@ import { ToastService } from '../../../../../core/services/toast.service';
     .acc-balance { text-align: right; font-weight: 600; white-space: nowrap; }
     .btn-edit-link { background: transparent; border: none; color: #1e3a8a; font-weight: 700; cursor: pointer; margin-left: 0.5rem; }
     .btn-ledger-link { background: #f0f9ff; border: 1px solid #bae6fd; color: #0369a1; font-size: 0.76rem; font-weight: 700; padding: 3px 9px; border-radius: 6px; cursor: pointer; }
+    .add-account-row td { padding: 0.65rem 1.25rem !important; background: #f8fafc; text-align: center; }
+    .btn-add-account { width: 100%; padding: 0.5rem 0.75rem; border: 1px dashed #60a5fa; border-radius: 7px; background: #eff6ff; color: #1d4ed8; font-size: 0.8rem; font-weight: 700; cursor: pointer; &:hover { background: #dbeafe; } }
     .modal-backdrop { position: fixed; inset: 0; z-index: 1050; background: rgba(15,23,42,0.5); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 1rem; }
     .modal-card { width: 100%; max-width: 460px; background: #fff; border-radius: 14px; overflow: hidden; }
     .modal-wide { max-width: 920px; max-height: 85vh; display: flex; flex-direction: column; }
@@ -207,10 +253,14 @@ export class FinanceChartOfAccountsComponent implements OnInit {
   categories = ACCOUNT_CATEGORIES;
   searchTerm = signal<string>('');
   showModal = signal<boolean>(false);
+  showAddModal = signal<boolean>(false);
+  addSaving = signal<boolean>(false);
+  addingCategory = signal<AccountCategory | null>(null);
   activeLedger = signal<AccountLedgerResponse | null>(null);
 
   editingId: number | null = null;
   form = { code: '', name: '', description: '', isActive: true };
+  addForm = { code: '', name: '', description: '' };
 
   ngOnInit(): void {
     this.store.syncFromBackend();
@@ -221,6 +271,87 @@ export class FinanceChartOfAccountsComponent implements OnInit {
     return this.store.getAccountsByCategory(cat).filter(a =>
       !q || a.code.toLowerCase().includes(q) || a.name.toLowerCase().includes(q)
     );
+  }
+
+  categoryLabel(category: AccountCategory): string {
+    const labels: Record<AccountCategory, string> = {
+      ASSETS: 'Asset',
+      LIABILITIES: 'Liability',
+      EQUITY: 'Equity',
+      INCOME: 'Income',
+      EXPENSES: 'Expense'
+    };
+    return labels[category];
+  }
+
+  defaultNormalBalance(category: AccountCategory): 'Debit' | 'Credit' {
+    return category === 'ASSETS' || category === 'EXPENSES' ? 'Debit' : 'Credit';
+  }
+
+  openAddModal(category: AccountCategory): void {
+    this.addingCategory.set(category);
+    this.addForm = {
+      code: this.suggestNextCode(category),
+      name: '',
+      description: ''
+    };
+    this.showAddModal.set(true);
+  }
+
+  closeAddModal(): void {
+    if (this.addSaving()) return;
+    this.showAddModal.set(false);
+    this.addingCategory.set(null);
+  }
+
+  saveNewAccount(): void {
+    const category = this.addingCategory();
+    const code = this.addForm.code.trim();
+    const name = this.addForm.name.trim();
+    if (!category || !code || !name) {
+      this.toast.error('Unique account code and account name are required.');
+      return;
+    }
+    if (!/^[A-Za-z0-9.-]+$/.test(code)) {
+      this.toast.error('Account code may contain only letters, numbers, dots, and hyphens.');
+      return;
+    }
+    if (this.store.accounts().some(a => a.code.toLowerCase() === code.toLowerCase())) {
+      this.toast.error(`Account code '${code}' already exists. Please use a unique code.`);
+      return;
+    }
+
+    this.addSaving.set(true);
+    this.store.createAccount({
+      code,
+      name,
+      category,
+      description: this.addForm.description.trim() || null
+    }).subscribe({
+      next: (created) => {
+        this.toast.success(`${created.code} - ${created.name} added successfully.`);
+        this.addSaving.set(false);
+        this.showAddModal.set(false);
+        this.addingCategory.set(null);
+      },
+      error: (err) => {
+        this.addSaving.set(false);
+        this.toast.error(err?.error?.message || 'Failed to add account.');
+      }
+    });
+  }
+
+  private suggestNextCode(category: AccountCategory): string {
+    const numericCodes = this.store.getAccountsByCategory(category)
+      .map(a => Number(a.code))
+      .filter(code => Number.isInteger(code));
+    if (numericCodes.length > 0) {
+      let candidate = Math.max(...numericCodes) + 10;
+      const usedCodes = new Set(this.store.accounts().map(a => a.code.toLowerCase()));
+      while (usedCodes.has(String(candidate).toLowerCase())) candidate += 10;
+      return String(candidate);
+    }
+    return '';
   }
 
   openEditModal(acc: LedgerAccount): void {

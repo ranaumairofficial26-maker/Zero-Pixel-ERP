@@ -21,7 +21,8 @@ export const FINANCE_DEPARTMENT_ROUTES: Routes = [
   },
   {
     path: 'sales/invoices',
-    loadComponent: () => import('./pages/sales/invoices/finance-sales-invoices.component').then(m => m.FinanceSalesInvoicesComponent)
+    redirectTo: 'sales/customers',
+    pathMatch: 'full'
   },
   {
     path: 'sales/invoices/:id',
@@ -62,7 +63,8 @@ export const FINANCE_DEPARTMENT_ROUTES: Routes = [
   },
   {
     path: 'purchases/payments',
-    loadComponent: () => import('./pages/purchases/payments/finance-payments.component').then(m => m.FinancePaymentsComponent)
+    redirectTo: 'purchases/suppliers',
+    pathMatch: 'full'
   },
   {
     path: 'purchases/payments/create',

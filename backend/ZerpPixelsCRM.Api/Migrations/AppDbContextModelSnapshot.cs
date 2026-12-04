@@ -471,6 +471,10 @@ namespace ZerpPixelsCRM.Api.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<long?>("AccountId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("account_id");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamptz")
                         .HasColumnName("created_at");
@@ -493,6 +497,10 @@ namespace ZerpPixelsCRM.Api.Migrations
                     b.Property<decimal>("Quantity")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("quantity");
+
+                    b.Property<long?>("ProductionJobSheetId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("production_job_sheet_id");
 
                     b.Property<decimal>("Rate")
                         .HasColumnType("numeric(18,2)")
@@ -2272,6 +2280,10 @@ namespace ZerpPixelsCRM.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("ProductionJobSheetId");
+
                     b.HasIndex("SupplierBillId");
 
                     b.ToTable("supplier_bill_items", (string)null);
@@ -2825,11 +2837,25 @@ namespace ZerpPixelsCRM.Api.Migrations
 
             modelBuilder.Entity("ZerpPixelsCRM.Api.Entities.SupplierBillItem", b =>
                 {
+                    b.HasOne("ZerpPixelsCRM.Api.Entities.ChartOfAccount", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ZerpPixelsCRM.Api.Entities.ProductionJobSheet", "ProductionJobSheet")
+                        .WithMany()
+                        .HasForeignKey("ProductionJobSheetId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("ZerpPixelsCRM.Api.Entities.SupplierBill", "SupplierBill")
                         .WithMany("Items")
                         .HasForeignKey("SupplierBillId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Account");
+
+                    b.Navigation("ProductionJobSheet");
 
                     b.Navigation("SupplierBill");
                 });

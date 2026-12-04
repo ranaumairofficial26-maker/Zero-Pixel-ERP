@@ -33,7 +33,7 @@
         <span class="section-badge">A</span>
         <div>
           <h2 class="section-title">Purchase Order Information</h2>
-          <p class="section-subtitle">Select supplier, optional supplier quote reference, and optional printing job.</p>
+          <p class="section-subtitle">Select supplier and optional printing job.</p>
         </div>
       </div>
 
@@ -115,37 +115,6 @@
         </div>
       </div>
 
-      <!-- Optional Reference Supplier Quote -->
-      <div class="selector-block">
-        <div class="form-group">
-          <label class="field-label" for="quoteSearch">Reference Supplier Quote (Optional)</label>
-          <div class="searchable-row">
-            <input
-              id="quoteSearch"
-              type="text"
-              class="form-control"
-              [(ngModel)]="quoteSearchTerm"
-              [ngModelOptions]="{ standalone: true }"
-              [disabled]="!poForm.get('supplierId')?.value"
-              placeholder="Search quotes for selected supplier..."
-            />
-            <select
-              class="form-control"
-              formControlName="supplierQuoteId"
-              (change)="onQuoteSelected()"
-              [attr.disabled]="!poForm.get('supplierId')?.value ? true : null"
-            >
-              <option [ngValue]="null">-- None (Create without Quote) --</option>
-              <option *ngFor="let q of eligibleQuotesForSupplier" [ngValue]="q.id">
-                {{ q.quoteNumber }} — Rs. {{ q.totalAmount | number:'1.2-2' }} ({{ q.quoteDate | date:'mediumDate' }})
-              </option>
-            </select>
-          </div>
-          <span class="field-hint">
-            Selecting a quote copies its items into this PO for review; the original Supplier Quote remains unchanged.
-          </span>
-        </div>
-      </div>
     </div>
 
     <!-- SECTION B: PURCHASE ORDER ITEMS -->

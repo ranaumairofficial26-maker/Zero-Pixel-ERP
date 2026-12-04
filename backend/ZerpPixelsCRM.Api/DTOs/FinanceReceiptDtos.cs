@@ -21,7 +21,7 @@ public class CreateReceiptRequestDto
 
     [Required]
     [MaxLength(30)]
-    public string PaymentMethod { get; set; } = "Cash"; // Cash | Bank Transfer
+    public string PaymentMethod { get; set; } = "Cash";
 
     public long? ReceivingAccountId { get; set; }
 
@@ -92,10 +92,10 @@ public class ReceiptSummaryDto
 {
     public bool SchemaReady { get; set; } = true;
     public string PeriodLabel { get; set; } = string.Empty;
-    public FinanceMetricDto TotalReceiptsThisMonth { get; set; } = new();
-    public FinanceMetricDto CashReceiptsThisMonth { get; set; } = new();
-    public FinanceMetricDto BankReceiptsThisMonth { get; set; } = new();
-    public int ReceiptsCountThisMonth { get; set; }
+    public FinanceMetricDto TotalReceipts { get; set; } = new();
+    public FinanceMetricDto CashReceipts { get; set; } = new();
+    public FinanceMetricDto BankReceipts { get; set; } = new();
+    public int ReceiptsCount { get; set; }
     public FinanceMetricDto TotalOutstandingReceivables { get; set; } = new();
 }
 

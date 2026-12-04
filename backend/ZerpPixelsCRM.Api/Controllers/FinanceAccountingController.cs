@@ -40,6 +40,26 @@ public class FinanceAccountingController : ControllerBase
         return Ok(acc);
     }
 
+    [HttpPost("chart-of-accounts")]
+    public async Task<ActionResult<ChartOfAccountDto>> CreateChartOfAccount(
+        [FromBody] CreateChartOfAccountDto dto,
+        CancellationToken ct)
+    {
+        try
+        {
+            var created = await _accounting.CreateChartOfAccountAsync(dto, ct);
+            return CreatedAtAction(nameof(GetChartOfAccountById), new { id = created.Id }, created);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+
     [HttpPut("chart-of-accounts/{id:long}")]
     public async Task<ActionResult<ChartOfAccountDto>> UpdateAccountMetadata(
         long id,

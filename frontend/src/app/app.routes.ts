@@ -100,22 +100,6 @@ export const routes: Routes = [
         loadComponent: () => import('./features/procurement/pages/supplier-profile/supplier-profile.component').then(m => m.SupplierProfileComponent)
       },
       {
-        path: 'procurement/supplier-quotes',
-        loadComponent: () => import('./features/procurement/pages/supplier-quotes/supplier-quotes.component').then(m => m.SupplierQuotesComponent)
-      },
-      {
-        path: 'procurement/supplier-quotes/create',
-        loadComponent: () => import('./features/procurement/pages/supplier-quote-form/supplier-quote-form.component').then(m => m.SupplierQuoteFormComponent)
-      },
-      {
-        path: 'procurement/supplier-quotes/edit/:id',
-        loadComponent: () => import('./features/procurement/pages/supplier-quote-form/supplier-quote-form.component').then(m => m.SupplierQuoteFormComponent)
-      },
-      {
-        path: 'procurement/supplier-quotes/:id',
-        loadComponent: () => import('./features/procurement/pages/supplier-quote-view/supplier-quote-view.component').then(m => m.SupplierQuoteViewComponent)
-      },
-      {
         path: 'procurement/purchase-orders',
         loadComponent: () => import('./features/procurement/pages/purchase-orders/purchase-orders.component').then(m => m.PurchaseOrdersComponent)
       },

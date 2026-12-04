@@ -1,18 +1,9 @@
 <div class="fsi-page">
   <header class="fsi-header">
     <div>
-      <nav class="fc-breadcrumb" aria-label="Breadcrumb">
-        <span>Finance Department</span>
-        <span class="sep">/</span>
-        <span>Sales</span>
-        <span class="sep">/</span>
-        <span class="current">Sales Invoices</span>
-      </nav>
-      <h1 class="page-title">Sales Invoices</h1>
-      <p class="page-sub">Manage sales invoices, customer receivables and payment status.</p>
+      <h2 class="page-title">Sales Invoice Dashboard</h2>
+      <p class="page-sub">Customer invoices, receivables and payment status.</p>
     </div>
-
-    <a routerLink="/admin/invoices/create" class="btn-primary">Create Invoice</a>
   </header>
 
   @if (loading() && !summary() && !listResponse()) {

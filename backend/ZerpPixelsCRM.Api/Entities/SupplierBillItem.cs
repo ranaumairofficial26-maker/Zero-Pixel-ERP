@@ -31,6 +31,14 @@ public class SupplierBillItem
     [Column("amount")]
     public decimal Amount { get; set; }
 
+    [Column("account_id")]
+    public long? AccountId { get; set; }
+
+    [Column("production_job_sheet_id")]
+    public long? ProductionJobSheetId { get; set; }
+
     public virtual SupplierBill? SupplierBill { get; set; }
+    public virtual ChartOfAccount? Account { get; set; }
+    public virtual ProductionJobSheet? ProductionJobSheet { get; set; }
 }
 

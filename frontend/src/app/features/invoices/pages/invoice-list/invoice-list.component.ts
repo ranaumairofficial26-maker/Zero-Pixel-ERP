@@ -44,7 +44,6 @@ export class InvoiceListComponent implements OnInit {
 
   // Share Modal State
   invoiceToShare: ShareableInvoice | null = null;
-  markingPaidId: number | null = null;
   reversingPaidId: number | null = null;
   invoiceToReverse: InvoiceListItem | null = null;
 
@@ -258,67 +257,8 @@ export class InvoiceListComponent implements OnInit {
     return Math.round((legacyAdv + directAdv) * 100) / 100;
   }
 
-  getStatusBadge(inv: InvoiceListItem): { label: string; class: string } {
-    if (inv.balance <= 0) {
-      return { label: 'Paid', class: 'status-paid' };
-    }
-    if (this.getActualAdvance(inv) > 0 && inv.balance > 0) {
-      return { label: 'Partial', class: 'status-partial' };
-    }
-    return { label: 'Unpaid', class: 'status-unpaid' };
-  }
-
-  markAsPaid(inv: InvoiceListItem): void {
-    if (this.markingPaidId !== null || inv.balance <= 0) return;
-
-    this.markingPaidId = inv.id;
-    this.cdr.markForCheck();
-    this.cdr.detectChanges();
-
-    this.invoiceService.getInvoice(inv.id).pipe(
-      switchMap((fullInv) =>
-        this.invoiceService.updateInvoice(inv.id, {
-          customerId: fullInv.customerId,
-          invoiceDate: fullInv.invoiceDate,
-          ntnNumber: fullInv.ntnNumber || null,
-          clientPoNumber: fullInv.clientPoNumber || null,
-          advance: fullInv.total,
-          previousBalance: fullInv.previousBalance ?? null,
-          notes: fullInv.notes || null,
-          items: (fullInv.items || []).map(it => ({
-            grNumber: it.grNumber || null,
-            description: it.description,
-            quantity: it.quantity,
-            rate: it.rate
-          }))
-        })
-      ),
-      finalize(() => {
-        this.markingPaidId = null;
-        this.cdr.markForCheck();
-        this.cdr.detectChanges();
-      })
-    ).subscribe({
-      next: (updated) => {
-        this.invoices = this.invoices.map(item =>
-          item.id === inv.id
-            ? { ...item, advance: updated?.advance ?? item.total, balance: updated?.balance ?? 0 }
-            : item
-        );
-        this.markingPaidId = null;
-        this.toastService.success(`Invoice ${inv.invoiceNumber} marked as Paid.`, 'Payment Updated');
-        this.cdr.markForCheck();
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        console.error('Failed to mark invoice as paid:', err);
-        this.toastService.error('Failed to mark invoice as Paid. Please try again.', 'Update Failed');
-      }
-    });
-  }
-
   openReverseModal(inv: InvoiceListItem): void {
-    if (this.reversingPaidId !== null || this.markingPaidId !== null) return;
+    if (this.reversingPaidId !== null) return;
     if (inv.balance > 0 && this.getActualAdvance(inv) <= 0) return;
     this.invoiceToReverse = inv;
     this.cdr.markForCheck();
@@ -334,7 +274,7 @@ export class InvoiceListComponent implements OnInit {
 
   confirmReversePaid(): void {
     const inv = this.invoiceToReverse;
-    if (!inv || this.reversingPaidId !== null || this.markingPaidId !== null) return;
+    if (!inv || this.reversingPaidId !== null) return;
 
     this.reversingPaidId = inv.id;
     this.cdr.markForCheck();

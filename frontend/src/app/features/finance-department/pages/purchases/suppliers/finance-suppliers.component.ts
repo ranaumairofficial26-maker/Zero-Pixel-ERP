@@ -9,11 +9,12 @@ import {
   FinanceSupplierListResponse,
   FinanceSupplierSummary
 } from './finance-supplier.model';
+import { FinancePaymentsComponent } from '../payments/finance-payments.component';
 
 @Component({
   selector: 'app-finance-suppliers',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, FinancePaymentsComponent],
   templateUrl: './finance-suppliers.component.html',
   styleUrl: './finance-suppliers.component.scss'
 })

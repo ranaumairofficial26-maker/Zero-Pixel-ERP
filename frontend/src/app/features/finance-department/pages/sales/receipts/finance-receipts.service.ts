@@ -25,8 +25,15 @@ export class FinanceReceiptsService {
     return `${this.baseUrl}/finance/receipts`;
   }
 
-  getSummary(): Observable<ReceiptSummary> {
-    return this.http.get<ReceiptSummary>(`${this.apiUrl}/summary`);
+  getSummary(
+    search?: string,
+    customerId?: number | null,
+    fromDate?: string,
+    toDate?: string,
+    status?: string
+  ): Observable<ReceiptSummary> {
+    const params = this.buildFilterParams(search, customerId, fromDate, toDate, status);
+    return this.http.get<ReceiptSummary>(`${this.apiUrl}/summary`, { params });
   }
 
   getReceipts(
@@ -34,23 +41,31 @@ export class FinanceReceiptsService {
     customerId?: number | null,
     fromDate?: string,
     toDate?: string,
-    paymentMethod?: string,
     status?: string,
     page: number = 1,
     pageSize: number = 10
   ): Observable<FinanceReceiptsListResponse> {
-    let params = new HttpParams()
+    const params = this.buildFilterParams(search, customerId, fromDate, toDate, status)
       .set('page', page.toString())
       .set('pageSize', pageSize.toString());
 
+    return this.http.get<FinanceReceiptsListResponse>(this.apiUrl, { params });
+  }
+
+  private buildFilterParams(
+    search?: string,
+    customerId?: number | null,
+    fromDate?: string,
+    toDate?: string,
+    status?: string
+  ): HttpParams {
+    let params = new HttpParams();
     if (search && search.trim()) params = params.set('search', search.trim());
     if (customerId && customerId > 0) params = params.set('customerId', customerId.toString());
     if (fromDate) params = params.set('fromDate', fromDate);
     if (toDate) params = params.set('toDate', toDate);
-    if (paymentMethod && paymentMethod !== 'all') params = params.set('paymentMethod', paymentMethod);
     if (status && status !== 'all') params = params.set('status', status);
-
-    return this.http.get<FinanceReceiptsListResponse>(this.apiUrl, { params });
+    return params;
   }
 
   getOutstandingInvoices(customerId: number): Observable<OutstandingInvoice[]> {

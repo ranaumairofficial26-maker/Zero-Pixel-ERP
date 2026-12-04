@@ -2,12 +2,10 @@ import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { ReactiveFormsModule, FormsModule, FormBuilder, FormGroup, FormArray, Validators } from '@angular/forms';
-import { forkJoin, finalize } from 'rxjs';
+import { finalize } from 'rxjs';
 import { PurchaseOrderService } from '../../services/purchase-order.service';
 import { SupplierService } from '../../services/supplier.service';
-import { SupplierQuoteService } from '../../services/supplier-quote.service';
 import { Supplier, SupplierListItem } from '../../models/supplier.model';
-import { SupplierQuoteListItem } from '../../models/supplier-quote.model';
 import { ToastService } from '../../../../core/services/toast.service';
 
 @Component({
@@ -21,7 +19,6 @@ export class PurchaseOrderFormComponent implements OnInit {
   private fb = inject(FormBuilder);
   private poService = inject(PurchaseOrderService);
   private supplierService = inject(SupplierService);
-  private quoteService = inject(SupplierQuoteService);
   private toastService = inject(ToastService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -40,10 +37,6 @@ export class PurchaseOrderFormComponent implements OnInit {
   selectedSupplier: Supplier | null = null;
   supplierSearchTerm: string = '';
 
-  allQuotes: SupplierQuoteListItem[] = [];
-  quoteSearchTerm: string = '';
-  hasQuoteDerivedItems: boolean = false;
-  private lastSupplierId: number | null = null;
 
   readonly itemPlaceholders = [
     'e.g. Art Card',
@@ -62,7 +55,6 @@ export class PurchaseOrderFormComponent implements OnInit {
 
     this.poForm = this.fb.group({
       supplierId: [null, [Validators.required]],
-      supplierQuoteId: [null],
       projectJobId: [null],
       poDate: [today, [Validators.required]],
       items: this.fb.array([])
@@ -81,19 +73,6 @@ export class PurchaseOrderFormComponent implements OnInit {
       (s.contactPerson || '').toLowerCase().includes(term) ||
       (s.phoneNumber || '').toLowerCase().includes(term)
     );
-  }
-
-  get eligibleQuotesForSupplier(): SupplierQuoteListItem[] {
-    const supId = Number(this.poForm.get('supplierId')?.value);
-    if (!supId) return [];
-    const term = (this.quoteSearchTerm || '').trim().toLowerCase();
-    return this.allQuotes.filter(q => {
-      if (q.supplierId !== supId) return false;
-      if (q.status === 'Cancelled') return false;
-      if (!term) return true;
-      return q.quoteNumber.toLowerCase().includes(term) ||
-        (q.description || '').toLowerCase().includes(term);
-    });
   }
 
   createItemRow(description: string = '', quantity: number = 1, rate: number | null = null): FormGroup {
@@ -144,13 +123,9 @@ export class PurchaseOrderFormComponent implements OnInit {
   }
 
   private loadReferenceData(): void {
-    forkJoin({
-      suppliers: this.supplierService.getSuppliers('', 1, 50),
-      quotes: this.quoteService.getQuotes('', 1, 50)
-    }).subscribe({
-      next: ({ suppliers, quotes }) => {
+    this.supplierService.getSuppliers('', 1, 50).subscribe({
+      next: (suppliers) => {
         this.activeSuppliers = (suppliers.items || []).filter(s => s.status === 'Active');
-        this.allQuotes = quotes.items || [];
         this.checkRouteAndLoadData();
       },
       error: (err) => {
@@ -201,7 +176,6 @@ export class PurchaseOrderFormComponent implements OnInit {
       next: (po) => {
         this.previewPoNumber = po.poNumber;
         this.poStatus = po.status;
-        this.lastSupplierId = po.supplierId;
         const dateStr = po.poDate ? po.poDate.split('T')[0] : '';
 
         if (po.status !== 'Draft') {
@@ -239,7 +213,6 @@ export class PurchaseOrderFormComponent implements OnInit {
 
         this.poForm.patchValue({
           supplierId: po.supplierId,
-          supplierQuoteId: po.supplierQuoteId || null,
           projectJobId: po.projectJobId || null,
           poDate: dateStr
         });
@@ -263,26 +236,6 @@ export class PurchaseOrderFormComponent implements OnInit {
   onSupplierSelected(): void {
     const newSupId = Number(this.poForm.get('supplierId')?.value) || null;
 
-    if (this.lastSupplierId && newSupId !== this.lastSupplierId && (this.poForm.get('supplierQuoteId')?.value || this.hasQuoteDerivedItems)) {
-      const confirmed = confirm(
-        'Changing the supplier will clear the previous supplier quotation reference and any quotation-derived items. Continue?'
-      );
-      if (!confirmed) {
-        this.poForm.patchValue({ supplierId: this.lastSupplierId }, { emitEvent: false });
-        return;
-      }
-
-      this.poForm.patchValue({ supplierQuoteId: null }, { emitEvent: false });
-      if (this.hasQuoteDerivedItems) {
-        this.items.clear();
-        this.addItem();
-        this.hasQuoteDerivedItems = false;
-      }
-    }
-
-    this.lastSupplierId = newSupId;
-    this.quoteSearchTerm = '';
-
     if (!newSupId) {
       this.selectedSupplier = null;
       this.cdr.markForCheck();
@@ -294,31 +247,6 @@ export class PurchaseOrderFormComponent implements OnInit {
         this.selectedSupplier = sup;
         this.cdr.markForCheck();
         this.cdr.detectChanges();
-      }
-    });
-  }
-
-  onQuoteSelected(): void {
-    const quoteId = Number(this.poForm.get('supplierQuoteId')?.value) || null;
-    if (!quoteId) {
-      return;
-    }
-
-    this.quoteService.getQuoteById(quoteId).subscribe({
-      next: (quote) => {
-        if (quote && quote.items && quote.items.length > 0) {
-          this.items.clear();
-          quote.items.forEach(it => {
-            this.items.push(this.createItemRow(it.description, it.quantity, it.rate));
-          });
-          this.hasQuoteDerivedItems = true;
-          this.toastService.info(`Copied ${quote.items.length} item(s) from ${quote.quoteNumber}. You can review and adjust quantities/rates before saving.`, 'Quote Loaded');
-          this.cdr.markForCheck();
-          this.cdr.detectChanges();
-        }
-      },
-      error: () => {
-        this.toastService.error('Failed to load items from the selected Supplier Quote.', 'Load Failed');
       }
     });
   }
@@ -335,7 +263,6 @@ export class PurchaseOrderFormComponent implements OnInit {
     const v = this.poForm.value;
     const basePayload = {
       supplierId: Number(v.supplierId),
-      supplierQuoteId: v.supplierQuoteId ? Number(v.supplierQuoteId) : null,
       projectJobId: v.projectJobId ? Number(v.projectJobId) : null,
       poDate: v.poDate ? new Date(v.poDate).toISOString() : new Date().toISOString(),
       items: (v.items || []).map((it: any) => ({

@@ -9,6 +9,7 @@ public interface IAccountingPostingService
     // Chart of Accounts & Account Ledger
     Task<List<ChartOfAccountDto>> GetChartOfAccountsAsync(CancellationToken ct = default);
     Task<ChartOfAccountDto?> GetChartOfAccountByIdAsync(long id, CancellationToken ct = default);
+    Task<ChartOfAccountDto> CreateChartOfAccountAsync(CreateChartOfAccountDto dto, CancellationToken ct = default);
     Task<ChartOfAccountDto> UpdateAccountMetadataAsync(long id, UpdateChartOfAccountDto dto, CancellationToken ct = default);
     Task<AccountLedgerResponseDto?> GetAccountLedgerAsync(long accountId, CancellationToken ct = default);
 

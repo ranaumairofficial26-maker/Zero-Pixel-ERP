@@ -9,6 +9,7 @@ import { PurchaseOrderService } from '../../services/purchase-order.service';
 import { PurchaseOrderListItem, PurchaseOrder } from '../../models/purchase-order.model';
 import { SupplierBillService } from '../../services/supplier-bill.service';
 import { ProductionJobSheetService, ProductionJobSheet } from '../../../production/services/production-job-sheet.service';
+import { FinanceAccountingStoreService, LedgerAccount } from '../../../finance-department/services/finance-accounting-store.service';
 
 @Component({
   selector: 'app-supplier-bill-form',
@@ -56,11 +57,13 @@ export class SupplierBillFormComponent implements OnInit {
     private supplierService: SupplierService,
     private poService: PurchaseOrderService,
     private jobSheetService: ProductionJobSheetService,
+    private accountingStore: FinanceAccountingStoreService,
     private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
     this.initForm();
+    this.accountingStore.loadAccounts();
     this.loadSuppliers();
     this.loadJobSheets();
 
@@ -161,13 +164,13 @@ export class SupplierBillFormComponent implements OnInit {
     // If first line item is empty, pre-fill it with the linked job sheet info
     if (this.items.length === 1) {
       const first = this.items.at(0);
-      const firstDesc = (first.get('itemDescription')?.value || '').trim();
-      const firstPrice = Number(first.get('unitPrice')?.value) || 0;
+      const firstDesc = (first.get('description')?.value || '').trim();
+      const firstPrice = Number(first.get('amount')?.value) || 0;
       if (!firstDesc && firstPrice === 0) {
         first.patchValue({
-          itemDescription: `${stageLabel} — ${js.jobName} (${js.jobCardNumber}${js.customerName ? ' / ' + js.customerName : ''})`,
-          quantity: 1,
-          unitPrice: estimatedAmount
+          description: `${stageLabel} — ${js.jobName} (${js.jobCardNumber}${js.customerName ? ' / ' + js.customerName : ''})`,
+          productionJobSheetId: js.id,
+          amount: estimatedAmount
         });
       }
     }
@@ -221,7 +224,7 @@ export class SupplierBillFormComponent implements OnInit {
     ].filter(Boolean).join(' ');
 
     this.items.clear();
-    this.addItem(itemDesc, 1, amount);
+    this.addItem(itemDesc, amount, null, this.selectedJobSheetId);
     this.cdr.markForCheck();
   }
 
@@ -257,16 +260,21 @@ export class SupplierBillFormComponent implements OnInit {
     return this.billForm.get('items') as FormArray;
   }
 
-  createItem(desc = '', qty = 1, rate = 0): FormGroup {
+  get liabilityAccounts(): LedgerAccount[] {
+    return this.accountingStore.getAccountsByCategory('LIABILITIES').filter(a => a.isActive);
+  }
+
+  createItem(desc = '', amount = 0, accountId: number | null = null, productionJobSheetId: number | null = null): FormGroup {
     return this.fb.group({
+      accountId: [accountId, [Validators.required]],
       description: [desc, [Validators.required, Validators.maxLength(500)]],
-      quantity: [qty, [Validators.required, Validators.min(0.01)]],
-      rate: [rate, [Validators.required, Validators.min(0)]]
+      productionJobSheetId: [productionJobSheetId],
+      amount: [amount, [Validators.required, Validators.min(0.01)]]
     });
   }
 
-  addItem(desc = '', qty = 1, rate = 0): void {
-    this.items.push(this.createItem(desc, qty, rate));
+  addItem(desc = '', amount = 0, accountId: number | null = null, productionJobSheetId: number | null = null): void {
+    this.items.push(this.createItem(desc, amount, accountId, productionJobSheetId));
   }
 
   removeItem(index: number): void {
@@ -281,9 +289,7 @@ export class SupplierBillFormComponent implements OnInit {
   getItemAmount(index: number): number {
     const item = this.items.at(index);
     if (!item) return 0;
-    const qty = Number(item.get('quantity')?.value) || 0;
-    const rate = Number(item.get('rate')?.value) || 0;
-    return Math.round(qty * rate * 100) / 100;
+    return Math.round((Number(item.get('amount')?.value) || 0) * 100) / 100;
   }
 
   get totalBillAmount(): number {
@@ -399,7 +405,7 @@ export class SupplierBillFormComponent implements OnInit {
         // Clear existing items and copy from PO
         this.items.clear();
         for (const itm of po.items) {
-          this.addItem(itm.description, itm.quantity, itm.rate);
+          this.addItem(itm.description, Math.round(itm.quantity * itm.rate * 100) / 100);
         }
         this.cdr.markForCheck();
         this.cdr.detectChanges();
@@ -458,7 +464,7 @@ export class SupplierBillFormComponent implements OnInit {
           this.items.clear();
           if (bill.items && bill.items.length > 0) {
             for (const itm of bill.items) {
-              this.addItem(itm.description, itm.quantity, itm.rate);
+              this.addItem(itm.description, itm.amount, itm.accountId ?? null, itm.productionJobSheetId ?? null);
             }
           } else {
             this.addItem();
@@ -491,9 +497,12 @@ export class SupplierBillFormComponent implements OnInit {
 
     const raw = this.billForm.getRawValue();
     const itemsPayload = (raw.items || []).map((itm: any) => ({
+      accountId: itm.accountId ? Number(itm.accountId) : null,
+      productionJobSheetId: itm.productionJobSheetId ? Number(itm.productionJobSheetId) : null,
       description: (itm.description || '').trim(),
-      quantity: Number(itm.quantity) || 0,
-      rate: Number(itm.rate) || 0
+      amount: Number(itm.amount) || 0,
+      quantity: 1,
+      rate: Number(itm.amount) || 0
     }));
 
     if (this.isEditMode && this.billId) {

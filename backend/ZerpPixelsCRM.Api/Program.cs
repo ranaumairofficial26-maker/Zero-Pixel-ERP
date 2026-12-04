@@ -71,7 +71,6 @@ builder.Services.AddScoped<IProductionJobSheetDataRepository, ProductionJobSheet
 builder.Services.AddScoped<IPrintingCalculatorRepository, PrintingCalculatorRepository>();
 builder.Services.AddScoped<IInvoiceRepository, InvoiceRepository>();
 builder.Services.AddScoped<ISupplierRepository, SupplierRepository>();
-builder.Services.AddScoped<ISupplierQuoteRepository, SupplierQuoteRepository>();
 builder.Services.AddScoped<IPurchaseOrderRepository, PurchaseOrderRepository>();
 builder.Services.AddScoped<ISupplierBillRepository, SupplierBillRepository>();
 builder.Services.AddScoped<ISupplierPaymentRepository, SupplierPaymentRepository>();
@@ -92,7 +91,6 @@ builder.Services.AddScoped<IPrintingCalculatorService, PrintingCalculatorService
 builder.Services.AddScoped<IInvoiceService, InvoiceService>();
 builder.Services.AddScoped<ZerpPixelsCRM.Api.Services.InvoiceBackupService>();
 builder.Services.AddScoped<ISupplierService, SupplierService>();
-builder.Services.AddScoped<ISupplierQuoteService, SupplierQuoteService>();
 builder.Services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
 builder.Services.AddScoped<ISupplierBillService, SupplierBillService>();
 builder.Services.AddScoped<ISupplierPaymentService, SupplierPaymentService>();

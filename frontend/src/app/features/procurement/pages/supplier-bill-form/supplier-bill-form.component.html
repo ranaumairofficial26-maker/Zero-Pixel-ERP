@@ -251,7 +251,7 @@
         <div class="section-heading-row">
           <div>
             <h2>Section B — Supplier Bill Items</h2>
-            <span class="sub">Verify quantities and rates against the actual supplier invoice.</span>
+            <span class="sub">Assign each amount to a Liability account and optionally link it with Production.</span>
           </div>
           <button type="button" class="btn btn-outline btn-sm" (click)="addItem()">
             + Add Item
@@ -262,10 +262,10 @@
           <table class="items-table">
             <thead>
               <tr>
-                <th class="col-sr">#</th>
-                <th class="col-desc">Description</th>
-                <th class="col-qty">Quantity</th>
-                <th class="col-rate">Rate (PKR)</th>
+                <th class="col-sr">No.</th>
+                <th class="col-account">Account Code</th>
+                <th class="col-title">Title</th>
+                <th class="col-production">Link Production</th>
                 <th class="col-amt">Amount (PKR)</th>
                 <th class="col-act">Action</th>
               </tr>
@@ -273,36 +273,38 @@
             <tbody>
               <tr *ngFor="let item of items.controls; let i = index" [formGroupName]="i">
                 <td class="col-sr">{{ i + 1 }}</td>
-                <td class="col-desc">
+                <td class="col-account">
+                  <select class="form-control" formControlName="accountId">
+                    <option [ngValue]="null">-- Select Liability --</option>
+                    <option *ngFor="let account of liabilityAccounts" [ngValue]="account.id">
+                      {{ account.code }} — {{ account.name }}
+                    </option>
+                  </select>
+                </td>
+                <td class="col-title">
                   <input
                     type="text"
                     class="form-control"
                     formControlName="description"
-                    placeholder="e.g. 300gsm Art Card Sheets (25x36)"
+                    placeholder="Enter bill item title"
                   />
                 </td>
-                <td class="col-qty">
+                <td class="col-production">
+                  <select class="form-control" formControlName="productionJobSheetId">
+                    <option [ngValue]="null">-- General / No Link --</option>
+                    <option *ngFor="let js of jobSheets" [ngValue]="js.id">
+                      {{ js.jobCardNumber }} — {{ js.jobName }}
+                    </option>
+                  </select>
+                </td>
+                <td class="col-amt">
                   <input
                     type="number"
                     step="0.01"
                     min="0.01"
                     class="form-control num-input"
-                    formControlName="quantity"
+                    formControlName="amount"
                   />
-                </td>
-                <td class="col-rate">
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    class="form-control num-input"
-                    formControlName="rate"
-                  />
-                </td>
-                <td class="col-amt">
-                  <span class="amt-text mono strong">
-                    {{ formatCurrency(getItemAmount(i)) }}
-                  </span>
                 </td>
                 <td class="col-act">
                   <button

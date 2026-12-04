@@ -9,11 +9,12 @@ import {
   FinanceCustomerListResponse,
   FinanceCustomerSummary
 } from './finance-customer.model';
+import { FinanceSalesInvoicesComponent } from '../invoices/finance-sales-invoices.component';
 
 @Component({
   selector: 'app-finance-customers',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, FinanceSalesInvoicesComponent],
   templateUrl: './finance-customers.component.html',
   styleUrl: './finance-customers.component.scss'
 })

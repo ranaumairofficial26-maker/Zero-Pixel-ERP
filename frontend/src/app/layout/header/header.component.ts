@@ -35,9 +35,6 @@ export class HeaderComponent {
     if (url.includes('/admin/procurement/suppliers-directory')) {
       return 'Procurement / Suppliers Directory';
     }
-    if (url.includes('/admin/procurement/supplier-quotes')) {
-      return 'Procurement / Supplier Quotes';
-    }
     if (url.includes('/admin/procurement/purchase-orders')) {
       return 'Procurement / Purchase Orders';
     }

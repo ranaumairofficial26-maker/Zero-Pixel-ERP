@@ -34,7 +34,6 @@ public class FinanceReceiptsController : ControllerBase
         [FromQuery] long? customerId = null,
         [FromQuery] DateOnly? fromDate = null,
         [FromQuery] DateOnly? toDate = null,
-        [FromQuery] string? paymentMethod = null,
         [FromQuery] string? status = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
@@ -43,7 +42,7 @@ public class FinanceReceiptsController : ControllerBase
         try
         {
             var res = await _receiptService.GetReceiptsAsync(
-                search, customerId, fromDate, toDate, paymentMethod, status, page, pageSize, ct);
+                search, customerId, fromDate, toDate, status, page, pageSize, ct);
             return Ok(res);
         }
         catch (ArgumentException ex)
@@ -59,10 +58,29 @@ public class FinanceReceiptsController : ControllerBase
 
     [HttpGet("summary")]
     [ProducesResponseType(typeof(ReceiptSummaryDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<ReceiptSummaryDto>> GetSummary(CancellationToken ct = default)
+    public async Task<ActionResult<ReceiptSummaryDto>> GetSummary(
+        [FromQuery] string? search = null,
+        [FromQuery] long? customerId = null,
+        [FromQuery] DateOnly? fromDate = null,
+        [FromQuery] DateOnly? toDate = null,
+        [FromQuery] string? status = null,
+        CancellationToken ct = default)
     {
-        var summary = await _receiptService.GetSummaryAsync(ct);
-        return Ok(summary);
+        try
+        {
+            var summary = await _receiptService.GetSummaryAsync(
+                search, customerId, fromDate, toDate, status, ct);
+            return Ok(summary);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Invalid Filter",
+                Detail = ex.Message
+            });
+        }
     }
 
     [HttpGet("customers/{customerId:long}/outstanding-invoices")]

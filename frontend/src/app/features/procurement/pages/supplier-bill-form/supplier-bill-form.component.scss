@@ -323,14 +323,17 @@
 
 /* ITEMS TABLE */
 .items-table-wrapper {
-  overflow-x: auto;
+  width: 100%;
+  overflow: hidden;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 12px;
   margin-bottom: 14px;
+  background: #fff;
 }
 
 .items-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
 
   th {
@@ -340,44 +343,50 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.03em;
-    padding: 10px 12px;
+    padding: 11px 8px;
     border-bottom: 1px solid #e2e8f0;
     text-align: left;
   }
 
   td {
-    padding: 8px 10px;
+    padding: 10px 6px;
     border-bottom: 1px solid #f1f5f9;
     vertical-align: middle;
   }
 
   .col-sr {
-    width: 36px;
+    width: 5%;
     text-align: center;
     font-size: 12px;
     color: #64748b;
   }
 
-  .col-desc {
-    min-width: 260px;
+  .col-account {
+    width: 23%;
   }
 
-  .col-qty {
-    width: 110px;
+  .col-title {
+    width: 22%;
   }
 
-  .col-rate {
-    width: 130px;
+  .col-production {
+    width: 27%;
   }
 
   .col-amt {
-    width: 140px;
+    width: 18%;
     text-align: right;
   }
 
   .col-act {
-    width: 40px;
+    width: 5%;
     text-align: center;
+  }
+
+  .form-control {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
   }
 
   .num-input {
@@ -439,6 +448,59 @@
 @media (max-width: 720px) {
   .fields-grid {
     grid-template-columns: 1fr;
+  }
+
+  .items-table {
+    display: block;
+
+    thead {
+      display: none;
+    }
+
+    tbody,
+    tr,
+    td {
+      display: block;
+      width: 100%;
+    }
+
+    tr {
+      position: relative;
+      padding: 14px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    td {
+      padding: 5px 0;
+      border: 0;
+      text-align: left;
+    }
+
+    .col-sr {
+      width: auto;
+      margin-bottom: 4px;
+      color: #0f172a;
+      font-weight: 800;
+      text-align: left;
+
+      &::before {
+        content: 'Item ';
+      }
+    }
+
+    .col-account,
+    .col-title,
+    .col-production,
+    .col-amt {
+      width: 100%;
+    }
+
+    .col-act {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: auto;
+    }
   }
 }
 

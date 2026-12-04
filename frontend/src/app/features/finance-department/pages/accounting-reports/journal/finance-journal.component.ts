@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -10,28 +10,6 @@ import {
   BackfillDryRunReport
 } from '../../../services/finance-accounting-store.service';
 import { ToastService } from '../../../../../core/services/toast.service';
-import { InvoiceService } from '../../../../invoices/services/invoice.service';
-import { FinanceReceiptsService } from '../../sales/receipts/finance-receipts.service';
-import { SupplierBillService } from '../../../../procurement/services/supplier-bill.service';
-import { SupplierPaymentService } from '../../../../procurement/services/supplier-payment.service';
-
-interface DraftLine {
-  accountId: number | null;
-  description: string;
-  debit: number | null;
-  credit: number | null;
-}
-
-interface ErpSourceRecordOption {
-  key: string;
-  type: 'invoice' | 'receipt' | 'bill' | 'payment';
-  typeLabel: string;
-  reference: string;
-  partyName: string;
-  date: string;
-  amount: number;
-  summary: string;
-}
 
 @Component({
   selector: 'app-finance-journal',
@@ -50,9 +28,6 @@ interface ErpSourceRecordOption {
           </button>
           <button type="button" class="btn-outline" (click)="store.syncFromBackend()" [disabled]="store.syncing()">
             {{ store.syncing() ? 'Syncing...' : '↻ Refresh' }}
-          </button>
-          <button type="button" class="btn-primary" (click)="activeTab.set('entries'); showEntryForm.set(true)">
-            + New Journal Entry
           </button>
         </div>
       </header>
@@ -80,136 +55,8 @@ interface ErpSourceRecordOption {
         />
       </div>
 
-      <!-- TAB 1: JOURNAL ENTRIES (MANUAL + SYSTEM-GENERATED) -->
+      <!-- TAB 1: JOURNAL ENTRIES -->
       <div *ngIf="activeTab() === 'entries'">
-        <section class="je-form-card" *ngIf="showEntryForm()">
-          <div class="je-form-header">
-            <h3>New Manual Double-Entry Journal</h3>
-            <button type="button" class="btn-close-x" (click)="showEntryForm.set(false)">&times;</button>
-          </div>
-
-          <!-- Quick Access to Existing ERP Records (Invoices, Receipts, Bills, Payments) -->
-          <div class="je-source-bar">
-            <div class="je-field">
-              <label>Source Module (Optional)</label>
-              <select class="form-ctrl" [(ngModel)]="selectedSourceType" (ngModelChange)="selectedSourceKey = ''">
-                <option value="all">All ERP Records ({{ erpSourceRecords.length }})</option>
-                <option value="invoice">Sales Invoices</option>
-                <option value="receipt">Customer Receipts</option>
-                <option value="bill">Supplier Bills</option>
-                <option value="payment">Supplier Payments</option>
-              </select>
-            </div>
-
-            <div class="je-field" style="grid-column: span 2;">
-              <label>Load From Existing ERP Record (Auto-Fill Reference &amp; Amount)</label>
-              <select class="form-ctrl" [(ngModel)]="selectedSourceKey" (ngModelChange)="onSelectErpSource($event)">
-                <option value="">
-                  {{ filteredErpSourceRecords.length > 0
-                    ? '-- Select Invoice / Receipt / Bill / Payment to Auto-Fill --'
-                    : '-- No ERP Records Found --' }}
-                </option>
-                <option *ngFor="let rec of filteredErpSourceRecords" [value]="rec.key">
-                  [{{ rec.typeLabel }}] {{ rec.reference }} — {{ rec.partyName }} — Rs {{ rec.amount | number:'1.2-2' }} ({{ rec.date | date:'dd MMM yyyy' }})
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <div class="je-meta-grid">
-            <div class="je-field">
-              <label>Transaction Date</label>
-              <input type="date" class="form-ctrl" [(ngModel)]="entryDate" />
-            </div>
-            <div class="je-field">
-              <label>Reference</label>
-              <div class="ref-input-row">
-                <input type="text" class="form-ctrl" [(ngModel)]="entryReference" placeholder="e.g. RENT-NOV-2026" />
-                <button type="button" class="btn-auto-ref" (click)="generateAutoReference()" title="Generate Auto Voucher Reference">Auto</button>
-              </div>
-            </div>
-            <div class="je-field" style="grid-column: span 2;">
-              <label>Description *</label>
-              <input type="text" class="form-ctrl" [(ngModel)]="entryNarration" placeholder="Describe this accounting entry..." />
-            </div>
-          </div>
-
-          <div class="coa-table-wrap" style="margin-top: 0.85rem;">
-            <table class="coa-table">
-              <thead>
-                <tr>
-                  <th style="width: 36%;">ACCOUNT</th>
-                  <th>LINE DESCRIPTION</th>
-                  <th style="width: 140px; text-align: right;">DEBIT (PKR)</th>
-                  <th style="width: 140px; text-align: right;">CREDIT (PKR)</th>
-                  <th style="width: 48px;"></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let line of draftLines; let i = index">
-                  <td>
-                    <select class="form-ctrl" [(ngModel)]="line.accountId">
-                      <option [ngValue]="null">-- Select Account --</option>
-                      <optgroup *ngFor="let cat of categories" [label]="cat">
-                        <option *ngFor="let acc of store.getAccountsByCategory(cat)" [ngValue]="acc.id">
-                          {{ acc.code }} — {{ acc.name }}{{ acc.isControl ? ' [Control]' : '' }}
-                        </option>
-                      </optgroup>
-                    </select>
-                  </td>
-                  <td>
-                    <input type="text" class="form-ctrl" [(ngModel)]="line.description" placeholder="Line memo..." />
-                  </td>
-                  <td>
-                    <input type="number" min="0" step="0.01" class="form-ctrl num" [(ngModel)]="line.debit" (ngModelChange)="onDebitInput(line)" placeholder="0.00" />
-                  </td>
-                  <td>
-                    <input type="number" min="0" step="0.01" class="form-ctrl num" [(ngModel)]="line.credit" (ngModelChange)="onCreditInput(line)" placeholder="0.00" />
-                  </td>
-                  <td style="text-align: center;">
-                    <button type="button" class="btn-del-line" (click)="removeDraftLine(i)" [disabled]="draftLines.length <= 2">&times;</button>
-                  </td>
-                </tr>
-              </tbody>
-              <tfoot>
-                <tr class="je-totals-row">
-                  <td colspan="2">
-                    <button type="button" class="btn-add-line" (click)="addDraftLine()">+ Add Line</button>
-                  </td>
-                  <td class="num-bold">Rs {{ draftTotalDebit | number:'1.2-2' }}</td>
-                  <td class="num-bold">Rs {{ draftTotalCredit | number:'1.2-2' }}</td>
-                  <td></td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-
-          <div class="je-form-footer">
-            <span class="balance-pill" [class.ok]="isDraftReady" [class.err]="!isDraftReady">
-              <ng-container *ngIf="draftTotalDebit === 0 && draftTotalCredit === 0">
-                Enter Debit &amp; Credit amounts
-              </ng-container>
-              <ng-container *ngIf="(draftTotalDebit > 0 || draftTotalCredit > 0) && draftDifference > 0">
-                &#9888; Out of Balance by Rs {{ draftDifference | number:'1.2-2' }}
-              </ng-container>
-              <ng-container *ngIf="isDraftBalanced && !hasAllLineAccounts">
-                &#9888; Balanced (Rs {{ draftTotalDebit | number:'1.2-2' }}) — Select an Account for both lines
-              </ng-container>
-              <ng-container *ngIf="isDraftReady">
-                &#10003; Balanced (Rs {{ draftTotalDebit | number:'1.2-2' }}) — Ready to Post
-              </ng-container>
-            </span>
-            <div style="display: flex; gap: 0.55rem; flex-wrap: wrap;">
-              <button type="button" class="btn-outline" (click)="submitManualJournal(false)" [disabled]="!isDraftReady">
-                Save as Draft
-              </button>
-              <button type="button" class="btn-primary" (click)="submitManualJournal(true)" [disabled]="!isDraftReady">
-                Post Journal Entry
-              </button>
-            </div>
-          </div>
-        </section>
-
         <div class="je-list" *ngIf="filteredEntries().length > 0">
           <div class="je-entry-card" *ngFor="let e of filteredEntries()">
             <div class="je-entry-top">
@@ -253,7 +100,7 @@ interface ErpSourceRecordOption {
           </div>
         </div>
 
-        <div class="je-empty" *ngIf="filteredEntries().length === 0 && !showEntryForm()">
+        <div class="je-empty" *ngIf="filteredEntries().length === 0">
           <p>No journal entries posted yet. New Sales Invoices, Customer Receipts, Supplier Bills, Supplier Payments, and Manual Journals will appear here automatically.</p>
         </div>
       </div>
@@ -443,7 +290,6 @@ interface ErpSourceRecordOption {
     .journal-page { padding: 1.25rem 1.5rem 2.5rem; max-width: 1200px; margin: 0 auto; }
     .jp-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.15rem; }
     .page-title { font-size: 1.5rem; font-weight: 800; color: #0f172a; margin: 0; }
-    .page-sub { margin: 0.25rem 0 0; font-size: 0.85rem; color: #64748b; }
     .jp-header-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
     .btn-primary, .btn-outline { padding: 0.52rem 0.95rem; border-radius: 8px; font-size: 0.83rem; font-weight: 700; cursor: pointer; &:disabled { opacity: 0.45; cursor: not-allowed; } }
     .btn-primary { background: #1d4ed8; color: #fff; border: 1px solid #1d4ed8; }
@@ -463,25 +309,11 @@ interface ErpSourceRecordOption {
     .acc-name { display: flex; align-items: center; gap: 0.5rem; }
     .control-pill { padding: 2px 9px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; background: #dcfce7; color: #15803d; }
     .acc-balance { text-align: right; font-weight: 600; white-space: nowrap; }
-    .je-form-card { background: #fff; border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 1.15rem 1.25rem; margin-bottom: 1.25rem; }
-    .je-form-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; h3 { margin: 0; font-size: 1rem; color: #1e3a8a; } }
     .btn-close-x { background: transparent; border: none; font-size: 1.4rem; color: #64748b; cursor: pointer; }
-    .je-source-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; background: #f8fafc; border: 1px solid #dbeafe; border-radius: 10px; padding: 0.75rem 0.9rem; margin-bottom: 0.85rem; }
-    .je-meta-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
-    .ref-input-row { display: flex; gap: 6px; align-items: center; }
-    .btn-auto-ref { padding: 0.46rem 0.65rem; border-radius: 7px; border: 1.5px solid #bfdbfe; background: #eff6ff; color: #1d4ed8; font-size: 0.75rem; font-weight: 800; cursor: pointer; white-space: nowrap; &:hover { background: #dbeafe; } }
-    @media (max-width: 768px) {
-      .je-source-bar, .je-meta-grid { grid-template-columns: 1fr; }
-      .je-source-bar .je-field, .je-meta-grid .je-field { grid-column: span 1 !important; }
-    }
     .je-field { display: flex; flex-direction: column; gap: 0.3rem; label { font-size: 0.74rem; font-weight: 700; color: #475569; text-transform: uppercase; } }
     .form-ctrl { width: 100%; padding: 0.48rem 0.65rem; border: 1.5px solid #cbd5e1; border-radius: 7px; font-size: 0.84rem; box-sizing: border-box; &.num { text-align: right; } }
-    .btn-add-line { padding: 0.35rem 0.75rem; border-radius: 6px; border: 1px dashed #94a3b8; background: #f8fafc; color: #1e3a8a; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
-    .btn-del-line { border: none; background: transparent; color: #dc2626; font-size: 1.15rem; cursor: pointer; }
     .je-totals-row td { padding: 0.65rem 1.1rem; background: #f8fafc; border-top: 1px solid #e2e8f0; }
     .num-bold { text-align: right; font-weight: 800; color: #0f172a; }
-    .je-form-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.9rem; }
-    .balance-pill { padding: 0.35rem 0.8rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; &.ok { background: #dcfce7; color: #15803d; } &.err { background: #fef3c7; color: #b45309; } }
     .je-list { display: flex; flex-direction: column; gap: 0.85rem; }
     .je-entry-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1rem 1.2rem; }
     .je-entry-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.35rem; }
@@ -510,177 +342,17 @@ interface ErpSourceRecordOption {
 export class FinanceJournalComponent implements OnInit {
   store = inject(FinanceAccountingStoreService);
   private toast = inject(ToastService);
-  private cdr = inject(ChangeDetectorRef);
-  private invoiceService = inject(InvoiceService);
-  private receiptsService = inject(FinanceReceiptsService);
-  private supplierBillService = inject(SupplierBillService);
-  private supplierPaymentService = inject(SupplierPaymentService);
 
   categories = ACCOUNT_CATEGORIES;
   activeTab = signal<'entries' | 'accounts' | 'reconciliation'>('entries');
   searchTerm = signal<string>('');
-  showEntryForm = signal<boolean>(false);
   selectedEntry = signal<JournalEntry | null>(null);
   reversingEntry = signal<JournalEntry | null>(null);
   dryRunReport = signal<BackfillDryRunReport | null>(null);
   reversalReason = '';
 
-  erpSourceRecords: ErpSourceRecordOption[] = [];
-  selectedSourceType: 'all' | 'invoice' | 'receipt' | 'bill' | 'payment' = 'all';
-  selectedSourceKey: string = '';
-
-  entryDate: string = new Date().toISOString().substring(0, 10);
-  entryReference: string = '';
-  entryNarration: string = '';
-  draftLines: DraftLine[] = [
-    { accountId: null, description: '', debit: null, credit: null },
-    { accountId: null, description: '', debit: null, credit: null }
-  ];
-
   ngOnInit(): void {
     this.store.syncFromBackend();
-    this.loadErpSourceRecords();
-  }
-
-  get filteredErpSourceRecords(): ErpSourceRecordOption[] {
-    if (this.selectedSourceType === 'all') return this.erpSourceRecords;
-    return this.erpSourceRecords.filter(r => r.type === this.selectedSourceType);
-  }
-
-  private loadErpSourceRecords(): void {
-    const bucket: ErpSourceRecordOption[] = [];
-    const mergeAndSort = (incoming: ErpSourceRecordOption[], type: ErpSourceRecordOption['type']) => {
-      const kept = this.erpSourceRecords.filter(r => r.type !== type);
-      this.erpSourceRecords = [...kept, ...incoming].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-      this.cdr.markForCheck();
-    };
-
-    this.invoiceService.getInvoices('', 1, 50, 'all').subscribe({
-      next: (res) => {
-        const list: ErpSourceRecordOption[] = (res.items || []).map(inv => ({
-          key: `invoice:${inv.id}`,
-          type: 'invoice',
-          typeLabel: 'Invoice',
-          reference: inv.invoiceNumber,
-          partyName: inv.companyName || inv.customerName,
-          date: (inv.invoiceDate || '').substring(0, 10),
-          amount: Math.round((Number(inv.total) || Number(inv.balance) || 0) * 100) / 100,
-          summary: `Sales Invoice ${inv.invoiceNumber} — ${inv.companyName || inv.customerName}`
-        }));
-        mergeAndSort(list, 'invoice');
-      },
-      error: () => {}
-    });
-
-    this.receiptsService.getReceipts(undefined, null, undefined, undefined, undefined, undefined, 1, 50).subscribe({
-      next: (res) => {
-        const list: ErpSourceRecordOption[] = (res.items || []).map(rec => ({
-          key: `receipt:${rec.id}`,
-          type: 'receipt',
-          typeLabel: 'Receipt',
-          reference: rec.receiptNumber,
-          partyName: rec.customerName,
-          date: (rec.receiptDate || '').substring(0, 10),
-          amount: Math.round((Number(rec.amount) || 0) * 100) / 100,
-          summary: `Customer Receipt ${rec.receiptNumber} — ${rec.customerName} (${rec.paymentMethod})`
-        }));
-        mergeAndSort(list, 'receipt');
-      },
-      error: () => {}
-    });
-
-    this.supplierBillService.getSupplierBills('', undefined, 1, 50).subscribe({
-      next: (res) => {
-        const list: ErpSourceRecordOption[] = (res.items || []).map(bill => ({
-          key: `bill:${bill.id}`,
-          type: 'bill',
-          typeLabel: 'Supplier Bill',
-          reference: bill.internalBillNumber || bill.supplierInvoiceNumber,
-          partyName: bill.supplierName,
-          date: (bill.billDate || '').substring(0, 10),
-          amount: Math.round((Number(bill.totalAmount) || 0) * 100) / 100,
-          summary: `Supplier Bill ${bill.internalBillNumber || bill.supplierInvoiceNumber} — ${bill.supplierName}`
-        }));
-        mergeAndSort(list, 'bill');
-      },
-      error: () => {}
-    });
-
-    this.supplierPaymentService.getSupplierPayments('', 1, 50).subscribe({
-      next: (res) => {
-        const list: ErpSourceRecordOption[] = (res.items || []).map(pay => ({
-          key: `payment:${pay.id}`,
-          type: 'payment',
-          typeLabel: 'Supplier Pay',
-          reference: pay.paymentNumber,
-          partyName: pay.supplierName,
-          date: (pay.paymentDate || '').substring(0, 10),
-          amount: Math.round((Number(pay.amount) || 0) * 100) / 100,
-          summary: `Supplier Payment ${pay.paymentNumber} — ${pay.supplierName} (${pay.paymentMethod})`
-        }));
-        mergeAndSort(list, 'payment');
-      },
-      error: () => {}
-    });
-
-    void bucket;
-  }
-
-  private findAccountIdByCode(code: string): number | null {
-    const acc = this.store.accounts().find(a => a.code === code && a.isActive);
-    return acc ? acc.id : null;
-  }
-
-  onSelectErpSource(key: string): void {
-    this.selectedSourceKey = key;
-    if (!key) return;
-    const rec = this.erpSourceRecords.find(r => r.key === key);
-    if (!rec) return;
-
-    if (rec.date) {
-      this.entryDate = rec.date;
-    }
-    this.entryReference = rec.reference;
-    this.entryNarration = rec.summary;
-
-    const amt = rec.amount > 0 ? Math.round(rec.amount * 100) / 100 : null;
-    const isCash = rec.summary.toLowerCase().includes('cash');
-    const cashOrBankId = isCash
-      ? (this.findAccountIdByCode('1000') ?? this.findAccountIdByCode('1010'))
-      : (this.findAccountIdByCode('1010') ?? this.findAccountIdByCode('1000'));
-
-    let debitAccId: number | null = null;
-    let creditAccId: number | null = null;
-
-    if (rec.type === 'invoice') {
-      debitAccId = cashOrBankId;
-      creditAccId = this.findAccountIdByCode('4000');
-    } else if (rec.type === 'receipt') {
-      debitAccId = cashOrBankId;
-      creditAccId = this.findAccountIdByCode('4000');
-    } else if (rec.type === 'bill') {
-      debitAccId = this.findAccountIdByCode('5000');
-      creditAccId = cashOrBankId;
-    } else if (rec.type === 'payment') {
-      debitAccId = this.findAccountIdByCode('5000');
-      creditAccId = cashOrBankId;
-    }
-
-    // Replace array reference so Angular ngModel on number inputs always updates immediately
-    this.draftLines = [
-      { accountId: debitAccId, description: rec.summary, debit: amt, credit: null },
-      { accountId: creditAccId, description: rec.summary, debit: null, credit: amt }
-    ];
-
-    this.cdr.markForCheck();
-    this.cdr.detectChanges();
-  }
-
-  generateAutoReference(): void {
-    const now = new Date();
-    const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const manualCount = this.store.entries().filter(e => e.sourceModule === 'Manual').length + 1;
-    this.entryReference = `JV-${ym}-${String(manualCount).padStart(3, '0')}`;
   }
 
   filteredAccountsByCategory(cat: AccountCategory): LedgerAccount[] {
@@ -703,88 +375,6 @@ export class FinanceJournalComponent implements OnInit {
       );
     });
   });
-
-  onDebitInput(line: DraftLine): void {
-    if ((Number(line.debit) || 0) > 0) line.credit = null;
-  }
-
-  onCreditInput(line: DraftLine): void {
-    if ((Number(line.credit) || 0) > 0) line.debit = null;
-  }
-
-  addDraftLine(): void {
-    this.draftLines.push({ accountId: null, description: '', debit: null, credit: null });
-  }
-
-  removeDraftLine(idx: number): void {
-    if (this.draftLines.length > 2) this.draftLines.splice(idx, 1);
-  }
-
-  get draftTotalDebit(): number {
-    return Math.round(this.draftLines.reduce((s, l) => s + Math.max(0, Number(l.debit) || 0), 0) * 100) / 100;
-  }
-
-  get draftTotalCredit(): number {
-    return Math.round(this.draftLines.reduce((s, l) => s + Math.max(0, Number(l.credit) || 0), 0) * 100) / 100;
-  }
-
-  get draftDifference(): number {
-    return Math.abs(Math.round((this.draftTotalDebit - this.draftTotalCredit) * 100) / 100);
-  }
-
-  get isDraftBalanced(): boolean {
-    return this.draftTotalDebit > 0 && this.draftDifference === 0;
-  }
-
-  get hasAllLineAccounts(): boolean {
-    const nonZero = this.draftLines.filter(l => (Number(l.debit) || 0) > 0 || (Number(l.credit) || 0) > 0);
-    return nonZero.length >= 2 && nonZero.every(l => !!l.accountId);
-  }
-
-  get isDraftReady(): boolean {
-    return this.isDraftBalanced && this.hasAllLineAccounts;
-  }
-
-  submitManualJournal(postImmediately: boolean): void {
-    if (!this.entryNarration.trim()) {
-      this.toast.error('Journal description is required.');
-      return;
-    }
-    const validLines = this.draftLines
-      .filter(l => (Number(l.debit) || 0) > 0 || (Number(l.credit) || 0) > 0)
-      .map(l => ({
-        accountId: Number(l.accountId),
-        description: (l.description || '').trim(),
-        debit: Math.max(0, Number(l.debit) || 0),
-        credit: Math.max(0, Number(l.credit) || 0)
-      }));
-
-    if (validLines.length < 2 || validLines.some(l => !l.accountId)) {
-      this.toast.error('Please select an account for every non-zero line.');
-      return;
-    }
-
-    this.store.createManualJournal({
-      transactionDate: this.entryDate,
-      reference: this.entryReference.trim() || undefined,
-      description: this.entryNarration.trim(),
-      postImmediately,
-      allowControlAdjustment: false,
-      lines: validLines
-    }).subscribe({
-      next: (created) => {
-        this.toast.success(`${created.journalReference} ${postImmediately ? 'posted' : 'saved as Draft'}.`);
-        this.entryReference = '';
-        this.entryNarration = '';
-        this.draftLines = [
-          { accountId: null, description: '', debit: null, credit: null },
-          { accountId: null, description: '', debit: null, credit: null }
-        ];
-        this.showEntryForm.set(false);
-      },
-      error: (err) => this.toast.error(err?.error?.message || 'Failed to save journal entry.')
-    });
-  }
 
   postDraft(entry: JournalEntry): void {
     this.store.postDraftJournal(entry.id).subscribe({

@@ -39,6 +39,13 @@ export interface AccountLedgerResponse {
   lines: AccountLedgerLine[];
 }
 
+export interface CreateLedgerAccountPayload {
+  code: string;
+  name: string;
+  category: AccountCategory;
+  description?: string | null;
+}
+
 export interface JournalEntryLine {
   id: number;
   accountId: number;
@@ -167,6 +174,20 @@ export class FinanceAccountingStoreService {
   }
 
   syncFromBackend(): void {
+    this.loadAccounts();
+
+    this.http.get<JournalEntry[]>(`${this.baseUrl}/journal`).subscribe({
+      next: (list) => this.entries.set(list || []),
+      error: () => {}
+    });
+
+    this.http.get<AccountingReconciliationReport>(`${this.baseUrl}/reconciliation`).subscribe({
+      next: (rep) => this.reconciliation.set(rep),
+      error: () => {}
+    });
+  }
+
+  loadAccounts(): void {
     this.syncing.set(true);
     this.http.get<LedgerAccount[]>(`${this.baseUrl}/chart-of-accounts`).subscribe({
       next: (list) => {
@@ -177,16 +198,6 @@ export class FinanceAccountingStoreService {
       error: () => {
         this.syncing.set(false);
       }
-    });
-
-    this.http.get<JournalEntry[]>(`${this.baseUrl}/journal`).subscribe({
-      next: (list) => this.entries.set(list || []),
-      error: () => {}
-    });
-
-    this.http.get<AccountingReconciliationReport>(`${this.baseUrl}/reconciliation`).subscribe({
-      next: (rep) => this.reconciliation.set(rep),
-      error: () => {}
     });
   }
 
@@ -200,6 +211,14 @@ export class FinanceAccountingStoreService {
     return this.http.put<LedgerAccount>(`${this.baseUrl}/chart-of-accounts/${id}`, payload).pipe(
       tap(updated => {
         this.accounts.set(this.accounts().map(a => (a.id === id ? updated : a)));
+      })
+    );
+  }
+
+  createAccount(payload: CreateLedgerAccountPayload): Observable<LedgerAccount> {
+    return this.http.post<LedgerAccount>(`${this.baseUrl}/chart-of-accounts`, payload).pipe(
+      tap(created => {
+        this.accounts.set([...this.accounts(), created]);
       })
     );
   }

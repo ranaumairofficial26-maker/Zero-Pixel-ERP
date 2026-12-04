@@ -91,8 +91,6 @@ public class AppDbContext : DbContext
     public DbSet<DeletedReceipt> DeletedReceipts => Set<DeletedReceipt>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<SupplierServiceItem> SupplierServices => Set<SupplierServiceItem>();
-    public DbSet<SupplierQuote> SupplierQuotes => Set<SupplierQuote>();
-    public DbSet<SupplierQuoteItem> SupplierQuoteItems => Set<SupplierQuoteItem>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<PurchaseOrderItem> PurchaseOrderItems => Set<PurchaseOrderItem>();
     public DbSet<SupplierBill> SupplierBills => Set<SupplierBill>();
@@ -995,53 +993,6 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => e.SupplierId, "IX_supplier_services_supplier_id");
         });
 
-        // 23. Configure SupplierQuote entity
-        modelBuilder.Entity<SupplierQuote>(entity =>
-        {
-            entity.ToTable("supplier_quotes");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).HasColumnName("id").UseIdentityAlwaysColumn();
-            entity.Property(e => e.QuoteNumber).HasColumnName("quote_number").HasMaxLength(50).IsRequired();
-            entity.Property(e => e.SupplierId).HasColumnName("supplier_id").IsRequired();
-            entity.Property(e => e.SupplierReferenceNumber).HasColumnName("supplier_reference_number").HasMaxLength(100);
-            entity.Property(e => e.QuoteDate).HasColumnName("quote_date").HasColumnType("timestamptz");
-            entity.Property(e => e.Description).HasColumnName("description").HasColumnType("text");
-            entity.Property(e => e.TotalAmount).HasColumnName("total_amount").HasColumnType("numeric(18,2)").IsRequired();
-            entity.Property(e => e.Status).HasColumnName("status").HasMaxLength(30).HasDefaultValue("Recorded").IsRequired();
-            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz");
-            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamptz");
-
-            entity.HasOne(e => e.Supplier)
-                  .WithMany()
-                  .HasForeignKey(e => e.SupplierId)
-                  .OnDelete(DeleteBehavior.Restrict);
-
-            entity.HasMany(e => e.Items)
-                  .WithOne(i => i.SupplierQuote)
-                  .HasForeignKey(i => i.SupplierQuoteId)
-                  .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasIndex(e => e.QuoteNumber).IsUnique();
-            entity.HasIndex(e => e.SupplierId);
-            entity.HasIndex(e => e.QuoteDate);
-        });
-
-        // 24. Configure SupplierQuoteItem entity
-        modelBuilder.Entity<SupplierQuoteItem>(entity =>
-        {
-            entity.ToTable("supplier_quote_items");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).HasColumnName("id").UseIdentityAlwaysColumn();
-            entity.Property(e => e.SupplierQuoteId).HasColumnName("supplier_quote_id").IsRequired();
-            entity.Property(e => e.SerialNumber).HasColumnName("serial_number").IsRequired();
-            entity.Property(e => e.Description).HasColumnName("description").HasMaxLength(500).IsRequired();
-            entity.Property(e => e.Quantity).HasColumnName("quantity").HasColumnType("numeric(18,2)").IsRequired();
-            entity.Property(e => e.Rate).HasColumnName("rate").HasColumnType("numeric(18,2)").IsRequired();
-            entity.Property(e => e.Amount).HasColumnName("amount").HasColumnType("numeric(18,2)").IsRequired();
-
-            entity.HasIndex(e => e.SupplierQuoteId);
-        });
-
         // 25. Configure PurchaseOrder entity
         modelBuilder.Entity<PurchaseOrder>(entity =>
         {
@@ -1050,7 +1001,6 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Id).HasColumnName("id").UseIdentityAlwaysColumn();
             entity.Property(e => e.PoNumber).HasColumnName("po_number").HasMaxLength(50).IsRequired();
             entity.Property(e => e.SupplierId).HasColumnName("supplier_id").IsRequired();
-            entity.Property(e => e.SupplierQuoteId).HasColumnName("supplier_quote_id");
             entity.Property(e => e.ProjectJobId).HasColumnName("project_job_id");
             entity.Property(e => e.PoDate).HasColumnName("po_date").HasColumnType("timestamptz");
             entity.Property(e => e.Status).HasColumnName("status").HasMaxLength(30).HasDefaultValue("Draft").IsRequired();
@@ -1063,11 +1013,6 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.Supplier)
                   .WithMany()
                   .HasForeignKey(e => e.SupplierId)
-                  .OnDelete(DeleteBehavior.Restrict);
-
-            entity.HasOne(e => e.SupplierQuote)
-                  .WithMany()
-                  .HasForeignKey(e => e.SupplierQuoteId)
                   .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasOne(e => e.ProjectJob)
@@ -1156,8 +1101,20 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Quantity).HasColumnName("quantity").HasColumnType("numeric(18,2)").IsRequired();
             entity.Property(e => e.Rate).HasColumnName("rate").HasColumnType("numeric(18,2)").IsRequired();
             entity.Property(e => e.Amount).HasColumnName("amount").HasColumnType("numeric(18,2)").IsRequired();
+            entity.Property(e => e.AccountId).HasColumnName("account_id");
+            entity.Property(e => e.ProductionJobSheetId).HasColumnName("production_job_sheet_id");
 
             entity.HasIndex(e => e.SupplierBillId);
+            entity.HasIndex(e => e.AccountId);
+            entity.HasIndex(e => e.ProductionJobSheetId);
+            entity.HasOne(e => e.Account)
+                  .WithMany()
+                  .HasForeignKey(e => e.AccountId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.ProductionJobSheet)
+                  .WithMany()
+                  .HasForeignKey(e => e.ProductionJobSheetId)
+                  .OnDelete(DeleteBehavior.SetNull);
         });
 
         // 29. Configure SupplierPayment entity
@@ -1311,12 +1268,6 @@ public class AppDbContext : DbContext
             (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
 
         modelBuilder.Entity<ProductionJobSheet>().HasQueryFilter(e =>
-            IsUnrestrictedUser ||
-            e.CreatedByUserId == CurrentUserId ||
-            (IsSuperAdminUser && e.CreatedByUserId == null) ||
-            (IncludeAssignedRecords && e.AssignedToUserId == CurrentUserId));
-
-        modelBuilder.Entity<SupplierQuote>().HasQueryFilter(e =>
             IsUnrestrictedUser ||
             e.CreatedByUserId == CurrentUserId ||
             (IsSuperAdminUser && e.CreatedByUserId == null) ||

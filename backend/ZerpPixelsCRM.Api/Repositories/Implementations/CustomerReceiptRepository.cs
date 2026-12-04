@@ -49,7 +49,6 @@ public class CustomerReceiptRepository : ICustomerReceiptRepository
         long? customerId,
         DateOnly? fromDate,
         DateOnly? toDate,
-        string? paymentMethod,
         string? status,
         int page,
         int pageSize,
@@ -81,12 +80,6 @@ public class CustomerReceiptRepository : ICustomerReceiptRepository
             query = query.Where(r => r.ReceiptDate < toExclusiveUtc);
         }
 
-        if (!string.IsNullOrWhiteSpace(paymentMethod) && !paymentMethod.Equals("all", StringComparison.OrdinalIgnoreCase))
-        {
-            var pm = paymentMethod.Trim().ToLower();
-            query = query.Where(r => r.PaymentMethod.ToLower() == pm);
-        }
-
         if (!string.IsNullOrWhiteSpace(status) && !status.Equals("all", StringComparison.OrdinalIgnoreCase))
         {
             var st = status.Trim().ToLower();
@@ -116,14 +109,52 @@ public class CustomerReceiptRepository : ICustomerReceiptRepository
         return (items, totalCount);
     }
 
-    public async Task<(decimal TotalNet, decimal CashNet, decimal BankNet, int Count)> GetMonthlyStatsAsync(
-        DateTime monthStartUtc,
-        DateTime nextMonthStartUtc,
+    public async Task<(decimal Total, decimal Cash, decimal Bank, int Count)> GetStatsAsync(
+        string? search,
+        long? customerId,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        string? status,
         CancellationToken ct = default)
     {
-        var rows = await _context.CustomerReceipts
-            .AsNoTracking()
-            .Where(r => r.Status == "Recorded" && r.ReceiptDate >= monthStartUtc && r.ReceiptDate < nextMonthStartUtc)
+        var query = _context.CustomerReceipts.AsNoTracking().AsQueryable();
+
+        if (customerId.HasValue && customerId.Value > 0)
+            query = query.Where(r => r.CustomerId == customerId.Value);
+
+        if (fromDate.HasValue)
+        {
+            var fromUtc = DateTime.SpecifyKind(
+                fromDate.Value.ToDateTime(TimeOnly.MinValue) - CustomerLedgerBuilder.BusinessUtcOffset,
+                DateTimeKind.Utc);
+            query = query.Where(r => r.ReceiptDate >= fromUtc);
+        }
+
+        if (toDate.HasValue)
+        {
+            var toExclusiveUtc = DateTime.SpecifyKind(
+                toDate.Value.AddDays(1).ToDateTime(TimeOnly.MinValue) - CustomerLedgerBuilder.BusinessUtcOffset,
+                DateTimeKind.Utc);
+            query = query.Where(r => r.ReceiptDate < toExclusiveUtc);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status) && !status.Equals("all", StringComparison.OrdinalIgnoreCase))
+        {
+            var st = status.Trim().ToLower();
+            query = query.Where(r => r.Status.ToLower() == st);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(r =>
+                r.ReceiptNumber.ToLower().Contains(term) ||
+                (r.PaymentReference != null && r.PaymentReference.ToLower().Contains(term)) ||
+                (r.Customer != null && r.Customer.CompanyName.ToLower().Contains(term)) ||
+                r.Allocations.Any(a => a.Invoice != null && a.Invoice.InvoiceNumber.ToLower().Contains(term)));
+        }
+
+        var rows = await query
             .Select(r => new { r.PaymentMethod, r.Amount })
             .ToListAsync(ct);
 

@@ -12,8 +12,6 @@ export interface PurchaseOrderListItem {
   poNumber: string;
   supplierId: number;
   supplierName: string;
-  supplierQuoteId?: number | null;
-  supplierQuoteNumber?: string | null;
   projectJobId?: number | null;
   projectJobNumber?: string | null;
   projectJobLabel?: string | null;
@@ -33,8 +31,6 @@ export interface PurchaseOrder {
   supplierPhone?: string | null;
   supplierEmail?: string | null;
   supplierAddress?: string | null;
-  supplierQuoteId?: number | null;
-  supplierQuoteNumber?: string | null;
   projectJobId?: number | null;
   projectJobNumber?: string | null;
   projectJobLabel?: string | null;
@@ -57,7 +53,6 @@ export interface PurchaseOrderItemInput {
 export interface CreatePurchaseOrderRequest {
   poNumber?: string | null;
   supplierId: number;
-  supplierQuoteId?: number | null;
   projectJobId?: number | null;
   poDate: string;
   items: PurchaseOrderItemInput[];
@@ -65,7 +60,6 @@ export interface CreatePurchaseOrderRequest {
 
 export interface UpdatePurchaseOrderRequest {
   supplierId: number;
-  supplierQuoteId?: number | null;
   projectJobId?: number | null;
   poDate: string;
   items: PurchaseOrderItemInput[];

@@ -50,7 +50,7 @@ export class FinancePaymentDetailComponent implements OnInit {
   }
 
   backToList(): void {
-    this.router.navigate(['/admin/finance-department/purchases/payments']);
+    this.router.navigate(['/admin/finance-department/purchases/suppliers']);
   }
 
   printVoucher(): void {

@@ -30,8 +30,8 @@
   <section class="fr-summary-strip" aria-label="Receipt Financial Summary">
     <div class="summary-item">
       <span class="summary-label">Total Receipts ({{ s.periodLabel }})</span>
-      @if (s.totalReceiptsThisMonth.status === 'Available' && s.totalReceiptsThisMonth.value !== null) {
-      <span class="summary-value positive">{{ formatAmount(s.totalReceiptsThisMonth.value) }}</span>
+      @if (s.totalReceipts.status === 'Available' && s.totalReceipts.value !== null) {
+      <span class="summary-value positive">{{ formatAmount(s.totalReceipts.value) }}</span>
       } @else {
       <span class="summary-na">Not Available</span>
       }
@@ -39,29 +39,29 @@
 
     <div class="summary-item">
       <span class="summary-label">Cash Receipts</span>
-      @if (s.cashReceiptsThisMonth.status === 'Available' && s.cashReceiptsThisMonth.value !== null) {
-      <span class="summary-value">{{ formatAmount(s.cashReceiptsThisMonth.value) }}</span>
+      @if (s.cashReceipts.status === 'Available' && s.cashReceipts.value !== null) {
+      <span class="summary-value">{{ formatAmount(s.cashReceipts.value) }}</span>
       } @else {
       <span class="summary-na">Not Available</span>
       }
     </div>
 
     <div class="summary-item">
-      <span class="summary-label">Bank Receipts</span>
-      @if (s.bankReceiptsThisMonth.status === 'Available' && s.bankReceiptsThisMonth.value !== null) {
-      <span class="summary-value">{{ formatAmount(s.bankReceiptsThisMonth.value) }}</span>
+      <span class="summary-label">Bank / Other Receipts</span>
+      @if (s.bankReceipts.status === 'Available' && s.bankReceipts.value !== null) {
+      <span class="summary-value">{{ formatAmount(s.bankReceipts.value) }}</span>
       } @else {
       <span class="summary-na">Not Available</span>
       }
     </div>
 
     <div class="summary-item">
-      <span class="summary-label">Receipts This Month</span>
-      <span class="summary-value">{{ s.receiptsCountThisMonth }}</span>
+      <span class="summary-label">Receipt Count</span>
+      <span class="summary-value">{{ s.receiptsCount }}</span>
     </div>
 
     <div class="summary-item">
-      <span class="summary-label">Total Outstanding Receivables</span>
+      <span class="summary-label">{{ customerId ? 'Customer Outstanding Receivables' : 'Total Outstanding Receivables' }}</span>
       @if (s.totalOutstandingReceivables.status === 'Available' && s.totalOutstandingReceivables.value !== null) {
       <span class="summary-value negative">{{ formatAmount(s.totalOutstandingReceivables.value) }}</span>
       } @else {
@@ -101,16 +101,8 @@
 
     <div class="filter-group">
       <label for="frMethod">Payment Method</label>
-      <select id="frMethod" [(ngModel)]="paymentMethod" (change)="applyFilters()" class="fr-select">
-        <option value="all">All Methods</option>
-        <option value="Cash in Hand">Cash in Hand</option>
-        <option value="Bank Transfer">Bank Transfer</option>
-        <option value="Cheque">Cheque</option>
-        <option value="Online Transfer">Online Transfer</option>
-        @if (isAdminUser) {
-          <option value="ZEROPIXEL - Bank Islami">ZEROPIXEL - Bank Islami</option>
-          <option value="Naveed Ahmad - HBL">Naveed Ahmad - HBL</option>
-        }
+      <select id="frMethod" class="fr-select">
+        <option value="all">All</option>
       </select>
     </div>
 

@@ -163,9 +163,9 @@ public class PurchaseBillPdfService
                 table.ColumnsDefinition(cols =>
                 {
                     cols.ConstantColumn(30);
-                    cols.RelativeColumn(5);
-                    cols.ConstantColumn(60);
-                    cols.ConstantColumn(80);
+                    cols.ConstantColumn(85);
+                    cols.RelativeColumn(4);
+                    cols.RelativeColumn(3);
                     cols.ConstantColumn(90);
                 });
 
@@ -179,9 +179,9 @@ public class PurchaseBillPdfService
                     }
 
                     HeaderCell("#");
-                    HeaderCell("Description");
-                    HeaderCell("Qty", true);
-                    HeaderCell("Rate", true);
+                    HeaderCell("Account Code");
+                    HeaderCell("Title");
+                    HeaderCell("Link Production");
                     HeaderCell("Amount", true);
                 });
 
@@ -197,9 +197,9 @@ public class PurchaseBillPdfService
                     {
                         var bg = idx % 2 == 0 ? BgLight : "#FFFFFF";
                         table.Cell().Background(bg).BorderBottom(0.5f).BorderColor(BorderColor).Padding(5).Text($"{item.SerialNumber}");
+                        table.Cell().Background(bg).BorderBottom(0.5f).BorderColor(BorderColor).Padding(5).Text(item.AccountCode ?? "2000").Bold();
                         table.Cell().Background(bg).BorderBottom(0.5f).BorderColor(BorderColor).Padding(5).Text(item.Description).Bold();
-                        table.Cell().Background(bg).BorderBottom(0.5f).BorderColor(BorderColor).Padding(5).AlignRight().Text($"{item.Quantity:N2}");
-                        table.Cell().Background(bg).BorderBottom(0.5f).BorderColor(BorderColor).Padding(5).AlignRight().Text($"PKR {item.Rate:N2}");
+                        table.Cell().Background(bg).BorderBottom(0.5f).BorderColor(BorderColor).Padding(5).Text(item.ProductionJobCardNumber ?? "—");
                         table.Cell().Background(bg).BorderBottom(0.5f).BorderColor(BorderColor).Padding(5).AlignRight().Text($"PKR {item.Amount:N2}").Bold();
                         idx++;
                     }

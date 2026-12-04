@@ -5,13 +5,13 @@
       <span class="sep">/</span>
       <span>Sales</span>
       <span class="sep">/</span>
-      <a routerLink="/admin/finance-department/sales/invoices">Sales Invoices</a>
+      <a routerLink="/admin/finance-department/sales/customers">Customers</a>
       @if (invoice(); as inv) {
         <span class="sep">/</span>
         <span class="current">{{ inv.invoiceNumber }}</span>
       }
     </nav>
-    <a routerLink="/admin/finance-department/sales/invoices" class="btn-back">← Back to Sales Invoices</a>
+    <a routerLink="/admin/finance-department/sales/customers" class="btn-back">← Back to Customers</a>
   </div>
 
   @if (loading()) {
@@ -19,7 +19,7 @@
   } @else if (notFound()) {
     <div class="fsid-state" role="alert">
       <span>Sales Invoice was not found.</span>
-      <a routerLink="/admin/finance-department/sales/invoices" class="btn-secondary">Return to Sales Invoices</a>
+      <a routerLink="/admin/finance-department/sales/customers" class="btn-secondary">Return to Customers</a>
     </div>
   } @else if (error() || !invoice()) {
     <div class="fsid-state fsid-error" role="alert">

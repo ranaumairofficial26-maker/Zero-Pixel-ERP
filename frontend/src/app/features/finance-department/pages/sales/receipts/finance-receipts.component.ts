@@ -11,7 +11,6 @@ import {
   ReceiptSummary
 } from './finance-receipt.model';
 import { FinanceCustomerListItem } from '../customers/finance-customer.model';
-import { AuthService } from '../../../../../core/auth/auth.service';
 
 @Component({
   selector: 'app-finance-receipts',
@@ -23,12 +22,7 @@ import { AuthService } from '../../../../../core/auth/auth.service';
 export class FinanceReceiptsComponent implements OnInit {
   private receiptsService = inject(FinanceReceiptsService);
   private financeCustomersService = inject(FinanceCustomersService);
-  private authService = inject(AuthService);
   private router = inject(Router);
-
-  get isAdminUser(): boolean {
-    return this.authService.isAdmin();
-  }
 
   loading = signal<boolean>(true);
   error = signal<string | null>(null);
@@ -41,7 +35,6 @@ export class FinanceReceiptsComponent implements OnInit {
   customerId: number | null = null;
   fromDate = '';
   toDate = '';
-  paymentMethod = 'all';
   status = 'all';
   page = 1;
   pageSize = 10;
@@ -64,9 +57,11 @@ export class FinanceReceiptsComponent implements OnInit {
     this.error.set(null);
 
     forkJoin({
-      summary: this.receiptsService.getSummary(),
+      summary: this.receiptsService.getSummary(
+        this.search, this.customerId, this.fromDate, this.toDate, this.status
+      ),
       list: this.receiptsService.getReceipts(
-        this.search, this.customerId, this.fromDate, this.toDate, this.paymentMethod, this.status, this.page, this.pageSize
+        this.search, this.customerId, this.fromDate, this.toDate, this.status, this.page, this.pageSize
       )
     })
       .pipe(finalize(() => this.loading.set(false)))
@@ -91,7 +86,6 @@ export class FinanceReceiptsComponent implements OnInit {
     this.customerId = null;
     this.fromDate = '';
     this.toDate = '';
-    this.paymentMethod = 'all';
     this.status = 'all';
     this.page = 1;
     this.loadData();

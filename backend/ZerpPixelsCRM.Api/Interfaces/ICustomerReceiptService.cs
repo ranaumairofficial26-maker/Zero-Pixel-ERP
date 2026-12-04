@@ -9,13 +9,18 @@ public interface ICustomerReceiptService
         long? customerId,
         DateOnly? fromDate,
         DateOnly? toDate,
-        string? paymentMethod,
         string? status,
         int page,
         int pageSize,
         CancellationToken ct = default);
 
-    Task<ReceiptSummaryDto> GetSummaryAsync(CancellationToken ct = default);
+    Task<ReceiptSummaryDto> GetSummaryAsync(
+        string? search,
+        long? customerId,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        string? status,
+        CancellationToken ct = default);
 
     Task<List<OutstandingInvoiceDto>> GetOutstandingInvoicesAsync(long customerId, CancellationToken ct = default);
 

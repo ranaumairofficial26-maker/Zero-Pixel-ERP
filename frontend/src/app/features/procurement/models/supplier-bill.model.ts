@@ -5,6 +5,11 @@ export interface SupplierBillItem {
   quantity: number;
   rate: number;
   amount: number;
+  accountId?: number | null;
+  accountCode?: string | null;
+  accountTitle?: string | null;
+  productionJobSheetId?: number | null;
+  productionJobCardNumber?: string | null;
 }
 
 export interface SupplierBillListItem {
@@ -51,7 +56,10 @@ export interface SupplierBill {
 }
 
 export interface SupplierBillItemInput {
+  accountId: number;
+  productionJobSheetId?: number | null;
   description: string;
+  amount: number;
   quantity: number;
   rate: number;
 }

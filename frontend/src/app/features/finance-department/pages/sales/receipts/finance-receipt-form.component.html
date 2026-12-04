@@ -74,9 +74,7 @@
         <label for="recMethod">Payment Method <span class="req">*</span></label>
         <select id="recMethod" [(ngModel)]="paymentMethod" class="frf-select">
           <option value="Cash in Hand">Cash in Hand</option>
-          <option value="Bank Transfer">Bank Transfer</option>
-          <option value="Cheque">Cheque</option>
-          <option value="Online Transfer">Online Transfer</option>
+          <option value="HM Bank">HM Bank</option>
           @if (isAdminUser) {
             <option value="ZEROPIXEL - Bank Islami">ZEROPIXEL - Bank Islami</option>
             <option value="Naveed Ahmad - HBL">Naveed Ahmad - HBL</option>
@@ -118,6 +116,8 @@
               <th class="num">Previously Received</th>
               <th class="num">Outstanding Balance</th>
               <th class="num">Allocate Amount</th>
+              <th class="num">Income Tax</th>
+              <th class="num">Sales Tax</th>
               <th class="num">Remaining Balance</th>
             </tr>
           </thead>
@@ -144,6 +144,28 @@
                     class="alloc-input"
                   />
                 </td>
+                <td class="num">
+                  <input
+                    type="number"
+                    min="0"
+                    [max]="row.allocateAmount"
+                    step="0.01"
+                    [(ngModel)]="row.incomeTaxAmount"
+                    [disabled]="!row.selected"
+                    class="alloc-input"
+                  />
+                </td>
+                <td class="num">
+                  <input
+                    type="number"
+                    min="0"
+                    [max]="row.allocateAmount"
+                    step="0.01"
+                    [(ngModel)]="row.salesTaxAmount"
+                    [disabled]="!row.selected"
+                    class="alloc-input"
+                  />
+                </td>
                 <td class="num strong" [class.positive]="(row.outstandingBalance - (row.allocateAmount || 0)) === 0">
                   {{ formatAmount(row.outstandingBalance - (row.allocateAmount || 0)) }}
                 </td>
@@ -153,44 +175,6 @@
         </table>
       </div>
 
-      <!-- Tax Deductions (Income Tax & Sales Tax) -->
-      <div class="tax-deduction-bar">
-        <div class="tax-field">
-          <label for="recIncomeTax">Income Tax (PKR)</label>
-          <input
-            id="recIncomeTax"
-            type="number"
-            min="0"
-            step="0.01"
-            [(ngModel)]="incomeTaxAmount"
-            placeholder="0.00"
-            class="frf-input num"
-          />
-        </div>
-
-        <div class="tax-field">
-          <label for="recSalesTax">Sales Tax (PKR)</label>
-          <input
-            id="recSalesTax"
-            type="number"
-            min="0"
-            step="0.01"
-            [(ngModel)]="salesTaxAmount"
-            placeholder="0.00"
-            class="frf-input num"
-          />
-        </div>
-
-        <div class="tax-result">
-          <span>Total Tax Deducted</span>
-          <strong class="negative">-{{ formatAmount(totalTaxDeduction) }}</strong>
-        </div>
-
-        <div class="tax-result highlight">
-          <span>Net Amount (After Tax)</span>
-          <strong class="positive">{{ formatAmount(netReceivedAfterTax) }}</strong>
-        </div>
-      </div>
     }
   </section>
 

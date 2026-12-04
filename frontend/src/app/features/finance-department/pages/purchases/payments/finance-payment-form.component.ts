@@ -203,7 +203,7 @@ export class FinancePaymentFormComponent implements OnInit {
   }
 
   cancel(): void {
-    this.router.navigate(['/admin/finance-department/purchases/payments']);
+    this.router.navigate(['/admin/finance-department/purchases/suppliers']);
   }
 
   formatCurrency(amount: number | undefined | null): string {

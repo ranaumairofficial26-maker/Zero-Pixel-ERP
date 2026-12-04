@@ -19,7 +19,8 @@ public class SupplierBillRepository : ISupplierBillRepository
         var query = _context.SupplierBills
             .Include(b => b.Supplier)
             .Include(b => b.PurchaseOrder)
-            .Include(b => b.Items)
+            .Include(b => b.Items).ThenInclude(i => i.Account)
+            .Include(b => b.Items).ThenInclude(i => i.ProductionJobSheet)
             .AsNoTracking()
             .AsQueryable();
 
@@ -55,7 +56,8 @@ public class SupplierBillRepository : ISupplierBillRepository
         return await _context.SupplierBills
             .Include(b => b.Supplier)
             .Include(b => b.PurchaseOrder)
-            .Include(b => b.Items)
+            .Include(b => b.Items).ThenInclude(i => i.Account)
+            .Include(b => b.Items).ThenInclude(i => i.ProductionJobSheet)
             .AsNoTracking()
             .Where(b => b.SupplierId == supplierId)
             .OrderByDescending(b => b.CreatedAt)
@@ -78,7 +80,8 @@ public class SupplierBillRepository : ISupplierBillRepository
         return await _context.SupplierBills
             .Include(b => b.Supplier)
             .Include(b => b.PurchaseOrder)
-            .Include(b => b.Items)
+            .Include(b => b.Items).ThenInclude(i => i.Account)
+            .Include(b => b.Items).ThenInclude(i => i.ProductionJobSheet)
             .FirstOrDefaultAsync(b => b.Id == id);
     }
 

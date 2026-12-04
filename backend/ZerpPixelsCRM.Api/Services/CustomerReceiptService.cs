@@ -11,9 +11,7 @@ public class CustomerReceiptService : ICustomerReceiptService
     {
         "Cash",
         "Cash in Hand",
-        "Bank Transfer",
-        "Cheque",
-        "Online Transfer",
+        "HM Bank",
         "ZEROPIXEL - Bank Islami",
         "Naveed Ahmad - HBL"
     };
@@ -37,7 +35,6 @@ public class CustomerReceiptService : ICustomerReceiptService
         long? customerId,
         DateOnly? fromDate,
         DateOnly? toDate,
-        string? paymentMethod,
         string? status,
         int page,
         int pageSize,
@@ -63,7 +60,7 @@ public class CustomerReceiptService : ICustomerReceiptService
         }
 
         var (items, totalCount) = await _receiptRepo.GetReceiptsAsync(
-            search, customerId, fromDate, toDate, paymentMethod, status, page, pageSize, ct);
+            search, customerId, fromDate, toDate, status, page, pageSize, ct);
 
         var dtos = items.Select(r => new ReceiptListDto
         {
@@ -92,41 +89,67 @@ public class CustomerReceiptService : ICustomerReceiptService
         };
     }
 
-    public async Task<ReceiptSummaryDto> GetSummaryAsync(CancellationToken ct = default)
+    public async Task<ReceiptSummaryDto> GetSummaryAsync(
+        string? search,
+        long? customerId,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        string? status,
+        CancellationToken ct = default)
     {
-        var businessNow = DateTime.UtcNow + CustomerLedgerBuilder.BusinessUtcOffset;
-        var monthStartLocal = new DateTime(businessNow.Year, businessNow.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
-        var monthStartUtc = DateTime.SpecifyKind(monthStartLocal - CustomerLedgerBuilder.BusinessUtcOffset, DateTimeKind.Utc);
-        var nextMonthStartUtc = monthStartUtc.AddMonths(1);
+        if (fromDate.HasValue && toDate.HasValue && fromDate.Value > toDate.Value)
+            throw new ArgumentException("From Date cannot be later than To Date.");
 
-        var totalReceivables = await _customerService.GetTotalReceivablesAsync(ct);
+        var periodLabel = BuildPeriodLabel(fromDate, toDate);
+        decimal totalReceivables;
+        if (customerId.HasValue && customerId.Value > 0)
+        {
+            var customer = await _customerService.GetProfileAsync(customerId.Value, ct);
+            totalReceivables = customer?.OutstandingBalance.Value ?? 0m;
+        }
+        else
+        {
+            totalReceivables = await _customerService.GetTotalReceivablesAsync(ct);
+        }
 
         if (!await _receiptRepo.IsSchemaReadyAsync(ct))
         {
             return new ReceiptSummaryDto
             {
                 SchemaReady = false,
-                PeriodLabel = businessNow.ToString("MMMM yyyy"),
-                TotalReceiptsThisMonth = new FinanceMetricDto { Status = FinanceMetricStatus.IntegrationPending, Message = "Receipts migration pending." },
-                CashReceiptsThisMonth = new FinanceMetricDto { Status = FinanceMetricStatus.IntegrationPending, Message = "Receipts migration pending." },
-                BankReceiptsThisMonth = new FinanceMetricDto { Status = FinanceMetricStatus.IntegrationPending, Message = "Receipts migration pending." },
-                ReceiptsCountThisMonth = 0,
+                PeriodLabel = periodLabel,
+                TotalReceipts = new FinanceMetricDto { Status = FinanceMetricStatus.IntegrationPending, Message = "Receipts migration pending." },
+                CashReceipts = new FinanceMetricDto { Status = FinanceMetricStatus.IntegrationPending, Message = "Receipts migration pending." },
+                BankReceipts = new FinanceMetricDto { Status = FinanceMetricStatus.IntegrationPending, Message = "Receipts migration pending." },
+                ReceiptsCount = 0,
                 TotalOutstandingReceivables = new FinanceMetricDto { Status = FinanceMetricStatus.Available, Value = totalReceivables }
             };
         }
 
-        var (totalNet, cashNet, bankNet, count) = await _receiptRepo.GetMonthlyStatsAsync(monthStartUtc, nextMonthStartUtc, ct);
+        var (total, cash, bank, count) = await _receiptRepo.GetStatsAsync(
+            search, customerId, fromDate, toDate, status, ct);
 
         return new ReceiptSummaryDto
         {
             SchemaReady = true,
-            PeriodLabel = businessNow.ToString("MMMM yyyy"),
-            TotalReceiptsThisMonth = new FinanceMetricDto { Status = FinanceMetricStatus.Available, Value = totalNet },
-            CashReceiptsThisMonth = new FinanceMetricDto { Status = FinanceMetricStatus.Available, Value = cashNet },
-            BankReceiptsThisMonth = new FinanceMetricDto { Status = FinanceMetricStatus.Available, Value = bankNet },
-            ReceiptsCountThisMonth = count,
+            PeriodLabel = periodLabel,
+            TotalReceipts = new FinanceMetricDto { Status = FinanceMetricStatus.Available, Value = total },
+            CashReceipts = new FinanceMetricDto { Status = FinanceMetricStatus.Available, Value = cash },
+            BankReceipts = new FinanceMetricDto { Status = FinanceMetricStatus.Available, Value = bank },
+            ReceiptsCount = count,
             TotalOutstandingReceivables = new FinanceMetricDto { Status = FinanceMetricStatus.Available, Value = totalReceivables }
         };
+    }
+
+    private static string BuildPeriodLabel(DateOnly? fromDate, DateOnly? toDate)
+    {
+        if (fromDate.HasValue && toDate.HasValue)
+            return $"{fromDate.Value:dd MMM yyyy} - {toDate.Value:dd MMM yyyy}";
+        if (fromDate.HasValue)
+            return $"From {fromDate.Value:dd MMM yyyy}";
+        if (toDate.HasValue)
+            return $"Up to {toDate.Value:dd MMM yyyy}";
+        return "All Time";
     }
 
     public async Task<List<OutstandingInvoiceDto>> GetOutstandingInvoicesAsync(long customerId, CancellationToken ct = default)
@@ -166,7 +189,7 @@ public class CustomerReceiptService : ICustomerReceiptService
         var method = AllowedPaymentMethods.FirstOrDefault(m =>
             m.Equals(request.PaymentMethod?.Trim(), StringComparison.OrdinalIgnoreCase));
         if (method == null)
-            throw new ArgumentException("Payment method must be either 'Cash' or 'Bank Transfer'.");
+            throw new ArgumentException($"Payment method must be one of: {string.Join(", ", AllowedPaymentMethods)}.");
 
         request.PaymentMethod = method;
 

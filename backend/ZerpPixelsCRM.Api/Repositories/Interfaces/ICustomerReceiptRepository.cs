@@ -12,15 +12,17 @@ public interface ICustomerReceiptRepository
         long? customerId,
         DateOnly? fromDate,
         DateOnly? toDate,
-        string? paymentMethod,
         string? status,
         int page,
         int pageSize,
         CancellationToken ct = default);
 
-    Task<(decimal TotalNet, decimal CashNet, decimal BankNet, int Count)> GetMonthlyStatsAsync(
-        DateTime monthStartUtc,
-        DateTime nextMonthStartUtc,
+    Task<(decimal Total, decimal Cash, decimal Bank, int Count)> GetStatsAsync(
+        string? search,
+        long? customerId,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        string? status,
         CancellationToken ct = default);
 
     Task<List<OutstandingInvoiceDto>> GetOutstandingInvoicesAsync(long customerId, CancellationToken ct = default);

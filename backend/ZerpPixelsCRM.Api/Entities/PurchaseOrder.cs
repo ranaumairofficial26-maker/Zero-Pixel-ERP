@@ -19,9 +19,6 @@ public class PurchaseOrder : IOwnedEntity
     [Column("supplier_id")]
     public long SupplierId { get; set; }
 
-    [Column("supplier_quote_id")]
-    public long? SupplierQuoteId { get; set; }
-
     [Column("project_job_id")]
     public long? ProjectJobId { get; set; }
 
@@ -55,7 +52,6 @@ public class PurchaseOrder : IOwnedEntity
     public DateTime? CancelledAt { get; set; }
 
     public virtual Supplier? Supplier { get; set; }
-    public virtual SupplierQuote? SupplierQuote { get; set; }
     public virtual ProductionJob? ProjectJob { get; set; }
     public virtual ICollection<PurchaseOrderItem> Items { get; set; } = new List<PurchaseOrderItem>();
 }

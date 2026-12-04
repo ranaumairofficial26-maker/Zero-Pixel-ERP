@@ -25,7 +25,7 @@ public class CustomerReceipt : IOwnedEntity
     [Required]
     [MaxLength(30)]
     [Column("payment_method")]
-    public string PaymentMethod { get; set; } = "Cash"; // Cash | Bank Transfer
+    public string PaymentMethod { get; set; } = "Cash";
 
     [Column("receiving_account_id")]
     public long? ReceivingAccountId { get; set; }

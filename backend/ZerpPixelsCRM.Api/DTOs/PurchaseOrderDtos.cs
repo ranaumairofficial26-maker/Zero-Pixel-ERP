@@ -16,8 +16,6 @@ public class PurchaseOrderListItemDto
     public string PoNumber { get; set; } = string.Empty;
     public long SupplierId { get; set; }
     public string SupplierName { get; set; } = string.Empty;
-    public long? SupplierQuoteId { get; set; }
-    public string? SupplierQuoteNumber { get; set; }
     public long? ProjectJobId { get; set; }
     public string? ProjectJobNumber { get; set; }
     public string? ProjectJobLabel { get; set; }
@@ -38,8 +36,6 @@ public class PurchaseOrderDto
     public string? SupplierPhone { get; set; }
     public string? SupplierEmail { get; set; }
     public string? SupplierAddress { get; set; }
-    public long? SupplierQuoteId { get; set; }
-    public string? SupplierQuoteNumber { get; set; }
     public long? ProjectJobId { get; set; }
     public string? ProjectJobNumber { get; set; }
     public string? ProjectJobLabel { get; set; }
@@ -64,7 +60,6 @@ public class CreatePurchaseOrderRequest
 {
     public string? PoNumber { get; set; }
     public long SupplierId { get; set; }
-    public long? SupplierQuoteId { get; set; }
     public long? ProjectJobId { get; set; }
     public DateTime PoDate { get; set; }
     public List<PurchaseOrderItemInput> Items { get; set; } = new();
@@ -73,7 +68,6 @@ public class CreatePurchaseOrderRequest
 public class UpdatePurchaseOrderRequest
 {
     public long SupplierId { get; set; }
-    public long? SupplierQuoteId { get; set; }
     public long? ProjectJobId { get; set; }
     public DateTime PoDate { get; set; }
     public List<PurchaseOrderItemInput> Items { get; set; } = new();

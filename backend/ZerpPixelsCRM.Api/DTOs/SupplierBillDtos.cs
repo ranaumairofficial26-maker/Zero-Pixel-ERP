@@ -8,6 +8,11 @@ public class SupplierBillItemDto
     public decimal Quantity { get; set; }
     public decimal Rate { get; set; }
     public decimal Amount { get; set; }
+    public long? AccountId { get; set; }
+    public string? AccountCode { get; set; }
+    public string? AccountTitle { get; set; }
+    public long? ProductionJobSheetId { get; set; }
+    public string? ProductionJobCardNumber { get; set; }
 }
 
 public class SupplierBillListItemDto
@@ -57,7 +62,10 @@ public class SupplierBillDto
 
 public class SupplierBillItemInputDto
 {
+    public long? AccountId { get; set; }
+    public long? ProductionJobSheetId { get; set; }
     public string Description { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
     public decimal Quantity { get; set; }
     public decimal Rate { get; set; }
 }

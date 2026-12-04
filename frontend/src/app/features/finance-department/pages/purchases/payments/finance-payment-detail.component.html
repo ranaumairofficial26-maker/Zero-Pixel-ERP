@@ -1,7 +1,7 @@
 <div class="detail-page">
   <div class="page-header no-print">
     <div>
-      <button type="button" class="back-link" (click)="backToList()">← Back to Payments</button>
+      <button type="button" class="back-link" (click)="backToList()">← Back to Suppliers</button>
       <h1 class="page-title" *ngIf="payment() as p">{{ p.paymentNumber }}</h1>
       <p class="page-subtitle" *ngIf="payment() as p">
         Payment Voucher · {{ p.paymentMethod }} · Status:

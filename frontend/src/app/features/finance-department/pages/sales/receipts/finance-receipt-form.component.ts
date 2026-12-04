@@ -12,6 +12,8 @@ import { AuthService } from '../../../../../core/auth/auth.service';
 interface AllocationRow extends OutstandingInvoice {
   selected: boolean;
   allocateAmount: number;
+  incomeTaxAmount: number;
+  salesTaxAmount: number;
 }
 
 @Component({
@@ -46,8 +48,6 @@ export class FinanceReceiptFormComponent implements OnInit {
   paymentMethod: string = 'Cash in Hand';
   paymentReference = '';
   receiptAmount = 0;
-  incomeTaxAmount = 0;
-  salesTaxAmount = 0;
   remarks = '';
   idempotencyKey = '';
 
@@ -97,7 +97,9 @@ export class FinanceReceiptFormComponent implements OnInit {
           this.allocations = list.map(inv => ({
             ...inv,
             selected: false,
-            allocateAmount: 0
+            allocateAmount: 0,
+            incomeTaxAmount: 0,
+            salesTaxAmount: 0
           }));
         },
         error: () => this.errorMessage.set('Unable to load outstanding invoices for this customer.')
@@ -114,11 +116,17 @@ export class FinanceReceiptFormComponent implements OnInit {
       }
     } else {
       row.allocateAmount = 0;
+      row.incomeTaxAmount = 0;
+      row.salesTaxAmount = 0;
     }
   }
 
   onAllocateInput(row: AllocationRow): void {
     row.selected = (Number(row.allocateAmount) || 0) > 0;
+    if (!row.selected) {
+      row.incomeTaxAmount = 0;
+      row.salesTaxAmount = 0;
+    }
   }
 
   private totalAllocatedExcluding(invoiceId: number): number {
@@ -148,11 +156,19 @@ export class FinanceReceiptFormComponent implements OnInit {
   }
 
   get incomeTaxValue(): number {
-    return Math.max(0, Math.round((Number(this.incomeTaxAmount) || 0) * 100) / 100);
+    return Math.round(
+      this.allocations
+        .filter(a => a.selected)
+        .reduce((sum, a) => sum + Math.max(0, Number(a.incomeTaxAmount) || 0), 0) * 100
+    ) / 100;
   }
 
   get salesTaxValue(): number {
-    return Math.max(0, Math.round((Number(this.salesTaxAmount) || 0) * 100) / 100);
+    return Math.round(
+      this.allocations
+        .filter(a => a.selected)
+        .reduce((sum, a) => sum + Math.max(0, Number(a.salesTaxAmount) || 0), 0) * 100
+    ) / 100;
   }
 
   get totalTaxDeduction(): number {
@@ -180,14 +196,20 @@ export class FinanceReceiptFormComponent implements OnInit {
       if (row.allocateAmount > row.outstandingBalance) {
         return 'Allocated amount cannot exceed the current invoice outstanding balance.';
       }
+
+      const incomeTax = Number(row.incomeTaxAmount) || 0;
+      const salesTax = Number(row.salesTaxAmount) || 0;
+      if (incomeTax < 0 || salesTax < 0) {
+        return `Income Tax and Sales Tax cannot be negative for invoice ${row.invoiceNumber}.`;
+      }
+
+      if (incomeTax + salesTax > row.allocateAmount) {
+        return `Total tax cannot exceed the allocated amount for invoice ${row.invoiceNumber}.`;
+      }
     }
 
     if (Math.abs(this.totalAllocated - (Number(this.receiptAmount) || 0)) > 0.001) {
       return 'Total allocated amount must equal the receipt amount.';
-    }
-
-    if ((Number(this.incomeTaxAmount) || 0) < 0 || (Number(this.salesTaxAmount) || 0) < 0) {
-      return 'Income Tax and Sales Tax cannot be negative.';
     }
 
     if (this.totalTaxDeduction > (Number(this.receiptAmount) || 0)) {
@@ -215,11 +237,16 @@ export class FinanceReceiptFormComponent implements OnInit {
       return;
     }
 
-    const taxParts: string[] = [];
-    if (this.incomeTaxValue > 0) taxParts.push(`Income Tax: Rs. ${this.incomeTaxValue.toFixed(2)}`);
-    if (this.salesTaxValue > 0) taxParts.push(`Sales Tax: Rs. ${this.salesTaxValue.toFixed(2)}`);
-    const taxNote = taxParts.length > 0
-      ? `[Tax Deducted — ${taxParts.join(' | ')} | Net After Tax: Rs. ${this.netReceivedAfterTax.toFixed(2)}]`
+    const taxRows = this.allocations
+      .filter(a => a.selected && ((Number(a.incomeTaxAmount) || 0) > 0 || (Number(a.salesTaxAmount) || 0) > 0))
+      .map(a => {
+        const parts: string[] = [];
+        if ((Number(a.incomeTaxAmount) || 0) > 0) parts.push(`Income Tax Rs. ${Number(a.incomeTaxAmount).toFixed(2)}`);
+        if ((Number(a.salesTaxAmount) || 0) > 0) parts.push(`Sales Tax Rs. ${Number(a.salesTaxAmount).toFixed(2)}`);
+        return `${a.invoiceNumber}: ${parts.join(', ')}`;
+      });
+    const taxNote = taxRows.length > 0
+      ? `[Tax Deducted — ${taxRows.join(' | ')} | Net After Tax: Rs. ${this.netReceivedAfterTax.toFixed(2)}]`
       : '';
     const baseRemarks = this.remarks.trim();
     const combinedRemarks = [baseRemarks, taxNote].filter(Boolean).join(' ').slice(0, 1000) || null;

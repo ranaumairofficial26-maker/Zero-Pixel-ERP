@@ -18,7 +18,6 @@ public class PurchaseOrderRepository : IPurchaseOrderRepository
     {
         var query = _context.PurchaseOrders
             .Include(p => p.Supplier)
-            .Include(p => p.SupplierQuote)
             .Include(p => p.ProjectJob)
                 .ThenInclude(j => j!.Order)
             .Include(p => p.Items)
@@ -51,7 +50,6 @@ public class PurchaseOrderRepository : IPurchaseOrderRepository
     {
         return await _context.PurchaseOrders
             .Include(p => p.Supplier)
-            .Include(p => p.SupplierQuote)
             .Include(p => p.ProjectJob)
                 .ThenInclude(j => j!.Order)
             .Include(p => p.Items)
@@ -66,7 +64,6 @@ public class PurchaseOrderRepository : IPurchaseOrderRepository
     {
         return await _context.PurchaseOrders
             .Include(p => p.Supplier)
-            .Include(p => p.SupplierQuote)
             .Include(p => p.ProjectJob)
                 .ThenInclude(j => j!.Order)
             .Include(p => p.Items.OrderBy(i => i.SerialNumber))

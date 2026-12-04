@@ -9,18 +9,15 @@ public class PurchaseOrderService : IPurchaseOrderService
 {
     private readonly IPurchaseOrderRepository _poRepository;
     private readonly ISupplierRepository _supplierRepository;
-    private readonly ISupplierQuoteRepository _quoteRepository;
     private readonly ILogger<PurchaseOrderService> _logger;
 
     public PurchaseOrderService(
         IPurchaseOrderRepository poRepository,
         ISupplierRepository supplierRepository,
-        ISupplierQuoteRepository quoteRepository,
         ILogger<PurchaseOrderService> logger)
     {
         _poRepository = poRepository;
         _supplierRepository = supplierRepository;
-        _quoteRepository = quoteRepository;
         _logger = logger;
     }
 
@@ -66,7 +63,7 @@ public class PurchaseOrderService : IPurchaseOrderService
         if (!string.Equals(supplier.Status, "Active", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"Supplier '{supplier.SupplierName}' is inactive and cannot be used for a new Purchase Order.");
 
-        await ValidateOptionalReferencesAsync(request.SupplierId, request.SupplierQuoteId, request.ProjectJobId);
+        await ValidateOptionalReferencesAsync(request.ProjectJobId);
 
         var poNumber = string.IsNullOrWhiteSpace(request.PoNumber)
             ? await _poRepository.GetNextPoNumberAsync()
@@ -83,7 +80,6 @@ public class PurchaseOrderService : IPurchaseOrderService
         {
             PoNumber = poNumber,
             SupplierId = supplier.Id,
-            SupplierQuoteId = request.SupplierQuoteId,
             ProjectJobId = request.ProjectJobId,
             PoDate = DateTime.SpecifyKind(request.PoDate, DateTimeKind.Utc),
             Status = issueImmediately ? "Issued" : "Draft",
@@ -114,13 +110,12 @@ public class PurchaseOrderService : IPurchaseOrderService
         if (request.SupplierId != existing.SupplierId && !string.Equals(supplier.Status, "Active", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"Supplier '{supplier.SupplierName}' is inactive and cannot be selected.");
 
-        await ValidateOptionalReferencesAsync(request.SupplierId, request.SupplierQuoteId, request.ProjectJobId);
+        await ValidateOptionalReferencesAsync(request.ProjectJobId);
 
         var calculatedItems = BuildCalculatedItems(request.Items);
         var totalAmount = calculatedItems.Sum(i => i.Amount);
 
         existing.SupplierId = supplier.Id;
-        existing.SupplierQuoteId = request.SupplierQuoteId;
         existing.ProjectJobId = request.ProjectJobId;
         existing.PoDate = DateTime.SpecifyKind(request.PoDate, DateTimeKind.Utc);
         existing.TotalAmount = totalAmount;
@@ -160,19 +155,8 @@ public class PurchaseOrderService : IPurchaseOrderService
         return success;
     }
 
-    private async Task ValidateOptionalReferencesAsync(long supplierId, long? supplierQuoteId, long? projectJobId)
+    private async Task ValidateOptionalReferencesAsync(long? projectJobId)
     {
-        if (supplierQuoteId.HasValue)
-        {
-            var quote = await _quoteRepository.GetByIdAsync(supplierQuoteId.Value);
-            if (quote == null)
-                throw new ArgumentException($"Supplier Quote with ID {supplierQuoteId.Value} does not exist.");
-            if (quote.SupplierId != supplierId)
-                throw new ArgumentException("Selected Supplier Quote does not belong to the selected Supplier.");
-            if (string.Equals(quote.Status, "Cancelled", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("Cancelled Supplier Quotes cannot be referenced in a Purchase Order.");
-        }
-
         if (projectJobId.HasValue)
         {
             var jobExists = await _poRepository.ProjectJobExistsAsync(projectJobId.Value);
@@ -226,8 +210,6 @@ public class PurchaseOrderService : IPurchaseOrderService
             PoNumber = po.PoNumber,
             SupplierId = po.SupplierId,
             SupplierName = po.Supplier?.SupplierName ?? "Unknown Supplier",
-            SupplierQuoteId = po.SupplierQuoteId,
-            SupplierQuoteNumber = po.SupplierQuote?.QuoteNumber,
             ProjectJobId = po.ProjectJobId,
             ProjectJobNumber = po.ProjectJob?.JobNumber,
             ProjectJobLabel = FormatJobLabel(po.ProjectJob),
@@ -251,8 +233,6 @@ public class PurchaseOrderService : IPurchaseOrderService
             SupplierPhone = po.Supplier?.PhoneNumber,
             SupplierEmail = po.Supplier?.Email,
             SupplierAddress = po.Supplier?.Address,
-            SupplierQuoteId = po.SupplierQuoteId,
-            SupplierQuoteNumber = po.SupplierQuote?.QuoteNumber,
             ProjectJobId = po.ProjectJobId,
             ProjectJobNumber = po.ProjectJob?.JobNumber,
             ProjectJobLabel = FormatJobLabel(po.ProjectJob),

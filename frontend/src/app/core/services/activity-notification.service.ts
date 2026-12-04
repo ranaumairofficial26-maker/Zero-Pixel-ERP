@@ -198,7 +198,6 @@ export class ActivityNotificationService {
       return { module: 'Procurement', entityLabel: 'Supplier Payment' };
     }
     if (path.includes('/purchase-orders')) return { module: 'Procurement', entityLabel: 'Purchase Order' };
-    if (path.includes('/supplier-quotes')) return { module: 'Procurement', entityLabel: 'Supplier Quote' };
     if (path.includes('/suppliers') || path.includes('/finance/suppliers')) {
       return { module: 'Procurement', entityLabel: 'Supplier' };
     }

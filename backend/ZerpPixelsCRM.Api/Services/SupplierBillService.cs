@@ -1,4 +1,6 @@
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using ZerpPixelsCRM.Api.Data;
 using ZerpPixelsCRM.Api.DTOs;
 using ZerpPixelsCRM.Api.Entities;
 using ZerpPixelsCRM.Api.Interfaces;
@@ -15,6 +17,7 @@ public class SupplierBillService : ISupplierBillService
     private readonly IValidator<CreateSupplierBillRequest> _createValidator;
     private readonly IValidator<UpdateSupplierBillRequest> _updateValidator;
     private readonly IAccountingPostingService? _accountingService;
+    private readonly AppDbContext _db;
 
     public SupplierBillService(
         ISupplierBillRepository billRepo,
@@ -23,6 +26,7 @@ public class SupplierBillService : ISupplierBillService
         ISupplierPaymentRepository paymentRepo,
         IValidator<CreateSupplierBillRequest> createValidator,
         IValidator<UpdateSupplierBillRequest> updateValidator,
+        AppDbContext db,
         IAccountingPostingService? accountingService = null)
     {
         _billRepo = billRepo;
@@ -31,6 +35,7 @@ public class SupplierBillService : ISupplierBillService
         _paymentRepo = paymentRepo;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
+        _db = db;
         _accountingService = accountingService;
     }
 
@@ -175,6 +180,8 @@ public class SupplierBillService : ISupplierBillService
             throw new ArgumentException(firstError);
         }
 
+        await ValidateItemLinksAsync(request.Items);
+
         var supplier = await _supplierRepo.GetByIdAsync(request.SupplierId);
         if (supplier == null)
         {
@@ -224,18 +231,18 @@ public class SupplierBillService : ISupplierBillService
 
         foreach (var itm in request.Items)
         {
-            var qty = Math.Round(itm.Quantity, 2);
-            var rate = Math.Round(itm.Rate, 2);
-            var amt = Math.Round(qty * rate, 2);
+            var amt = Math.Round(itm.Amount > 0 ? itm.Amount : itm.Quantity * itm.Rate, 2);
             calculatedTotal += amt;
 
             items.Add(new SupplierBillItem
             {
                 SerialNumber = sr++,
                 Description = itm.Description.Trim(),
-                Quantity = qty,
-                Rate = rate,
-                Amount = amt
+                Quantity = 1m,
+                Rate = amt,
+                Amount = amt,
+                AccountId = itm.AccountId,
+                ProductionJobSheetId = itm.ProductionJobSheetId
             });
         }
 
@@ -275,6 +282,8 @@ public class SupplierBillService : ISupplierBillService
             var firstError = validation.Errors.FirstOrDefault()?.ErrorMessage ?? "Invalid supplier bill data.";
             throw new ArgumentException(firstError);
         }
+
+        await ValidateItemLinksAsync(request.Items);
 
         var bill = await _billRepo.GetByIdAsync(id);
         if (bill == null) return null;
@@ -324,18 +333,18 @@ public class SupplierBillService : ISupplierBillService
 
         foreach (var itm in request.Items)
         {
-            var qty = Math.Round(itm.Quantity, 2);
-            var rate = Math.Round(itm.Rate, 2);
-            var amt = Math.Round(qty * rate, 2);
+            var amt = Math.Round(itm.Amount > 0 ? itm.Amount : itm.Quantity * itm.Rate, 2);
             calculatedTotal += amt;
 
             items.Add(new SupplierBillItem
             {
                 SerialNumber = sr++,
                 Description = itm.Description.Trim(),
-                Quantity = qty,
-                Rate = rate,
-                Amount = amt
+                Quantity = 1m,
+                Rate = amt,
+                Amount = amt,
+                AccountId = itm.AccountId,
+                ProductionJobSheetId = itm.ProductionJobSheetId
             });
         }
 
@@ -446,9 +455,44 @@ public class SupplierBillService : ISupplierBillService
                 Description = i.Description,
                 Quantity = i.Quantity,
                 Rate = i.Rate,
-                Amount = i.Amount
+                Amount = i.Amount,
+                AccountId = i.AccountId,
+                AccountCode = i.Account?.Code,
+                AccountTitle = i.Account?.Name,
+                ProductionJobSheetId = i.ProductionJobSheetId,
+                ProductionJobCardNumber = i.ProductionJobSheet?.JobCardNumber
             }).ToList() ?? new()
         };
+    }
+
+    private async Task ValidateItemLinksAsync(IEnumerable<SupplierBillItemInputDto> items)
+    {
+        var list = items.ToList();
+        var accountIds = list.Where(i => i.AccountId.HasValue).Select(i => i.AccountId!.Value).Distinct().ToList();
+        var accounts = await _db.ChartOfAccounts
+            .AsNoTracking()
+            .Where(a => accountIds.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id);
+
+        foreach (var item in list)
+        {
+            if (!item.AccountId.HasValue || !accounts.TryGetValue(item.AccountId.Value, out var account))
+                throw new ArgumentException("A valid liability account code is required for every bill item.");
+            if (!account.IsActive || !account.Category.Equals("LIABILITIES", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException($"Account {account.Code} must be an active Liability account.");
+        }
+
+        var jobIds = list.Where(i => i.ProductionJobSheetId.HasValue).Select(i => i.ProductionJobSheetId!.Value).Distinct().ToList();
+        if (jobIds.Count > 0)
+        {
+            var existingJobIds = await _db.ProductionJobSheets
+                .AsNoTracking()
+                .Where(j => jobIds.Contains(j.Id))
+                .Select(j => j.Id)
+                .ToListAsync();
+            if (existingJobIds.Count != jobIds.Count)
+                throw new ArgumentException("One or more linked Production Job Sheets do not exist.");
+        }
     }
 }
 

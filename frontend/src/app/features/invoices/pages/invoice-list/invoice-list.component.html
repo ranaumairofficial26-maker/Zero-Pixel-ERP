@@ -30,13 +30,6 @@
         </svg>
         Opening Balance
       </button>
-      <a routerLink="/admin/invoices/create" class="btn-create-invoice">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="12" y1="5" x2="12" y2="19"></line>
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-        Create Invoice
-      </a>
     </div>
   </div>
 
@@ -180,7 +173,6 @@
             <th style="width: 150px;">Invoice #</th>
             <th style="width: 130px;">Date</th>
             <th>Customer Name</th>
-            <th style="width: 110px; text-align: center;">Status</th>
             <th style="width: 140px; text-align: right;">Total (PKR)</th>
             <th style="width: 130px; text-align: right;">Advance (PKR)</th>
             <th style="width: 140px; text-align: right;">Balance (PKR)</th>
@@ -206,23 +198,6 @@
                 <span class="cust-phone" *ngIf="inv.contactNumber">
                   {{ inv.contactNumber }}
                 </span>
-              </div>
-            </td>
-            <td style="text-align: center;">
-              <div class="status-cell-wrap">
-                <span class="status-badge" [ngClass]="getStatusBadge(inv).class">
-                  {{ getStatusBadge(inv).label }}
-                </span>
-                <button
-                  *ngIf="inv.balance > 0"
-                  type="button"
-                  class="btn-mark-paid"
-                  (click)="markAsPaid(inv)"
-                  [disabled]="markingPaidId === inv.id"
-                  title="Mark full balance as Paid"
-                >
-                  {{ markingPaidId === inv.id ? 'Updating...' : 'Mark Paid' }}
-                </button>
               </div>
             </td>
             <td style="text-align: right;" class="money-cell total-money">
