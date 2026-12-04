@@ -248,6 +248,10 @@ export class SupplierBillFormComponent implements OnInit {
       billDate: [today, [Validators.required]],
       dueDate: [dueDateStr, [Validators.required]],
       description: ['', [Validators.maxLength(1000)]],
+      advancePaymentAmount: [0, [Validators.min(0)]],
+      advancePaymentMethod: ['Bank Transfer'],
+      advancePaymentAccountReference: ['', [Validators.maxLength(150)]],
+      advanceTransactionReference: ['', [Validators.maxLength(150)]],
       items: this.fb.array([])
     });
 
@@ -298,6 +302,14 @@ export class SupplierBillFormComponent implements OnInit {
       total += this.getItemAmount(i);
     }
     return Math.round(total * 100) / 100;
+  }
+
+  get advancePaymentAmount(): number {
+    return Math.round((Number(this.billForm?.get('advancePaymentAmount')?.value) || 0) * 100) / 100;
+  }
+
+  get balanceAfterAdvance(): number {
+    return Math.max(0, Math.round((this.totalBillAmount - this.advancePaymentAmount) * 100) / 100);
   }
 
   loadNextInternalBillNumber(): void {
@@ -491,6 +503,12 @@ export class SupplierBillFormComponent implements OnInit {
       return;
     }
 
+
+    if (this.advancePaymentAmount > this.totalBillAmount) {
+      this.errorMessage = 'Advance payment cannot exceed the total bill amount.';
+      return;
+    }
+
     this.isSubmitting = true;
     this.errorMessage = null;
     this.serverConflictMessage = null;
@@ -504,6 +522,15 @@ export class SupplierBillFormComponent implements OnInit {
       quantity: 1,
       rate: Number(itm.amount) || 0
     }));
+    const advanceAmount = Math.round((Number(raw.advancePaymentAmount) || 0) * 100) / 100;
+    const advancePayment = advanceAmount > 0
+      ? {
+          amount: advanceAmount,
+          paymentMethod: raw.advancePaymentMethod || 'Bank Transfer',
+          paymentAccountReference: raw.advancePaymentAccountReference?.trim() || null,
+          transactionReference: raw.advanceTransactionReference?.trim() || null
+        }
+      : null;
 
     if (this.isEditMode && this.billId) {
       const updatePayload = {
@@ -513,7 +540,8 @@ export class SupplierBillFormComponent implements OnInit {
         billDate: raw.billDate,
         dueDate: raw.dueDate,
         description: raw.description ? raw.description.trim() : null,
-        items: itemsPayload
+        items: itemsPayload,
+        advancePayment
       };
 
       this.billService
@@ -546,7 +574,8 @@ export class SupplierBillFormComponent implements OnInit {
         billDate: raw.billDate,
         dueDate: raw.dueDate,
         description: raw.description ? raw.description.trim() : null,
-        items: itemsPayload
+        items: itemsPayload,
+        advancePayment
       };
 
       this.billService

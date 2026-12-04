@@ -139,7 +139,9 @@ public class SupplierBillRepository : ISupplierBillRepository
 
     public async Task<SupplierBill> AddAsync(SupplierBill bill)
     {
-        using var tx = await _context.Database.BeginTransactionAsync();
+        var tx = _context.Database.CurrentTransaction == null
+            ? await _context.Database.BeginTransactionAsync()
+            : null;
         try
         {
             if (string.IsNullOrWhiteSpace(bill.InternalBillNumber))
@@ -150,19 +152,25 @@ public class SupplierBillRepository : ISupplierBillRepository
             _context.SupplierBills.Add(bill);
             await _context.SaveChangesAsync();
 
-            await tx.CommitAsync();
+            if (tx != null) await tx.CommitAsync();
             return bill;
         }
         catch
         {
-            await tx.RollbackAsync();
+            if (tx != null) await tx.RollbackAsync();
             throw;
+        }
+        finally
+        {
+            if (tx != null) await tx.DisposeAsync();
         }
     }
 
     public async Task<SupplierBill> UpdateAsync(SupplierBill bill, List<SupplierBillItem> newItems)
     {
-        using var tx = await _context.Database.BeginTransactionAsync();
+        var tx = _context.Database.CurrentTransaction == null
+            ? await _context.Database.BeginTransactionAsync()
+            : null;
         try
         {
             var existingItems = await _context.SupplierBillItems
@@ -181,13 +189,17 @@ public class SupplierBillRepository : ISupplierBillRepository
             _context.SupplierBills.Update(bill);
             await _context.SaveChangesAsync();
 
-            await tx.CommitAsync();
+            if (tx != null) await tx.CommitAsync();
             return bill;
         }
         catch
         {
-            await tx.RollbackAsync();
+            if (tx != null) await tx.RollbackAsync();
             throw;
+        }
+        finally
+        {
+            if (tx != null) await tx.DisposeAsync();
         }
     }
 

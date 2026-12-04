@@ -139,7 +139,9 @@ public class SupplierPaymentRepository : ISupplierPaymentRepository
             }
         }
 
-        using var tx = await _context.Database.BeginTransactionAsync();
+        var tx = _context.Database.CurrentTransaction == null
+            ? await _context.Database.BeginTransactionAsync()
+            : null;
         try
         {
             // Lock the target supplier_bills row for concurrency protection
@@ -194,14 +196,18 @@ public class SupplierPaymentRepository : ISupplierPaymentRepository
             _context.SupplierBills.Update(bill);
 
             await _context.SaveChangesAsync();
-            await tx.CommitAsync();
+            if (tx != null) await tx.CommitAsync();
 
             return (await GetByIdAsync(payment.Id)) ?? payment;
         }
         catch
         {
-            await tx.RollbackAsync();
+            if (tx != null) await tx.RollbackAsync();
             throw;
+        }
+        finally
+        {
+            if (tx != null) await tx.DisposeAsync();
         }
     }
 

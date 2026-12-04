@@ -246,6 +246,8 @@ public class SupplierBillService : ISupplierBillService
             });
         }
 
+        ValidateAdvancePayment(request.AdvancePayment, calculatedTotal);
+
         var status = DeriveStatus(calculatedTotal, 0m, request.DueDate, false);
 
         var bill = new SupplierBill
@@ -265,13 +267,25 @@ public class SupplierBillService : ISupplierBillService
             Items = items
         };
 
-        var saved = await _billRepo.AddAsync(bill);
-        if (_accountingService != null)
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        try
         {
-            await _accountingService.PostSupplierBillAsync(saved.Id, "System");
+            var saved = await _billRepo.AddAsync(bill);
+            if (_accountingService != null)
+            {
+                await _accountingService.PostSupplierBillAsync(saved.Id, "System");
+            }
+            await RecordAdvancePaymentAsync(saved, request.AdvancePayment);
+            await transaction.CommitAsync();
+
+            var reloaded = await _billRepo.GetByIdAsync(saved.Id);
+            return MapToDto(reloaded ?? saved);
         }
-        var reloaded = await _billRepo.GetByIdAsync(saved.Id);
-        return MapToDto(reloaded ?? saved);
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<SupplierBillDto?> UpdateSupplierBillAsync(long id, UpdateSupplierBillRequest request)
@@ -348,6 +362,8 @@ public class SupplierBillService : ISupplierBillService
             });
         }
 
+        ValidateAdvancePayment(request.AdvancePayment, calculatedTotal);
+
         bill.SupplierInvoiceNumber = request.SupplierInvoiceNumber.Trim();
         bill.SupplierId = request.SupplierId;
         bill.PurchaseOrderId = request.PurchaseOrderId;
@@ -357,9 +373,21 @@ public class SupplierBillService : ISupplierBillService
         bill.TotalAmount = calculatedTotal;
         bill.Status = DeriveStatus(calculatedTotal, bill.PaidAmount, bill.DueDate, false);
 
-        await _billRepo.UpdateAsync(bill, items);
-        var reloaded = await _billRepo.GetByIdAsync(id);
-        return MapToDto(reloaded ?? bill);
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        try
+        {
+            await _billRepo.UpdateAsync(bill, items);
+            await RecordAdvancePaymentAsync(bill, request.AdvancePayment);
+            await transaction.CommitAsync();
+
+            var reloaded = await _billRepo.GetByIdAsync(id);
+            return MapToDto(reloaded ?? bill);
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<bool> CancelSupplierBillAsync(long id)
@@ -492,6 +520,52 @@ public class SupplierBillService : ISupplierBillService
                 .ToListAsync();
             if (existingJobIds.Count != jobIds.Count)
                 throw new ArgumentException("One or more linked Production Job Sheets do not exist.");
+        }
+    }
+
+    private static void ValidateAdvancePayment(SupplierBillAdvancePaymentInputDto? advance, decimal billTotal)
+    {
+        if (advance == null || advance.Amount <= 0m) return;
+
+        var amount = Math.Round(advance.Amount, 2);
+        if (amount > Math.Round(billTotal, 2))
+            throw new ArgumentException("Advance payment cannot exceed the total bill amount.");
+
+        var method = advance.PaymentMethod?.Trim();
+        if (method is not ("Cash" or "Cheque" or "Bank Transfer"))
+            throw new ArgumentException("Please select a valid advance payment method.");
+    }
+
+    private async Task RecordAdvancePaymentAsync(SupplierBill bill, SupplierBillAdvancePaymentInputDto? advance)
+    {
+        if (advance == null || advance.Amount <= 0m) return;
+
+        var now = DateTime.UtcNow;
+        var payment = new SupplierPayment
+        {
+            SupplierId = bill.SupplierId,
+            SupplierBillId = bill.Id,
+            PaymentDate = bill.BillDate,
+            Amount = Math.Round(advance.Amount, 2),
+            PaymentMethod = advance.PaymentMethod.Trim(),
+            PaymentAccountReference = string.IsNullOrWhiteSpace(advance.PaymentAccountReference)
+                ? null
+                : advance.PaymentAccountReference.Trim(),
+            TransactionReference = string.IsNullOrWhiteSpace(advance.TransactionReference)
+                ? null
+                : advance.TransactionReference.Trim(),
+            Notes = $"Advance payment recorded with supplier bill {bill.InternalBillNumber}.",
+            Status = "Posted",
+            CreatedBy = "System",
+            IdempotencyKey = $"supplier-bill-advance:{bill.Id}",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        var savedPayment = await _paymentRepo.AddPaymentAtomicAsync(payment);
+        if (_accountingService != null)
+        {
+            await _accountingService.PostSupplierPaymentAsync(savedPayment.Id, "System");
         }
     }
 }

@@ -64,6 +64,13 @@ export interface SupplierBillItemInput {
   rate: number;
 }
 
+export interface SupplierBillAdvancePaymentInput {
+  amount: number;
+  paymentMethod: 'Cash' | 'Cheque' | 'Bank Transfer';
+  paymentAccountReference?: string | null;
+  transactionReference?: string | null;
+}
+
 export interface CreateSupplierBillRequest {
   internalBillNumber?: string | null;
   supplierInvoiceNumber: string;
@@ -73,6 +80,7 @@ export interface CreateSupplierBillRequest {
   dueDate: string;
   description?: string | null;
   items: SupplierBillItemInput[];
+  advancePayment?: SupplierBillAdvancePaymentInput | null;
 }
 
 export interface UpdateSupplierBillRequest {
@@ -83,6 +91,7 @@ export interface UpdateSupplierBillRequest {
   dueDate: string;
   description?: string | null;
   items: SupplierBillItemInput[];
+  advancePayment?: SupplierBillAdvancePaymentInput | null;
 }
 
 export interface PaginatedSupplierBillsResponse {

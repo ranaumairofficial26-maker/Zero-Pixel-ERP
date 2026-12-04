@@ -660,6 +660,8 @@ public class AccountingPostingService : IAccountingPostingService
         var pay = await _db.SupplierPayments
             .AsNoTracking()
             .Include(p => p.Supplier)
+            .Include(p => p.SupplierBill)
+                .ThenInclude(b => b!.Items)
             .FirstOrDefaultAsync(p => p.Id == paymentId, ct);
         if (pay == null || pay.Amount <= 0m || pay.Status == "Reversed") return null;
 
@@ -673,6 +675,55 @@ public class AccountingPostingService : IAccountingPostingService
         var supName = pay.Supplier?.SupplierName ?? $"Supplier #{pay.SupplierId}";
         var amt = Math.Round(pay.Amount, 2);
 
+        var liabilityWeights = pay.SupplierBill?.Items.Count > 0
+            ? pay.SupplierBill.Items
+                .GroupBy(i => i.AccountId ?? ap.Id)
+                .ToDictionary(g => g.Key, g => Math.Round(g.Sum(i => i.Amount), 2))
+            : new Dictionary<long, decimal> { [ap.Id] = pay.SupplierBill?.TotalAmount ?? amt };
+        var weightedTotal = liabilityWeights.Values.Sum();
+        if (weightedTotal <= 0m)
+        {
+            liabilityWeights = new Dictionary<long, decimal> { [ap.Id] = amt };
+            weightedTotal = amt;
+        }
+
+        var liabilityAccounts = await _db.ChartOfAccounts
+            .AsNoTracking()
+            .Where(a => liabilityWeights.Keys.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, ct);
+        var orderedLiabilities = liabilityWeights
+            .OrderBy(x => liabilityAccounts.GetValueOrDefault(x.Key)?.Code ?? ap.Code)
+            .ToList();
+        var paymentLines = new List<JournalLine>();
+        var allocated = 0m;
+        for (var index = 0; index < orderedLiabilities.Count; index++)
+        {
+            var liability = orderedLiabilities[index];
+            var portion = index == orderedLiabilities.Count - 1
+                ? Math.Round(amt - allocated, 2)
+                : Math.Round(amt * liability.Value / weightedTotal, 2);
+            if (portion <= 0m) continue;
+
+            var account = liabilityAccounts.GetValueOrDefault(liability.Key) ?? ap;
+            paymentLines.Add(new JournalLine
+            {
+                AccountId = account.Id,
+                Description = $"{account.Name} settled — {supName} ({pay.PaymentNumber})",
+                Debit = portion,
+                Credit = 0m,
+                LineOrder = paymentLines.Count + 1
+            });
+            allocated += portion;
+        }
+        paymentLines.Add(new JournalLine
+        {
+            AccountId = cashOrBank.Id,
+            Description = $"{pay.PaymentMethod} paid ({pay.PaymentNumber})",
+            Debit = 0m,
+            Credit = amt,
+            LineOrder = paymentLines.Count + 1
+        });
+
         return await PersistAutoEntryAsync(
             sourceModule: "Procurement",
             sourceEntityType: "SupplierPayment",
@@ -683,11 +734,7 @@ public class AccountingPostingService : IAccountingPostingService
             txDate: pay.PaymentDate,
             description: $"Supplier Payment {pay.PaymentNumber} ({pay.PaymentMethod}) — {supName}",
             postedBy: postedBy ?? pay.CreatedBy,
-            lines: new List<JournalLine>
-            {
-                new() { AccountId = ap.Id, Description = $"Payable settled — {supName} ({pay.PaymentNumber})", Debit = amt, Credit = 0m, LineOrder = 1 },
-                new() { AccountId = cashOrBank.Id, Description = $"{pay.PaymentMethod} paid ({pay.PaymentNumber})", Debit = 0m, Credit = amt, LineOrder = 2 }
-            },
+            lines: paymentLines,
             ct: ct);
     }
 

@@ -80,6 +80,7 @@ public class CreateSupplierBillRequest
     public DateTime DueDate { get; set; }
     public string? Description { get; set; }
     public List<SupplierBillItemInputDto> Items { get; set; } = new();
+    public SupplierBillAdvancePaymentInputDto? AdvancePayment { get; set; }
 }
 
 public class UpdateSupplierBillRequest
@@ -91,6 +92,15 @@ public class UpdateSupplierBillRequest
     public DateTime DueDate { get; set; }
     public string? Description { get; set; }
     public List<SupplierBillItemInputDto> Items { get; set; } = new();
+    public SupplierBillAdvancePaymentInputDto? AdvancePayment { get; set; }
+}
+
+public class SupplierBillAdvancePaymentInputDto
+{
+    public decimal Amount { get; set; }
+    public string PaymentMethod { get; set; } = "Bank Transfer";
+    public string? PaymentAccountReference { get; set; }
+    public string? TransactionReference { get; set; }
 }
 
 public class PaginatedSupplierBillsResponse
