@@ -112,7 +112,7 @@ export interface LoginRequest {
   password: string;
 }
 
-export type RecordScopeType = 'Own' | 'Assigned' | 'All';
+type RecordScopeType = 'Own' | 'Assigned' | 'All';
 
 export interface AuthResponse {
   token: string;

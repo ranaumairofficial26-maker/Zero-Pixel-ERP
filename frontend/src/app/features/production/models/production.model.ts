@@ -28,7 +28,7 @@ export interface ProductionJob {
   items: ProductionJobItem[];
 }
 
-export interface ProductionJobItem {
+interface ProductionJobItem {
   jobItemId?: number;
   jobId?: number;
   orderItemId: number;

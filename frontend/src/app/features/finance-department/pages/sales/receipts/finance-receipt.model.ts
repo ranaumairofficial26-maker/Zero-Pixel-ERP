@@ -45,7 +45,7 @@ export interface OutstandingInvoice {
   outstandingBalance: number;
 }
 
-export interface ReceiptAllocationRequest {
+interface ReceiptAllocationRequest {
   invoiceId: number;
   allocatedAmount: number;
 }
@@ -62,7 +62,7 @@ export interface CreateReceiptRequest {
   allocations: ReceiptAllocationRequest[];
 }
 
-export interface ReceiptAllocationDetail {
+interface ReceiptAllocationDetail {
   invoiceId: number;
   invoiceNumber: string;
   invoiceDate: string;

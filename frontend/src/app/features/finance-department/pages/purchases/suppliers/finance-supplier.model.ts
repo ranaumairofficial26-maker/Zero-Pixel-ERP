@@ -32,7 +32,7 @@ export interface FinanceSupplierListResponse {
   totalPages: number;
 }
 
-export interface SupplierRecentTx {
+interface SupplierRecentTx {
   date: string;
   transactionType: string;
   referenceNumber: string;
@@ -64,7 +64,7 @@ export interface FinanceSupplierProfile {
   recentTransactions: SupplierRecentTx[];
 }
 
-export interface SupplierLedgerEntry {
+interface SupplierLedgerEntry {
   date: string;
   transactionType: string;
   referenceNumber: string;
@@ -93,7 +93,7 @@ export interface SupplierLedgerStatement {
   totalPages: number;
 }
 
-export interface SupplierPurchaseHistoryItem {
+interface SupplierPurchaseHistoryItem {
   id: number;
   internalBillNumber: string;
   supplierInvoiceNumber: string;
@@ -114,7 +114,7 @@ export interface SupplierPurchaseHistoryResponse {
   totalPages: number;
 }
 
-export interface SupplierPaymentHistoryItem {
+interface SupplierPaymentHistoryItem {
   id: number;
   paymentNumber: string;
   paymentDate: string;

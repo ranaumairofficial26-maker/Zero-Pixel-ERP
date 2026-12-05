@@ -1,4 +1,4 @@
-export interface FinanceMetric {
+interface FinanceMetric {
   status?: string;
   value: number | null;
   note?: string | null;
@@ -44,7 +44,7 @@ export interface FinancePurchaseBillListResponse {
   totalPages: number;
 }
 
-export interface PurchaseBillLineItem {
+interface PurchaseBillLineItem {
   id: number;
   serialNumber: number;
   description: string;
@@ -53,7 +53,7 @@ export interface PurchaseBillLineItem {
   amount: number;
 }
 
-export interface PurchaseBillPaymentItem {
+interface PurchaseBillPaymentItem {
   id: number;
   paymentNumber: string;
   paymentDate: string;
@@ -107,7 +107,7 @@ export interface FinancePurchaseBillDetail {
   payments: PurchaseBillPaymentItem[];
 }
 
-export interface SupplierBillAgingItem {
+interface SupplierBillAgingItem {
   billId: number;
   internalBillNumber: string;
   supplierInvoiceNumber: string;

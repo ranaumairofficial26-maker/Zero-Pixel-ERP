@@ -1,4 +1,4 @@
-export interface PurchaseOrderItem {
+interface PurchaseOrderItem {
   id?: number;
   serialNumber: number;
   description: string;
@@ -44,7 +44,7 @@ export interface PurchaseOrder {
   items: PurchaseOrderItem[];
 }
 
-export interface PurchaseOrderItemInput {
+interface PurchaseOrderItemInput {
   description: string;
   quantity: number;
   rate: number;

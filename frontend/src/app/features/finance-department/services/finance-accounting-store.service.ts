@@ -21,7 +21,7 @@ export interface LedgerAccount {
   hasPostedActivity: boolean;
 }
 
-export interface AccountLedgerLine {
+interface AccountLedgerLine {
   journalEntryId: number;
   journalReference: string;
   postingDate: string;
@@ -46,7 +46,7 @@ export interface CreateLedgerAccountPayload {
   description?: string | null;
 }
 
-export interface JournalEntryLine {
+interface JournalEntryLine {
   id: number;
   accountId: number;
   accountCode: string;
@@ -95,7 +95,7 @@ export interface CreateManualJournalPayload {
   }>;
 }
 
-export interface SubledgerReconciliationItem {
+interface SubledgerReconciliationItem {
   controlAccountCode: string;
   controlAccountName: string;
   journalDerivedBalance: number;
@@ -116,7 +116,7 @@ export interface AccountingReconciliationReport {
   controlGaps: string[];
 }
 
-export interface BackfillDryRunItem {
+interface BackfillDryRunItem {
   sourceModule: string;
   sourceEntityType: string;
   sourceEntityId: number;

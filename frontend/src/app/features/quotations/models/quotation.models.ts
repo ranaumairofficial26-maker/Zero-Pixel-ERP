@@ -45,7 +45,7 @@ export interface QuotationDetails {
   revisions: QuotationRevisionSummary[];
 }
 
-export interface QuotationRevisionSummary {
+interface QuotationRevisionSummary {
   revisionId: number;
   revisionNumber: number;
   status: string;
@@ -55,7 +55,7 @@ export interface QuotationRevisionSummary {
   createdAt: string;
 }
 
-export interface QuotationRevision {
+interface QuotationRevision {
   revisionId: number;
   quotationId: number;
   revisionNumber: number;
@@ -84,7 +84,7 @@ export interface QuotationRevision {
   approvalLogs: QuotationApprovalLog[];
 }
 
-export interface QuotationItem {
+interface QuotationItem {
   itemId?: number;
   revisionId?: number;
   sortOrder: number;
@@ -148,7 +148,7 @@ export interface CreateQuotationPayload {
   items: CreateQuotationItemPayload[];
 }
 
-export interface CreateQuotationItemPayload {
+interface CreateQuotationItemPayload {
   sortOrder: number;
   itemType: string;
   productionType?: 'IN_HOUSE' | 'OUTSOURCED';

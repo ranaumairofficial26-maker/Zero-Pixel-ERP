@@ -1,4 +1,4 @@
-export interface FinanceMetric {
+interface FinanceMetric {
   status?: string;
   value: number | null;
   message?: string | null;

@@ -6,7 +6,7 @@ export interface FinanceMetric {
   message: string | null;
 }
 
-export interface FinanceProfitLoss {
+interface FinanceProfitLoss {
   status: FinanceMetricStatus;
   periodLabel: string;
   timeZone: string;
@@ -16,7 +16,7 @@ export interface FinanceProfitLoss {
   message: string | null;
 }
 
-export interface FinanceLowStockAlert {
+interface FinanceLowStockAlert {
   itemName: string;
   availableStock: number;
   reorderLevel: number;
@@ -24,7 +24,7 @@ export interface FinanceLowStockAlert {
   status: 'Out of Stock' | 'Low Stock';
 }
 
-export interface FinanceLowStockSection {
+interface FinanceLowStockSection {
   status: FinanceMetricStatus;
   message: string | null;
   items: FinanceLowStockAlert[];
@@ -40,7 +40,7 @@ export interface FinanceTransaction {
   cashDirection: 'Incoming' | 'Outgoing' | null;
 }
 
-export interface FinanceTransactionsSection {
+interface FinanceTransactionsSection {
   status: FinanceMetricStatus;
   message: string | null;
   items: FinanceTransaction[];

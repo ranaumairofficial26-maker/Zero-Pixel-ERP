@@ -1,4 +1,4 @@
-export interface SupplierBillItem {
+interface SupplierBillItem {
   id?: number;
   serialNumber: number;
   description: string;
@@ -55,7 +55,7 @@ export interface SupplierBill {
   items: SupplierBillItem[];
 }
 
-export interface SupplierBillItemInput {
+interface SupplierBillItemInput {
   accountId: number;
   productionJobSheetId?: number | null;
   description: string;
@@ -64,7 +64,7 @@ export interface SupplierBillItemInput {
   rate: number;
 }
 
-export interface SupplierBillAdvancePaymentInput {
+interface SupplierBillAdvancePaymentInput {
   amount: number;
   paymentMethod: 'Cash' | 'Cheque' | 'Bank Transfer';
   paymentAccountReference?: string | null;
@@ -108,7 +108,7 @@ export interface SupplierBillSummary {
   paidThisMonth: string;
 }
 
-export interface SupplierBillAgingItem {
+interface SupplierBillAgingItem {
   billId: number;
   internalBillNumber: string;
   supplierInvoiceNumber: string;

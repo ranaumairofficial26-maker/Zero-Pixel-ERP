@@ -47,7 +47,7 @@ export interface FinanceCustomerProfile {
   lastPaymentDate: FinanceMetric;
 }
 
-export interface FinanceCustomerInvoice {
+interface FinanceCustomerInvoice {
   invoiceId: number;
   invoiceNumber: string;
   invoiceDate: string;
@@ -67,7 +67,7 @@ export interface FinanceCustomerInvoicesResponse {
   dueDateNote: string;
 }
 
-export interface FinanceCustomerReceipt {
+interface FinanceCustomerReceipt {
   paymentDate: string;
   receiptReference: string;
   relatedInvoice: string | null;
@@ -84,7 +84,7 @@ export interface FinanceCustomerReceiptsResponse {
   items: FinanceCustomerReceipt[];
 }
 
-export interface FinanceCustomerLedgerEntry {
+interface FinanceCustomerLedgerEntry {
   date: string;
   referenceNumber: string;
   transactionType: string;
