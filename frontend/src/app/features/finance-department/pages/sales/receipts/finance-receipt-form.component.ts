@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -7,7 +7,7 @@ import { FinanceReceiptsService } from './finance-receipts.service';
 import { FinanceCustomersService } from '../customers/finance-customers.service';
 import { FinanceCustomerListItem } from '../customers/finance-customer.model';
 import { CreateReceiptRequest, OutstandingInvoice } from './finance-receipt.model';
-import { AuthService } from '../../../../../core/auth/auth.service';
+import { FinanceAccountingStoreService, LedgerAccount } from '../../../services/finance-accounting-store.service';
 
 interface AllocationRow extends OutstandingInvoice {
   selected: boolean;
@@ -15,6 +15,8 @@ interface AllocationRow extends OutstandingInvoice {
   incomeTaxAmount: number;
   salesTaxAmount: number;
 }
+
+const RECEIPT_ACCOUNT_CODES = new Set(['1000', '1020', '1030', '1040']);
 
 @Component({
   selector: 'app-finance-receipt-form',
@@ -26,12 +28,8 @@ interface AllocationRow extends OutstandingInvoice {
 export class FinanceReceiptFormComponent implements OnInit {
   private receiptsService = inject(FinanceReceiptsService);
   private financeCustomersService = inject(FinanceCustomersService);
-  private authService = inject(AuthService);
+  readonly accountingStore = inject(FinanceAccountingStoreService);
   private router = inject(Router);
-
-  get isAdminUser(): boolean {
-    return this.authService.isAdmin();
-  }
 
   customers = signal<FinanceCustomerListItem[]>([]);
   customersLoading = signal<boolean>(true);
@@ -39,6 +37,15 @@ export class FinanceReceiptFormComponent implements OnInit {
   saving = signal<boolean>(false);
   showConfirmModal = signal<boolean>(false);
   errorMessage = signal<string | null>(null);
+  receivingAccounts = computed<LedgerAccount[]>(() =>
+    this.accountingStore.accounts()
+      .filter(account =>
+        account.category === 'ASSETS' &&
+        account.isActive &&
+        RECEIPT_ACCOUNT_CODES.has(account.code)
+      )
+      .sort((a, b) => a.code.localeCompare(b.code))
+  );
 
   customerSearch = '';
   selectedCustomerId: number | null = null;
@@ -46,12 +53,21 @@ export class FinanceReceiptFormComponent implements OnInit {
 
   receiptDate = '';
   paymentMethod: string = 'Cash in Hand';
+  selectedReceivingAccountId: number | null = null;
   paymentReference = '';
   receiptAmount = 0;
   remarks = '';
   idempotencyKey = '';
 
   allocations: AllocationRow[] = [];
+
+  private readonly defaultAccountEffect = effect(() => {
+    const accounts = this.receivingAccounts();
+    if (this.selectedReceivingAccountId !== null || accounts.length === 0) return;
+
+    const defaultAccount = accounts.find(account => account.code === '1000') ?? accounts[0];
+    this.selectReceivingAccount(defaultAccount);
+  });
 
   ngOnInit(): void {
     const now = new Date();
@@ -60,6 +76,7 @@ export class FinanceReceiptFormComponent implements OnInit {
     const d = String(now.getDate()).padStart(2, '0');
     this.receiptDate = `${y}-${m}-${d}`;
     this.idempotencyKey = this.generateKey();
+    this.accountingStore.loadAccounts();
 
     this.financeCustomersService
       .getCustomers(undefined, 'active', undefined, 1, 100)
@@ -68,6 +85,21 @@ export class FinanceReceiptFormComponent implements OnInit {
         next: (res) => this.customers.set(res.items),
         error: () => this.errorMessage.set('Unable to load customers.')
       });
+  }
+
+  onReceivingAccountChange(accountId: number | null): void {
+    const account = this.receivingAccounts().find(item => item.id === Number(accountId));
+    if (!account) {
+      this.selectedReceivingAccountId = null;
+      return;
+    }
+
+    this.selectReceivingAccount(account);
+  }
+
+  private selectReceivingAccount(account: LedgerAccount): void {
+    this.selectedReceivingAccountId = account.id;
+    this.paymentMethod = account.name.length <= 30 ? account.name : account.code;
   }
 
   get filteredCustomers(): FinanceCustomerListItem[] {
@@ -187,6 +219,7 @@ export class FinanceReceiptFormComponent implements OnInit {
   validateBeforeConfirm(): string | null {
     if (!this.selectedCustomerId) return 'Please select a customer.';
     if (!this.receiptDate) return 'Please select a receipt date.';
+    if (!this.selectedReceivingAccountId) return 'Please select a receiving account.';
     if ((Number(this.receiptAmount) || 0) <= 0) return 'Receipt amount must be greater than zero.';
 
     const selected = this.allocations.filter(a => a.selected && (Number(a.allocateAmount) || 0) > 0);
@@ -255,7 +288,7 @@ export class FinanceReceiptFormComponent implements OnInit {
       customerId: this.selectedCustomerId!,
       receiptDate: new Date(`${this.receiptDate}T12:00:00Z`).toISOString(),
       paymentMethod: this.paymentMethod,
-      receivingAccountId: null,
+      receivingAccountId: this.selectedReceivingAccountId,
       paymentReference: this.paymentReference.trim() || null,
       amount: Math.round(Number(this.receiptAmount) * 100) / 100,
       remarks: combinedRemarks,
@@ -264,7 +297,9 @@ export class FinanceReceiptFormComponent implements OnInit {
         .filter(a => a.selected && (Number(a.allocateAmount) || 0) > 0)
         .map(a => ({
           invoiceId: a.invoiceId,
-          allocatedAmount: Math.round(Number(a.allocateAmount) * 100) / 100
+          allocatedAmount: Math.round(Number(a.allocateAmount) * 100) / 100,
+          incomeTaxAmount: Math.round(Math.max(0, Number(a.incomeTaxAmount) || 0) * 100) / 100,
+          salesTaxAmount: Math.round(Math.max(0, Number(a.salesTaxAmount) || 0) * 100) / 100
         }))
     };
 

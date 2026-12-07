@@ -1199,6 +1199,8 @@ public class AppDbContext : DbContext
             entity.Property(e => e.ReceiptId).HasColumnName("receipt_id").IsRequired();
             entity.Property(e => e.InvoiceId).HasColumnName("invoice_id").IsRequired();
             entity.Property(e => e.AllocatedAmount).HasColumnName("allocated_amount").HasColumnType("numeric(18,2)").IsRequired();
+            entity.Property(e => e.IncomeTaxAmount).HasColumnName("income_tax_amount").HasColumnType("numeric(18,2)").HasDefaultValue(0m).IsRequired();
+            entity.Property(e => e.SalesTaxAmount).HasColumnName("sales_tax_amount").HasColumnType("numeric(18,2)").HasDefaultValue(0m).IsRequired();
             entity.Property(e => e.OutstandingBefore).HasColumnName("outstanding_before").HasColumnType("numeric(18,2)").IsRequired();
             entity.Property(e => e.OutstandingAfter).HasColumnName("outstanding_after").HasColumnType("numeric(18,2)").IsRequired();
 

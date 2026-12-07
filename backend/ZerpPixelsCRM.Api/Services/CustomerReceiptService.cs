@@ -7,15 +7,6 @@ namespace ZerpPixelsCRM.Api.Services;
 
 public class CustomerReceiptService : ICustomerReceiptService
 {
-    private static readonly string[] AllowedPaymentMethods =
-    {
-        "Cash",
-        "Cash in Hand",
-        "HM Bank",
-        "ZEROPIXEL - Bank Islami",
-        "Naveed Ahmad - HBL"
-    };
-
     private readonly ICustomerReceiptRepository _receiptRepo;
     private readonly IFinanceCustomerService _customerService;
     private readonly IAccountingPostingService? _accountingService;
@@ -62,6 +53,11 @@ public class CustomerReceiptService : ICustomerReceiptService
         var (items, totalCount) = await _receiptRepo.GetReceiptsAsync(
             search, customerId, fromDate, toDate, status, page, pageSize, ct);
 
+        var accountNames = _accountingService == null
+            ? new Dictionary<long, string>()
+            : (await _accountingService.GetChartOfAccountsAsync(ct))
+                .ToDictionary(account => account.Id, account => account.Name);
+
         var dtos = items.Select(r => new ReceiptListDto
         {
             Id = r.Id,
@@ -72,7 +68,9 @@ public class CustomerReceiptService : ICustomerReceiptService
             InvoiceCount = r.Allocations.Count,
             RelatedInvoiceNumber = r.Allocations.Count == 1 ? r.Allocations.First().Invoice?.InvoiceNumber : null,
             PaymentMethod = r.PaymentMethod,
-            ReceivingAccountLabel = "Accounting Integration Pending",
+            ReceivingAccountLabel = r.ReceivingAccountId.HasValue
+                ? accountNames.GetValueOrDefault(r.ReceivingAccountId.Value, r.PaymentMethod)
+                : r.PaymentMethod,
             PaymentReference = r.PaymentReference,
             Amount = r.Amount,
             Status = r.Status
@@ -169,7 +167,9 @@ public class CustomerReceiptService : ICustomerReceiptService
         if (!await _receiptRepo.IsSchemaReadyAsync(ct)) return null;
 
         var receipt = await _receiptRepo.GetByIdWithDetailsAsync(id, ct);
-        return receipt == null ? null : MapToDetailDto(receipt);
+        if (receipt == null) return null;
+
+        return MapToDetailDto(receipt, await ResolveReceivingAccountLabelAsync(receipt, ct));
     }
 
     public async Task<ReceiptDetailDto> CreateReceiptAsync(
@@ -186,18 +186,32 @@ public class CustomerReceiptService : ICustomerReceiptService
         if (request.Amount <= 0)
             throw new ArgumentException("Receipt amount must be greater than zero.");
 
-        var method = AllowedPaymentMethods.FirstOrDefault(m =>
-            m.Equals(request.PaymentMethod?.Trim(), StringComparison.OrdinalIgnoreCase));
-        if (method == null)
-            throw new ArgumentException($"Payment method must be one of: {string.Join(", ", AllowedPaymentMethods)}.");
+        if (!request.ReceivingAccountId.HasValue || request.ReceivingAccountId.Value <= 0)
+            throw new ArgumentException("A receiving account is required.");
 
-        request.PaymentMethod = method;
+        if (_accountingService == null)
+            throw new InvalidOperationException("Chart of Accounts integration is unavailable.");
+
+        var receivingAccount = await _accountingService.GetChartOfAccountByIdAsync(request.ReceivingAccountId.Value, ct)
+            ?? throw new ArgumentException("The selected receiving account does not exist.");
+        if (!receivingAccount.IsActive || !receivingAccount.Category.Equals("ASSETS", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("The receiving account must be an active Asset account.");
+
+        request.PaymentMethod = receivingAccount.Name.Length <= 30
+            ? receivingAccount.Name
+            : receivingAccount.Code;
 
         if (request.Allocations == null || request.Allocations.Count == 0)
             throw new ArgumentException("At least one invoice allocation is required.");
 
         if (request.Allocations.Any(a => a.AllocatedAmount <= 0))
             throw new ArgumentException("All allocated amounts must be greater than zero.");
+
+        if (request.Allocations.Any(a => a.IncomeTaxAmount < 0 || a.SalesTaxAmount < 0))
+            throw new ArgumentException("Income Tax and Sales Tax amounts cannot be negative.");
+
+        if (request.Allocations.Any(a => a.IncomeTaxAmount + a.SalesTaxAmount > a.AllocatedAmount))
+            throw new ArgumentException("Income Tax and Sales Tax cannot exceed the allocated invoice amount.");
 
         if (request.Allocations.Select(a => a.InvoiceId).Distinct().Count() != request.Allocations.Count)
             throw new ArgumentException("Duplicate invoice allocation rows are not allowed.");
@@ -213,7 +227,7 @@ public class CustomerReceiptService : ICustomerReceiptService
             await _accountingService.PostCustomerReceiptAsync(created.Id, createdBy, ct);
             created.AccountingIntegrationStatus = "Posted";
         }
-        return MapToDetailDto(created);
+        return MapToDetailDto(created, receivingAccount.Name);
     }
 
     public async Task<ReceiptDetailDto?> ReverseReceiptAsync(
@@ -235,7 +249,9 @@ public class CustomerReceiptService : ICustomerReceiptService
             await _accountingService.ReverseCustomerReceiptAsync(reversed.Id, request.ReversalReason, reversedBy, ct);
             reversed.AccountingIntegrationStatus = "Reversed";
         }
-        return reversed == null ? null : MapToDetailDto(reversed);
+        return reversed == null
+            ? null
+            : MapToDetailDto(reversed, await ResolveReceivingAccountLabelAsync(reversed, ct));
     }
 
     public async Task<bool> DeleteReversedReceiptAsync(long id, string? deletedBy = null, CancellationToken ct = default)
@@ -246,7 +262,7 @@ public class CustomerReceiptService : ICustomerReceiptService
         return await _receiptRepo.DeleteReversedReceiptAsync(id, deletedBy, ct);
     }
 
-    private static ReceiptDetailDto MapToDetailDto(CustomerReceipt r)
+    private static ReceiptDetailDto MapToDetailDto(CustomerReceipt r, string? receivingAccountLabel = null)
     {
         return new ReceiptDetailDto
         {
@@ -260,7 +276,7 @@ public class CustomerReceiptService : ICustomerReceiptService
             CustomerAddress = r.Customer?.Address,
             Amount = r.Amount,
             PaymentMethod = r.PaymentMethod,
-            ReceivingAccountLabel = "Accounting Integration Pending",
+            ReceivingAccountLabel = receivingAccountLabel ?? r.PaymentMethod,
             PaymentReference = r.PaymentReference,
             Remarks = r.Remarks,
             Status = r.Status,
@@ -290,11 +306,22 @@ public class CustomerReceiptService : ICustomerReceiptService
                         InvoiceAmount = invAmount,
                         OutstandingBefore = a.OutstandingBefore,
                         AllocatedAmount = a.AllocatedAmount,
+                        IncomeTaxAmount = a.IncomeTaxAmount,
+                        SalesTaxAmount = a.SalesTaxAmount,
                         OutstandingAfter = a.OutstandingAfter,
                         CurrentInvoiceStatus = status
                     };
                 })
                 .ToList()
         };
+    }
+
+    private async Task<string> ResolveReceivingAccountLabelAsync(CustomerReceipt receipt, CancellationToken ct)
+    {
+        if (!receipt.ReceivingAccountId.HasValue || _accountingService == null)
+            return receipt.PaymentMethod;
+
+        var account = await _accountingService.GetChartOfAccountByIdAsync(receipt.ReceivingAccountId.Value, ct);
+        return account?.Name ?? receipt.PaymentMethod;
     }
 }

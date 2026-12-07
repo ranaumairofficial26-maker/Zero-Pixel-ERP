@@ -71,13 +71,17 @@
       </div>
 
       <div class="field">
-        <label for="recMethod">Payment Method <span class="req">*</span></label>
-        <select id="recMethod" [(ngModel)]="paymentMethod" class="frf-select">
-          <option value="Cash in Hand">Cash in Hand</option>
-          <option value="HM Bank">HM Bank</option>
-          @if (isAdminUser) {
-            <option value="ZEROPIXEL - Bank Islami">ZEROPIXEL - Bank Islami</option>
-            <option value="Naveed Ahmad - HBL">Naveed Ahmad - HBL</option>
+        <label for="recMethod">Receiving Account <span class="req">*</span></label>
+        <select
+          id="recMethod"
+          [ngModel]="selectedReceivingAccountId"
+          (ngModelChange)="onReceivingAccountChange($event)"
+          [disabled]="accountingStore.syncing()"
+          class="frf-select"
+        >
+          <option [ngValue]="null">-- Select Asset Account --</option>
+          @for (account of receivingAccounts(); track account.id) {
+            <option [ngValue]="account.id">{{ account.name }}</option>
           }
         </select>
       </div>
@@ -211,7 +215,7 @@
       <dl class="confirm-list">
         <div><dt>Customer</dt><dd>{{ selectedCustomer?.companyName }}</dd></div>
         <div><dt>Receipt Date</dt><dd>{{ receiptDate }}</dd></div>
-        <div><dt>Payment Method</dt><dd>{{ paymentMethod }}</dd></div>
+        <div><dt>Receiving Account</dt><dd>{{ paymentMethod }}</dd></div>
         <div><dt>Amount Received</dt><dd>{{ formatAmount(receiptAmount) }}</dd></div>
         @if (incomeTaxValue > 0) {
           <div><dt>Income Tax Deducted</dt><dd>-{{ formatAmount(incomeTaxValue) }}</dd></div>

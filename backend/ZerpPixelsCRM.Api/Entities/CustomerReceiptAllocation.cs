@@ -20,6 +20,12 @@ public class CustomerReceiptAllocation
     [Column("allocated_amount")]
     public decimal AllocatedAmount { get; set; }
 
+    [Column("income_tax_amount")]
+    public decimal IncomeTaxAmount { get; set; }
+
+    [Column("sales_tax_amount")]
+    public decimal SalesTaxAmount { get; set; }
+
     [Column("outstanding_before")]
     public decimal OutstandingBefore { get; set; }
 

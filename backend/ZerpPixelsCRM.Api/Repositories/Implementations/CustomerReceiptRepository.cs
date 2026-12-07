@@ -297,6 +297,8 @@ public class CustomerReceiptRepository : ICustomerReceiptRepository
                 {
                     InvoiceId = inv.Id,
                     AllocatedAmount = amt,
+                    IncomeTaxAmount = Math.Round(allocReq.IncomeTaxAmount, 2),
+                    SalesTaxAmount = Math.Round(allocReq.SalesTaxAmount, 2),
                     OutstandingBefore = outstandingBefore,
                     OutstandingAfter = Math.Round(outstandingBefore - amt, 2)
                 });
@@ -322,7 +324,7 @@ public class CustomerReceiptRepository : ICustomerReceiptRepository
                 CustomerId = request.CustomerId,
                 ReceiptDate = receiptDate,
                 PaymentMethod = request.PaymentMethod.Trim(),
-                ReceivingAccountId = null, // Pending Chart of Accounts / Bank Master
+                ReceivingAccountId = request.ReceivingAccountId,
                 PaymentReference = string.IsNullOrWhiteSpace(request.PaymentReference) ? null : request.PaymentReference.Trim(),
                 Amount = Math.Round(request.Amount, 2),
                 Remarks = string.IsNullOrWhiteSpace(request.Remarks) ? null : request.Remarks.Trim(),

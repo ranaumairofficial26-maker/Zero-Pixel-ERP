@@ -32,6 +32,11 @@ public class AccountingPostingService : IAccountingPostingService
             // ASSETS (Normal Balance: Debit, except 1410 Contra-Asset: Credit)
             new() { Code = "1000", Name = "Cash in Hand", Category = "ASSETS", NormalBalance = "Debit", IsContra = false, IsControl = false, DisplayOrder = 1, CreatedAt = now, UpdatedAt = now },
             new() { Code = "1010", Name = "Bank Account", Category = "ASSETS", NormalBalance = "Debit", IsContra = false, IsControl = false, DisplayOrder = 2, CreatedAt = now, UpdatedAt = now },
+            new() { Code = "1020", Name = "HM Bank", Category = "ASSETS", NormalBalance = "Debit", IsContra = false, IsControl = false, DisplayOrder = 3, CreatedAt = now, UpdatedAt = now },
+            new() { Code = "1030", Name = "ZEROPIXEL - Bank Islami", Category = "ASSETS", NormalBalance = "Debit", IsContra = false, IsControl = false, DisplayOrder = 4, CreatedAt = now, UpdatedAt = now },
+            new() { Code = "1040", Name = "Naveed Ahmad - HBL", Category = "ASSETS", NormalBalance = "Debit", IsContra = false, IsControl = false, DisplayOrder = 5, CreatedAt = now, UpdatedAt = now },
+            new() { Code = "1510", Name = "Income Tax", Category = "ASSETS", NormalBalance = "Debit", IsContra = false, IsControl = false, DisplayOrder = 14, CreatedAt = now, UpdatedAt = now },
+            new() { Code = "1520", Name = "Sales Tax", Category = "ASSETS", NormalBalance = "Debit", IsContra = false, IsControl = false, DisplayOrder = 15, CreatedAt = now, UpdatedAt = now },
             new() { Code = "1100", Name = "Accounts Receivable", Category = "ASSETS", NormalBalance = "Debit", IsContra = false, IsControl = true, DisplayOrder = 3, CreatedAt = now, UpdatedAt = now },
             new() { Code = "1160", Name = "Employee Loans & Advances", Category = "ASSETS", NormalBalance = "Debit", IsContra = false, IsControl = false, DisplayOrder = 4, CreatedAt = now, UpdatedAt = now },
             new() { Code = "1200", Name = "Inventory — Raw Materials & Consumables", Category = "ASSETS", NormalBalance = "Debit", IsContra = false, IsControl = true, DisplayOrder = 5, CreatedAt = now, UpdatedAt = now },
@@ -537,6 +542,7 @@ public class AccountingPostingService : IAccountingPostingService
     {
         var receipt = await _db.CustomerReceipts
             .Include(r => r.Customer)
+            .Include(r => r.Allocations)
             .FirstOrDefaultAsync(r => r.Id == receiptId, ct);
         if (receipt == null || receipt.Amount <= 0m || receipt.Status == "Reversed") return null;
 
@@ -544,11 +550,76 @@ public class AccountingPostingService : IAccountingPostingService
         if (await _db.JournalEntries.AnyAsync(j => j.PostingKey == postingKey, ct))
             return null;
 
-        var isCash = (receipt.PaymentMethod ?? string.Empty).StartsWith("Cash", StringComparison.OrdinalIgnoreCase);
-        var cashOrBank = await RequireAccountByCodeAsync(isCash ? "1000" : "1010", ct);
+        ChartOfAccount cashOrBank;
+        if (receipt.ReceivingAccountId.HasValue)
+        {
+            cashOrBank = await _db.ChartOfAccounts
+                .FirstOrDefaultAsync(a => a.Id == receipt.ReceivingAccountId.Value, ct)
+                ?? throw new InvalidOperationException("The selected receiving account no longer exists.");
+
+            if (!cashOrBank.IsActive || !cashOrBank.Category.Equals("ASSETS", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Customer receipts can only be posted to an active Asset account.");
+        }
+        else
+        {
+            // Backward compatibility for receipts recorded before receiving-account selection was introduced.
+            var isCash = (receipt.PaymentMethod ?? string.Empty).StartsWith("Cash", StringComparison.OrdinalIgnoreCase);
+            cashOrBank = await RequireAccountByCodeAsync(isCash ? "1000" : "1010", ct);
+        }
         var ar = await RequireAccountByCodeAsync("1100", ct);
         var custName = receipt.Customer?.CompanyName ?? $"Customer #{receipt.CustomerId}";
         var amt = Math.Round(receipt.Amount, 2);
+        var incomeTaxAmount = Math.Round(receipt.Allocations.Sum(a => a.IncomeTaxAmount), 2);
+        var salesTaxAmount = Math.Round(receipt.Allocations.Sum(a => a.SalesTaxAmount), 2);
+        var netReceived = Math.Round(amt - incomeTaxAmount - salesTaxAmount, 2);
+        if (netReceived < 0m)
+            throw new InvalidOperationException("Receipt tax deductions cannot exceed the receipt amount.");
+
+        var receiptLines = new List<JournalLine>();
+        var lineOrder = 1;
+        if (netReceived > 0m)
+        {
+            receiptLines.Add(new JournalLine
+            {
+                AccountId = cashOrBank.Id,
+                Description = $"{receipt.PaymentMethod} received ({receipt.ReceiptNumber})",
+                Debit = netReceived,
+                Credit = 0m,
+                LineOrder = lineOrder++
+            });
+        }
+        if (incomeTaxAmount > 0m)
+        {
+            var incomeTax = await RequireAccountByCodeAsync("1510", ct);
+            receiptLines.Add(new JournalLine
+            {
+                AccountId = incomeTax.Id,
+                Description = $"Income Tax deducted at source ({receipt.ReceiptNumber})",
+                Debit = incomeTaxAmount,
+                Credit = 0m,
+                LineOrder = lineOrder++
+            });
+        }
+        if (salesTaxAmount > 0m)
+        {
+            var salesTax = await RequireAccountByCodeAsync("1520", ct);
+            receiptLines.Add(new JournalLine
+            {
+                AccountId = salesTax.Id,
+                Description = $"Sales Tax deducted at source ({receipt.ReceiptNumber})",
+                Debit = salesTaxAmount,
+                Credit = 0m,
+                LineOrder = lineOrder++
+            });
+        }
+        receiptLines.Add(new JournalLine
+        {
+            AccountId = ar.Id,
+            Description = $"Receivable settled — {custName}",
+            Debit = 0m,
+            Credit = amt,
+            LineOrder = lineOrder
+        });
 
         var entry = await PersistAutoEntryAsync(
             sourceModule: "Receipts",
@@ -560,11 +631,7 @@ public class AccountingPostingService : IAccountingPostingService
             txDate: receipt.ReceiptDate,
             description: $"Customer Receipt {receipt.ReceiptNumber} ({receipt.PaymentMethod}) — {custName}",
             postedBy: postedBy ?? receipt.CreatedBy,
-            lines: new List<JournalLine>
-            {
-                new() { AccountId = cashOrBank.Id, Description = $"{receipt.PaymentMethod} received ({receipt.ReceiptNumber})", Debit = amt, Credit = 0m, LineOrder = 1 },
-                new() { AccountId = ar.Id, Description = $"Receivable settled — {custName}", Debit = 0m, Credit = amt, LineOrder = 2 }
-            },
+            lines: receiptLines,
             ct: ct);
 
         receipt.AccountingIntegrationStatus = "Posted";

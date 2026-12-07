@@ -9,6 +9,12 @@ public class ReceiptAllocationRequestDto
 
     [Range(0.01, double.MaxValue, ErrorMessage = "Allocated amount must be greater than zero.")]
     public decimal AllocatedAmount { get; set; }
+
+    [Range(0, double.MaxValue, ErrorMessage = "Income Tax amount cannot be negative.")]
+    public decimal IncomeTaxAmount { get; set; }
+
+    [Range(0, double.MaxValue, ErrorMessage = "Sales Tax amount cannot be negative.")]
+    public decimal SalesTaxAmount { get; set; }
 }
 
 public class CreateReceiptRequestDto
@@ -23,6 +29,7 @@ public class CreateReceiptRequestDto
     [MaxLength(30)]
     public string PaymentMethod { get; set; } = "Cash";
 
+    [Required]
     public long? ReceivingAccountId { get; set; }
 
     [MaxLength(150)]
@@ -107,6 +114,8 @@ public class ReceiptAllocationDetailDto
     public decimal InvoiceAmount { get; set; }
     public decimal OutstandingBefore { get; set; }
     public decimal AllocatedAmount { get; set; }
+    public decimal IncomeTaxAmount { get; set; }
+    public decimal SalesTaxAmount { get; set; }
     public decimal OutstandingAfter { get; set; }
     public string CurrentInvoiceStatus { get; set; } = string.Empty;
 }

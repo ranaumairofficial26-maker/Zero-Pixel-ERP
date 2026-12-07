@@ -48,6 +48,8 @@ export interface OutstandingInvoice {
 interface ReceiptAllocationRequest {
   invoiceId: number;
   allocatedAmount: number;
+  incomeTaxAmount: number;
+  salesTaxAmount: number;
 }
 
 export interface CreateReceiptRequest {
@@ -69,6 +71,8 @@ interface ReceiptAllocationDetail {
   invoiceAmount: number;
   outstandingBefore: number;
   allocatedAmount: number;
+  incomeTaxAmount: number;
+  salesTaxAmount: number;
   outstandingAfter: number;
   currentInvoiceStatus: string;
 }
